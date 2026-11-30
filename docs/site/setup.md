@@ -44,7 +44,7 @@ export SCAN_TFLINT_CONFIG="$TRUSTED/tflint.hcl"
 export SCAN_TFLINT_PLUGIN_DIR="$TRUSTED/plugins"
 ```
 
-Lefthook needs Prettier and Node.js with npm, including in Terraform-only repositories. With pre-commit on a Terraform-only repository, skip the formatter block below ([prerequisites](../PREREQUISITES.md#tools-by-repository-type)).
+Lefthook needs Prettier and Node.js with npm, including in Terraform-only repositories. With pre-commit on a Terraform-only repository, skip the formatter block below and add `--hooks-runner pre-commit` to the setup command in step 4 ([prerequisites](../PREREQUISITES.md#tools-by-repository-type), [setup guide](../SETUP-GUIDE.md#5-install-local-hooks)).
 
 ```bash
 FORMAT_TOOLS="$HOME/.config/auto-code-scanning/formatters"

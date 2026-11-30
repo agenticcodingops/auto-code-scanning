@@ -5,7 +5,7 @@ The problem applies to code written by people and AI agents ([README](../../READ
 The intended user is a repository team that wants one check configuration ([setup guide](../SETUP-GUIDE.md#getting-started)).
 
 This repository supplies local Git hooks, Claude Code edit hooks and reusable GitHub Actions workflows ([README](../../README.md#what-it-enforces)).
-It runs Trivy, Checkov, TFLint, Gitleaks and Semgrep, plus language tools ([prerequisites](../PREREQUISITES.md#tools-by-repository-type)).
+It runs Trivy, Checkov, TFLint, Gitleaks and Semgrep, plus language tools ([common prerequisites](../PREREQUISITES.md#tools-every-repository-needs), [prerequisites by repository type](../PREREQUISITES.md#tools-by-repository-type)).
 The consumer repository records enabled languages, tools, suppressions and fix-loop settings in `scan-config.yaml` ([architecture](../ARCHITECTURE.md#3-the-seam-scan-configyaml)).
 Consumers reference hosted reusable workflows at a pinned revision and vendor the release's hooks, schemas and shared scripts ([README](../../README.md#your-repository-and-the-platform)).
 

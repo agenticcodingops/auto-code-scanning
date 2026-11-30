@@ -1,6 +1,6 @@
 # How it works
 
-1. **Person decides:** choose the repository languages, cloud provider, tier and either Lefthook or pre-commit ([setup guide](../SETUP-GUIDE.md#2-choose-a-tier-and-runner)).
+1. **Person decides:** choose the repository languages, cloud provider, tier and either Lefthook or pre-commit ([tier and runner](../SETUP-GUIDE.md#2-choose-a-tier-and-runner), [languages and cloud provider](../SETUP-GUIDE.md#3-choose-languages-and-repository-visibility)).
 2. The setup program renders `scan-config.yaml`, copies the selected runner configuration, vendors hooks, schemas and scripts, copies caller workflows, and runs verification ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
 3. **Person approves:** adopt policy and local files first, then merge the caller workflows in a second pull request because CI reads policy from the base branch ([Terraform example](../../examples/terraform-repo/README.md#two-pull-requests-config-first-callers-second)).
 4. Lefthook or pre-commit calls `hooks/dispatcher.sh`; the dispatcher reads `local_hooks_enabled`, selects the operating-system implementation and runs staged-file checks at commit or exact pushed-commit checks at push ([README](../../README.md#local-hooks)).
