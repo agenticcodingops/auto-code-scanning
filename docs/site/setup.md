@@ -42,7 +42,11 @@ mkdir -p "$TRUSTED"
 cp "$PLATFORM/configs/aws/.tflint.hcl" "$TRUSTED/tflint.hcl"
 export SCAN_TFLINT_CONFIG="$TRUSTED/tflint.hcl"
 export SCAN_TFLINT_PLUGIN_DIR="$TRUSTED/plugins"
+```
 
+Lefthook needs Prettier and Node.js with npm, including in Terraform-only repositories. With pre-commit on a Terraform-only repository, skip the formatter block below ([prerequisites](../PREREQUISITES.md#tools-by-repository-type)).
+
+```bash
 FORMAT_TOOLS="$HOME/.config/auto-code-scanning/formatters"
 mkdir -p "$FORMAT_TOOLS"
 npm install --prefix "$FORMAT_TOOLS" prettier@3.6.2

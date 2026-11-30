@@ -11,7 +11,7 @@
 9. **Person decides:** review findings, approve any suppression through the registry, and make the named CI checks required in branch protection ([suppression governance](../SUPPRESSION-GOVERNANCE.md), [consumer operations](../consumer-repo-setup-guide.md#branch-protection)).
 10. **Person decides and approves:** enable the optional fix loop in base-branch policy, define allowed and gated paths and a build command, configure its credentials, add the `ai-autofix` label, and provide a trusted review ([fix-loop checklist](../FIX-LOOP.md#4-enable-it-checklist)).
 11. The fix loop reads trusted base configuration, lets a read-only analysis job produce a patch, scans the patch, verifies it without secrets, and lets a separate job gate, scan and push the vetted tree ([fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
-12. **Person decides:** if a gate, cap, scan or build fails, the workflow applies `needs-human-review` and a person resolves the pull request ([fix-loop operations](../FIX-LOOP.md#5-operating-the-loop)).
+12. **Person decides:** if a gate, cap, scan or build fails, the workflow applies the human-review label (`needs-human-review` by default, set by `fix_loop.human_review_label`) and a person resolves the pull request ([fix-loop operations](../FIX-LOOP.md#5-operating-the-loop)).
 
 ```mermaid
 flowchart TD
