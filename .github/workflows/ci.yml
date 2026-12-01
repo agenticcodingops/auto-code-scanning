@@ -7,6 +7,7 @@
 #
 # Jobs:
 #   1. lint: Validate YAML, JSON schemas, PowerShell syntax
+#   1b. static-analysis: Ruff, ShellCheck, PSScriptAnalyzer, actionlint, zizmor
 #   2. test-hooks: Run each hook against all test fixtures
 #   2b. test-gitleaks-hook: pinned Gitleaks 8.30.1, staged-findings regression
 #   3. test-scripts: Run Pester tests (PowerShell) + pytest (Python)
@@ -40,6 +41,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pre-commit
         run: pip install pre-commit==4.7.0 PyYAML==6.0.3
@@ -104,6 +107,76 @@ jobs:
           done
 
   # ==========================================================================
+  # STATIC ANALYSIS
+  # Lint the repository scripts and its security-sensitive workflows.
+  # ==========================================================================
+  static-analysis:
+    name: Static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Python linters
+        run: pip install ruff==0.17.6 zizmor==1.33.1
+
+      - name: Install pinned ShellCheck
+        env:
+          SHELLCHECK_VERSION: "0.11.0"
+          SHELLCHECK_SHA256: "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198"
+        run: |
+          archive="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${archive}"
+          echo "${SHELLCHECK_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum -c -
+          tar -xJf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/shellcheck-v${SHELLCHECK_VERSION}" >> "${GITHUB_PATH}"
+
+      - name: Install pinned actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+        run: |
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum -c -
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}" actionlint
+          echo "${RUNNER_TEMP}" >> "${GITHUB_PATH}"
+
+      - name: Install pinned PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
+
+      - name: Lint Python
+        run: ruff check scripts/ hooks/ .github/scripts/ .github/contributor-identities/
+
+      - name: Lint shell scripts
+        run: shellcheck hooks/*.sh hooks/lib/*.sh scripts/*.sh templates/claude/hooks/*.sh tests/integration/*.sh
+
+      - name: Lint PowerShell
+        shell: pwsh
+        run: |
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -ErrorAction Stop
+          # ParseError is a separate severity and must be included explicitly.
+          $findings = @(Get-ChildItem -Recurse -File -Filter *.ps1 -ErrorAction Stop |
+            Invoke-ScriptAnalyzer -Severity Error,ParseError -ErrorAction Stop)
+          $findings | Format-Table -AutoSize
+          if ($findings) { throw "PSScriptAnalyzer found $($findings.Count) issue(s)" }
+
+      - name: Lint workflows
+        # actionlint 1.7.12 does not yet recognize GitHub's workflow/job cache-mode key.
+        # Keep the cache restriction; suppress only this parser compatibility error.
+        # Python lint uses pinned Ruff; do not pick up an unpinned optional pyflakes.
+        run: actionlint -pyflakes= -ignore '^unexpected key "cache-mode" for "(workflow|job)" section\.'
+
+      - name: Audit workflows
+        # Local audits are deterministic and work on fork PRs without API access.
+        run: zizmor --offline .github/workflows
+
+  # ==========================================================================
   # TEST HOOKS
   # Run each hook against all test fixtures, verify expected outcomes
   # ==========================================================================
@@ -117,6 +190,8 @@ jobs:
         cloud: [aws, azure, gcp]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Trivy
         # Download the pinned release from GitHub and verify its checksum. The install
@@ -188,7 +263,7 @@ jobs:
           # Scan outside tests/ because the consumer config intentionally excludes tests/.
           CHECKOV_FIXTURE="$(mktemp -d)"
           cp -R "$FIXTURE"/. "$CHECKOV_FIXTURE"
-          checkov -d "$CHECKOV_FIXTURE" --config-file configs/${{ matrix.cloud }}/.checkov.yaml --quiet 2>/dev/null
+          checkov -d "$CHECKOV_FIXTURE" --config-file "configs/${{ matrix.cloud }}/.checkov.yaml" --quiet 2>/dev/null
           echo "PASS: checkov on clean fixture"
 
       - name: Test terraform-critical fixture fails Trivy CRITICAL scan
@@ -247,7 +322,7 @@ jobs:
             cp -R "$FIXTURE"/. "$CHECKOV_FIXTURE"
             CHECKOV_REPORT="${RUNNER_TEMP}/terraform-${{ matrix.cloud }}-checkov.json"
             scan_status=0
-            checkov -d "$CHECKOV_FIXTURE" --config-file configs/${{ matrix.cloud }}/.checkov.yaml --output json > "$CHECKOV_REPORT" || scan_status=$?
+            checkov -d "$CHECKOV_FIXTURE" --config-file "configs/${{ matrix.cloud }}/.checkov.yaml" --output json > "$CHECKOV_REPORT" || scan_status=$?
             if [ "$scan_status" -ne 1 ]; then
               echo "ERROR: Expected Checkov findings (exit 1), got exit ${scan_status}" >&2
               exit 1
@@ -287,6 +362,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -331,6 +408,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install pinned Gitleaks 8.30.1
         run: |
@@ -359,6 +438,8 @@ jobs:
     needs: [lint, test-hooks]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install tools
         run: |
@@ -425,6 +506,8 @@ jobs:
     needs: [lint]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Trivy
         # Download the pinned release from GitHub and verify its checksum. The install

@@ -24,7 +24,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from safe_io import assert_safe_path, assert_safe_tree, copy_file
+from safe_io import assert_safe_path, copy_file
 
 # Minimum tool versions
 MIN_VERSIONS = {
@@ -365,7 +365,7 @@ def copy_tier_template(tier, repo_path, config_source_dir, force=False):
 
     if template_source:
         if dest.exists():
-            log_info(f"Overwriting existing .pre-commit-config.yaml (--force)")
+            log_info("Overwriting existing .pre-commit-config.yaml (--force)")
         copy_file(template_source, dest)
         log_ok(f"Copied {tier} tier template to .pre-commit-config.yaml")
     else:
@@ -535,7 +535,7 @@ def main():
 
     # Summary
     print(f"\n{'=' * 70}")
-    print(f" SETUP COMPLETE")
+    print(" SETUP COMPLETE")
     print(f"{'=' * 70}")
     print(f"  Cloud Provider: {args.cloud_provider.upper()}")
     print(f"  Adoption Tier:  {args.tier}")

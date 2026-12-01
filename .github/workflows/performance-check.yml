@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Trivy
         # Download the pinned release from GitHub and verify its checksum. The install
@@ -88,7 +90,7 @@ jobs:
             shift 2
             local start end elapsed
             start=$(date +%s%N)
-            eval "$@" > /dev/null 2>&1 || true
+            "$@" > /dev/null 2>&1 || true
             end=$(date +%s%N)
             elapsed=$(( (end - start) / 1000000 ))
             echo "${name}: ${elapsed}ms (stage: ${stage})"
@@ -105,10 +107,12 @@ jobs:
             fi
           }
 
-          echo "## Performance Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Hook | Duration (ms) | Stage | Threshold | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|--------------|-------|-----------|--------|" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## Performance Results"
+            echo ""
+            echo "| Hook | Duration (ms) | Stage | Threshold | Status |"
+            echo "|------|--------------|-------|-----------|--------|"
+          } >> "$GITHUB_STEP_SUMMARY"
 
           # trivy-iac-critical (pre-commit)
           START=$(date +%s%N)
@@ -118,7 +122,7 @@ jobs:
           TOTAL_PRE_COMMIT=$((TOTAL_PRE_COMMIT + ELAPSED))
           STATUS="pass"
           [ $ELAPSED -gt $THRESHOLD_MS ] && STATUS="FAIL" && FAILED=true
-          echo "| trivy-iac-critical | ${ELAPSED} | pre-commit | ${THRESHOLD_MS}ms | ${STATUS} |" >> $GITHUB_STEP_SUMMARY
+          echo "| trivy-iac-critical | ${ELAPSED} | pre-commit | ${THRESHOLD_MS}ms | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
           echo "trivy-iac-critical: ${ELAPSED}ms"
 
           # trivy-secrets (pre-commit)
@@ -129,7 +133,7 @@ jobs:
           TOTAL_PRE_COMMIT=$((TOTAL_PRE_COMMIT + ELAPSED))
           STATUS="pass"
           [ $ELAPSED -gt $THRESHOLD_MS ] && STATUS="FAIL" && FAILED=true
-          echo "| trivy-secrets | ${ELAPSED} | pre-commit | ${THRESHOLD_MS}ms | ${STATUS} |" >> $GITHUB_STEP_SUMMARY
+          echo "| trivy-secrets | ${ELAPSED} | pre-commit | ${THRESHOLD_MS}ms | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
           echo "trivy-secrets: ${ELAPSED}ms"
 
           # trivy-iac-full (pre-push)
@@ -140,7 +144,7 @@ jobs:
           TOTAL_PRE_PUSH=$((TOTAL_PRE_PUSH + ELAPSED))
           STATUS="pass"
           [ $ELAPSED -gt $THRESHOLD_MS ] && STATUS="FAIL" && FAILED=true
-          echo "| trivy-iac-full | ${ELAPSED} | pre-push | ${THRESHOLD_MS}ms | ${STATUS} |" >> $GITHUB_STEP_SUMMARY
+          echo "| trivy-iac-full | ${ELAPSED} | pre-push | ${THRESHOLD_MS}ms | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
           echo "trivy-iac-full: ${ELAPSED}ms"
 
           # checkov (pre-push)
@@ -151,7 +155,7 @@ jobs:
           TOTAL_PRE_PUSH=$((TOTAL_PRE_PUSH + ELAPSED))
           STATUS="pass"
           [ $ELAPSED -gt $THRESHOLD_MS ] && STATUS="FAIL" && FAILED=true
-          echo "| checkov | ${ELAPSED} | pre-push | ${THRESHOLD_MS}ms | ${STATUS} |" >> $GITHUB_STEP_SUMMARY
+          echo "| checkov | ${ELAPSED} | pre-push | ${THRESHOLD_MS}ms | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
           echo "checkov: ${ELAPSED}ms"
 
           # tflint (pre-push)
@@ -162,21 +166,23 @@ jobs:
           TOTAL_PRE_PUSH=$((TOTAL_PRE_PUSH + ELAPSED))
           STATUS="pass"
           [ $ELAPSED -gt $THRESHOLD_MS ] && STATUS="FAIL" && FAILED=true
-          echo "| tflint | ${ELAPSED} | pre-push | ${THRESHOLD_MS}ms | ${STATUS} |" >> $GITHUB_STEP_SUMMARY
+          echo "| tflint | ${ELAPSED} | pre-push | ${THRESHOLD_MS}ms | ${STATUS} |" >> "$GITHUB_STEP_SUMMARY"
           echo "tflint: ${ELAPSED}ms"
 
           # Totals
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Total | Duration (ms) | Threshold | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|-------|--------------|-----------|--------|" >> $GITHUB_STEP_SUMMARY
+          {
+            echo ""
+            echo "| Total | Duration (ms) | Threshold | Status |"
+            echo "|-------|--------------|-----------|--------|"
+          } >> "$GITHUB_STEP_SUMMARY"
 
           PRE_COMMIT_STATUS="pass"
           [ $TOTAL_PRE_COMMIT -gt $TOTAL_PRE_COMMIT_THRESHOLD_MS ] && PRE_COMMIT_STATUS="FAIL" && FAILED=true
-          echo "| pre-commit total | ${TOTAL_PRE_COMMIT} | ${TOTAL_PRE_COMMIT_THRESHOLD_MS}ms | ${PRE_COMMIT_STATUS} |" >> $GITHUB_STEP_SUMMARY
+          echo "| pre-commit total | ${TOTAL_PRE_COMMIT} | ${TOTAL_PRE_COMMIT_THRESHOLD_MS}ms | ${PRE_COMMIT_STATUS} |" >> "$GITHUB_STEP_SUMMARY"
 
           PRE_PUSH_STATUS="pass"
           [ $TOTAL_PRE_PUSH -gt $TOTAL_PRE_PUSH_THRESHOLD_MS ] && PRE_PUSH_STATUS="FAIL" && FAILED=true
-          echo "| pre-push total | ${TOTAL_PRE_PUSH} | ${TOTAL_PRE_PUSH_THRESHOLD_MS}ms | ${PRE_PUSH_STATUS} |" >> $GITHUB_STEP_SUMMARY
+          echo "| pre-push total | ${TOTAL_PRE_PUSH} | ${TOTAL_PRE_PUSH_THRESHOLD_MS}ms | ${PRE_PUSH_STATUS} |" >> "$GITHUB_STEP_SUMMARY"
 
           echo ""
           echo "Pre-commit total: ${TOTAL_PRE_COMMIT}ms (threshold: ${TOTAL_PRE_COMMIT_THRESHOLD_MS}ms)"

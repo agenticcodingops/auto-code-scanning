@@ -30,6 +30,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Check for bypass indicators
         id: bypass-check
@@ -56,8 +57,8 @@ jobs:
             fi
           fi
 
-          echo "bypass_detected=$BYPASS_DETECTED" >> $GITHUB_OUTPUT
-          echo "bypass_reason=$BYPASS_REASON" >> $GITHUB_OUTPUT
+          echo "bypass_detected=$BYPASS_DETECTED" >> "$GITHUB_OUTPUT"
+          echo "bypass_reason=$BYPASS_REASON" >> "$GITHUB_OUTPUT"
 
           if [ "$BYPASS_DETECTED" = "true" ]; then
             echo "::warning::Potential hook bypass detected: $BYPASS_REASON"

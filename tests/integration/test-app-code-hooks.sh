@@ -38,7 +38,7 @@ run_case() {
     local hook_id="$1" fixture="$2" expected="$3" desc="$4"
     local tmp; tmp="$(mktemp -d)"
     (
-        cd "${tmp}"
+        cd "${tmp}" || exit
         git init -q
         git config user.email t@t.t; git config user.name t
         local base; base="$(basename "${fixture}")"
@@ -63,8 +63,12 @@ run_case "semgrep-csharp"     "${FIXTURES}/csharp-pass/Clean.cs"      0 "semgrep
 run_case "semgrep-typescript" "${FIXTURES}/typescript-fail/vulnerable.ts" 1 "semgrep-typescript: planted eval finding should FAIL (1)"
 
 # No staged files of the relevant type -> hook should no-op PASS (0).
-tmp="$(mktemp -d)"; ( cd "${tmp}"; git init -q; git config user.email t@t.t; git config user.name t; echo x > a.txt; git add a.txt; SCAN_HOOK_ID=semgrep-csharp bash "${HOOKS_DIR}/semgrep-csharp.sh" >/dev/null 2>&1 ); rc=$?; rm -rf "${tmp}"
-[[ ${rc} -eq 0 ]] && log_pass "semgrep-csharp: no C# staged should PASS (0)" || log_fail "semgrep-csharp: no C# staged" 0 "${rc}"
+tmp="$(mktemp -d)"; ( cd "${tmp}" || exit; git init -q; git config user.email t@t.t; git config user.name t; echo x > a.txt; git add a.txt; SCAN_HOOK_ID=semgrep-csharp bash "${HOOKS_DIR}/semgrep-csharp.sh" >/dev/null 2>&1 ); rc=$?; rm -rf "${tmp}"
+if [[ ${rc} -eq 0 ]]; then
+    log_pass "semgrep-csharp: no C# staged should PASS (0)"
+else
+    log_fail "semgrep-csharp: no C# staged" 0 "${rc}"
+fi
 
 echo ""
 echo "=== Results: ${PASS} passed, ${FAIL} failed, ${SKIP} skipped ==="
