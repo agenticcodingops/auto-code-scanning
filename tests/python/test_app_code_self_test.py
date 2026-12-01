@@ -13,7 +13,7 @@ SELF_TEST = ROOT / '.github/workflows/code-security-scan-self-test.yml'
 CATEGORIES = {
     'self-test-csharp-fail-semgrep-csharp': 'csharp.dotnet.security.use_deprecated_cipher_algorithm.use_deprecated_cipher_algorithm',
     'self-test-csharp-pass-semgrep-csharp': None,
-    'self-test-typescript-fail-semgrep-typescript': 'javascript.security.eval-detected',
+    'self-test-typescript-fail-semgrep-typescript': 'javascript.lang.security.detect-eval-with-expression.detect-eval-with-expression',
     'self-test-secrets-fail-semgrep-csharp': None,
     'self-test-secrets-pass-semgrep-csharp': None,
     'self-test-secrets-fail-trivy-secrets': 'github-pat',
@@ -68,20 +68,23 @@ def test_verifier_accepts_expected_reports(reports, driver):
 
 
 @pytest.mark.parametrize('fault', [
-    'empty-fail', 'dirty-pass', 'wrong-rule', 'wrong-category', 'missing-report',
+    'empty-fail', 'empty-typescript-fail', 'wrong-typescript-rule',
+    'dirty-pass', 'wrong-rule', 'wrong-category', 'missing-report',
     'invalid-json', 'no-runs', 'wrong-tool', 'scanner-error', 'error-notification', 'failed-job',
 ])
 def test_verifier_rejects_bad_reports(reports, monkeypatch, fault):
     failed = reports['self-test-csharp-fail-semgrep-csharp']
     clean = reports['self-test-csharp-pass-semgrep-csharp']
     target = clean if fault == 'dirty-pass' else failed
+    if fault in ('empty-typescript-fail', 'wrong-typescript-rule'):
+        target = reports['self-test-typescript-fail-semgrep-typescript']
     data = json.loads(target.read_text())
     run = data['runs'][0]
-    if fault == 'empty-fail':
+    if fault in ('empty-fail', 'empty-typescript-fail'):
         run['results'] = []
     elif fault == 'dirty-pass':
         run['results'] = [{'ruleId': 'unexpected-finding'}]
-    elif fault == 'wrong-rule':
+    elif fault in ('wrong-rule', 'wrong-typescript-rule'):
         run['results'] = [{'ruleId': 'unrelated-rule'}]
     elif fault == 'wrong-category':
         target.with_suffix('.category').write_text('wrong-category')

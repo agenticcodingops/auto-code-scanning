@@ -419,14 +419,29 @@ def test_manifest_schema_and_all_real_patterns_match():
             assert len({value for _, _, value in observed}) == 1
 
 
-def test_real_pin_locations_have_one_owner():
-    pins = pf.load_manifest(ROOT, ".github/pin-freshness.json")
+def assert_pin_locations_have_one_owner(pins):
     owners = {}
     for entry in pins:
         for location in entry["locations"]:
             key = (location["file"], location["pattern"])
             assert key not in owners, (key, owners.get(key), entry["id"])
             owners[key] = entry["id"]
+
+
+def test_real_pin_locations_have_one_owner():
+    pins = pf.load_manifest(ROOT, ".github/pin-freshness.json")
+    assert_pin_locations_have_one_owner(pins)
+
+
+@pytest.mark.parametrize("same_pin", [True, False], ids=["within-pin", "across-pins"])
+def test_pin_location_ownership_rejects_exact_duplicates(same_pin):
+    pins = pf.load_manifest(ROOT, ".github/pin-freshness.json")
+    entry = next(p for p in pins if p["id"] == "semgrep-app")
+    location = next(loc for loc in entry["locations"] if loc["file"] == ".github/workflows/ci.yml")
+    recipient = entry if same_pin else next(p for p in pins if p["id"] != entry["id"])
+    recipient["locations"].append(dict(location))
+    with pytest.raises(AssertionError, match="semgrep-app"):
+        assert_pin_locations_have_one_owner(pins)
 
 
 def test_real_semgrep_app_pin_tracks_every_ci_installation():

@@ -173,7 +173,7 @@ jobs:
           cases = {
               "self-test-csharp-fail-semgrep-csharp": (True, "use_deprecated_cipher_algorithm", {"semgrep", "semgrep oss"}),
               "self-test-csharp-pass-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
-              "self-test-typescript-fail-semgrep-typescript": (True, "eval-detected", {"semgrep", "semgrep oss"}),
+              "self-test-typescript-fail-semgrep-typescript": (True, "detect-eval-with-expression", {"semgrep", "semgrep oss"}),
               "self-test-secrets-fail-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
               "self-test-secrets-pass-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
               "self-test-secrets-fail-trivy-secrets": (True, "github-pat", {"trivy"}),
