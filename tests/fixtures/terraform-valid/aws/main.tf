@@ -1,4 +1,4 @@
-# Valid AWS Terraform - passes ALL security checks
+# Valid AWS Terraform - standalone fixture exceptions are documented inline
 # Fixture for testing that clean code produces exit 0 from all hooks
 
 terraform {
@@ -15,9 +15,10 @@ provider "aws" {
   region = "eu-west-1"
 }
 
-# --- S3 Bucket (fully secured) ---
+# --- S3 Bucket ---
 
 resource "aws_s3_bucket" "secure" {
+  # checkov:skip=CKV_AWS_144:Standalone fixture has no second region or replication destination.
   bucket = "test-secure-bucket-fixture"
 
   tags = {
@@ -57,9 +58,27 @@ resource "aws_s3_bucket_logging" "secure" {
   target_prefix = "access-logs/"
 }
 
+resource "aws_s3_bucket_notification" "secure" {
+  bucket      = aws_s3_bucket.secure.id
+  eventbridge = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "secure" {
+  bucket = aws_s3_bucket.secure.id
+  rule {
+    id     = "abort-incomplete-uploads"
+    status = "Enabled"
+    filter {}
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
 # --- Security Group (restricted) ---
 
 resource "aws_security_group" "restricted" {
+  # checkov:skip=CKV2_AWS_5:Standalone rule fixture deliberately has no compute attachment.
   name        = "test-restricted-sg"
   description = "Security group with restricted access"
 

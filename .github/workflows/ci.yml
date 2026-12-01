@@ -211,6 +211,13 @@ jobs:
       - name: Install Checkov
         run: pip install checkov==3.4.5
 
+      - name: Install Semgrep (pinned, isolated from Checkov)
+        if: matrix.cloud == 'aws'
+        run: |
+          python -m venv "${RUNNER_TEMP}/semgrep"
+          "${RUNNER_TEMP}/semgrep/bin/pip" install semgrep==1.184.0
+          echo "${RUNNER_TEMP}/semgrep/bin" >> "${GITHUB_PATH}"
+
       - name: Setup TFLint
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337  # v6.3.2
         with:
@@ -241,10 +248,7 @@ jobs:
 
       - name: Test terraform-valid fixture passes all scans
         run: |
-          FIXTURE="tests/fixtures/terraform-valid/"
-          if [ -d "${FIXTURE}${{ matrix.cloud }}" ]; then
-            FIXTURE="${FIXTURE}${{ matrix.cloud }}"
-          fi
+          FIXTURE="tests/fixtures/terraform-valid/${{ matrix.cloud }}"
 
           echo "Testing clean fixture: $FIXTURE"
 
@@ -256,26 +260,29 @@ jobs:
           trivy fs "$FIXTURE" --scanners secret --severity HIGH,CRITICAL --exit-code 1 --quiet 2>/dev/null
           echo "PASS: trivy-secrets on clean fixture"
 
-          # checkov should pass
-          checkov -d "$FIXTURE" --config-file "configs/${{ matrix.cloud }}/.checkov.yaml" --quiet 2>/dev/null || true
+          # Scan outside tests/ because the consumer config intentionally excludes tests/.
+          CHECKOV_FIXTURE="$(mktemp -d)"
+          cp -R "$FIXTURE"/. "$CHECKOV_FIXTURE"
+          checkov -d "$CHECKOV_FIXTURE" --config-file "configs/${{ matrix.cloud }}/.checkov.yaml" --quiet 2>/dev/null
           echo "PASS: checkov on clean fixture"
 
       - name: Test terraform-critical fixture fails Trivy CRITICAL scan
         run: |
-          FIXTURE="tests/fixtures/terraform-critical/"
-          if [ -d "${FIXTURE}${{ matrix.cloud }}" ]; then
-            FIXTURE="${FIXTURE}${{ matrix.cloud }}"
-          fi
+          FIXTURE="tests/fixtures/terraform-critical/${{ matrix.cloud }}"
 
           if [ -d "$FIXTURE" ]; then
             echo "Testing critical fixture: $FIXTURE"
-            if trivy config "$FIXTURE" --severity CRITICAL --exit-code 1 --quiet --skip-check-update 2>/dev/null; then
-              echo "WARNING: Expected CRITICAL findings but scan passed (fixture may need update)"
-            else
-              echo "PASS: trivy-iac-critical correctly detected CRITICAL findings"
+            REPORT="${RUNNER_TEMP}/terraform-critical-${{ matrix.cloud }}.json"
+            scan_status=0
+            trivy config "$FIXTURE" --severity CRITICAL --exit-code 1 --quiet --skip-check-update --format json --output "$REPORT" || scan_status=$?
+            if [ "$scan_status" -ne 1 ]; then
+              echo "ERROR: Expected Trivy findings (exit 1), got exit ${scan_status}" >&2
+              exit 1
             fi
+            python scripts/assert-expected-findings.py "${FIXTURE%/}/expected.json" trivy "$REPORT"
           else
-            echo "SKIP: No critical fixture for ${{ matrix.cloud }}"
+            echo "ERROR: Missing critical fixture for ${{ matrix.cloud }}" >&2
+            exit 1
           fi
 
       - name: Test terraform-secret fixture triggers secret detection
@@ -284,11 +291,17 @@ jobs:
           FIXTURE="tests/fixtures/terraform-secret/"
           if [ -d "$FIXTURE" ]; then
             echo "Testing secret fixture: $FIXTURE"
-            if trivy fs "$FIXTURE" --scanners secret --severity HIGH,CRITICAL --exit-code 1 --quiet 2>/dev/null; then
-              echo "WARNING: Expected secret findings but scan passed (fixture may need update)"
-            else
-              echo "PASS: trivy-secrets correctly detected hardcoded secret"
+            REPORT="${RUNNER_TEMP}/terraform-secret.json"
+            scan_status=0
+            trivy fs "$FIXTURE" --scanners secret --severity HIGH,CRITICAL --exit-code 1 --quiet --format json --output "$REPORT" || scan_status=$?
+            if [ "$scan_status" -ne 1 ]; then
+              echo "ERROR: Expected Trivy secret findings (exit 1), got exit ${scan_status}" >&2
+              exit 1
             fi
+            python scripts/assert-expected-findings.py "${FIXTURE%/}/expected.json" trivy "$REPORT"
+          else
+            echo "ERROR: Missing secret fixture" >&2
+            exit 1
           fi
 
       - name: Test provider-specific fail fixture
@@ -296,20 +309,47 @@ jobs:
           FIXTURE="tests/fixtures/terraform-${{ matrix.cloud }}-fail/"
           if [ -d "$FIXTURE" ]; then
             echo "Testing fail fixture: $FIXTURE"
-            if trivy config "$FIXTURE" --severity CRITICAL,HIGH --exit-code 1 --quiet --skip-check-update 2>/dev/null; then
-              echo "WARNING: Expected findings but scan passed"
-            else
-              echo "PASS: trivy correctly detected issues in ${{ matrix.cloud }}-fail fixture"
+            TRIVY_REPORT="${RUNNER_TEMP}/terraform-${{ matrix.cloud }}-trivy.json"
+            scan_status=0
+            trivy config "$FIXTURE" --severity CRITICAL,HIGH --exit-code 1 --quiet --skip-check-update --format json --output "$TRIVY_REPORT" || scan_status=$?
+            if [ "$scan_status" -ne 1 ]; then
+              echo "ERROR: Expected Trivy findings (exit 1), got exit ${scan_status}" >&2
+              exit 1
             fi
+            python scripts/assert-expected-findings.py "${FIXTURE%/}/expected.json" trivy "$TRIVY_REPORT"
 
-            if ! checkov -d "$FIXTURE" --config-file "configs/${{ matrix.cloud }}/.checkov.yaml" --quiet 2>/dev/null; then
-              echo "PASS: checkov correctly detected issues in ${{ matrix.cloud }}-fail fixture"
-            else
-              echo "WARNING: Expected checkov findings but scan passed"
+            CHECKOV_FIXTURE="$(mktemp -d)"
+            cp -R "$FIXTURE"/. "$CHECKOV_FIXTURE"
+            CHECKOV_REPORT="${RUNNER_TEMP}/terraform-${{ matrix.cloud }}-checkov.json"
+            scan_status=0
+            checkov -d "$CHECKOV_FIXTURE" --config-file "configs/${{ matrix.cloud }}/.checkov.yaml" --output json > "$CHECKOV_REPORT" || scan_status=$?
+            if [ "$scan_status" -ne 1 ]; then
+              echo "ERROR: Expected Checkov findings (exit 1), got exit ${scan_status}" >&2
+              exit 1
             fi
+            python scripts/assert-expected-findings.py "${FIXTURE%/}/expected.json" checkov "$CHECKOV_REPORT"
           else
-            echo "SKIP: No fail fixture for ${{ matrix.cloud }}"
+            echo "ERROR: Missing fail fixture for ${{ matrix.cloud }}" >&2
+            exit 1
           fi
+
+      - name: Test app-code fail fixtures
+        if: matrix.cloud == 'aws'
+        run: |
+          for fixture in csharp-fail typescript-fail; do
+            REPORT="${RUNNER_TEMP}/${fixture}-semgrep.json"
+            case "$fixture" in
+              csharp-fail) source="tests/fixtures/${fixture}/Vulnerable.cs" ;;
+              typescript-fail) source="tests/fixtures/${fixture}/vulnerable.ts" ;;
+            esac
+            scan_status=0
+            semgrep scan --metrics off --config tests/fixtures/semgrep-rules/planted.yaml --error --strict --json --output "$REPORT" "$source" || scan_status=$?
+            if [ "$scan_status" -ne 1 ]; then
+              echo "ERROR: Expected Semgrep findings (exit 1), got exit ${scan_status}" >&2
+              exit 1
+            fi
+            python scripts/assert-expected-findings.py "tests/fixtures/${fixture}/expected.json" semgrep "$REPORT"
+          done
 
   # ==========================================================================
   # TEST SCRIPTS

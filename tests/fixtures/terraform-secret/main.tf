@@ -20,11 +20,10 @@ resource "aws_instance" "example" {
   ami           = "ami-12345678"
   instance_type = "t3.micro"
 
-  # Hardcoded AWS access key - triggers trivy-secrets and gitleaks
+  # Hardcoded GitHub token - triggers trivy-secrets and gitleaks
   user_data = <<-EOF
     #!/bin/bash
-    export AWS_ACCESS_KEY_ID="AKIAQFAKEKEY4TESTING1"
-    export AWS_SECRET_ACCESS_KEY="wJalrXUtnFEMI/K7MDENG/bPxRfiCYzFAKE40CHAR"
+    export GITHUB_TOKEN="ghp_1234567890abcdefghijklmnopqrstuvwxyz"
   EOF
 
   tags = {

@@ -1,4 +1,4 @@
-# Valid Azure Terraform - passes ALL security checks
+# Valid Azure Terraform - standalone fixture exceptions are documented inline
 # Fixture for testing that clean code produces exit 0 from all hooks
 
 terraform {
@@ -27,17 +27,31 @@ resource "azurerm_resource_group" "secure" {
   }
 }
 
-# --- Storage Account (fully secured) ---
+# --- Storage Account ---
 
 resource "azurerm_storage_account" "secure" {
-  name                          = "testsecurestorage"
-  resource_group_name           = azurerm_resource_group.secure.name
-  location                      = azurerm_resource_group.secure.location
-  account_tier                  = "Standard"
-  account_replication_type      = "GRS"
-  min_tls_version               = "TLS1_2"
-  https_traffic_only_enabled    = true
-  public_network_access_enabled = false
+  # checkov:skip=CKV2_AZURE_33:Standalone account fixture has no private endpoint infrastructure.
+  # checkov:skip=CKV2_AZURE_1:Standalone account fixture uses platform encryption without a Key Vault.
+  name                            = "testsecurestorage"
+  resource_group_name             = azurerm_resource_group.secure.name
+  location                        = azurerm_resource_group.secure.location
+  account_tier                    = "Standard"
+  account_replication_type        = "GRS"
+  min_tls_version                 = "TLS1_2"
+  https_traffic_only_enabled      = true
+  public_network_access_enabled   = false
+  allow_nested_items_to_be_public = false
+  shared_access_key_enabled       = false
+
+  queue_properties {
+    logging {
+      delete                = true
+      read                  = true
+      write                 = true
+      version               = "1.0"
+      retention_policy_days = 7
+    }
+  }
 
   blob_properties {
     versioning_enabled = true
