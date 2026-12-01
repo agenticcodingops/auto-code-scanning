@@ -1,0 +1,17 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      # Only allowlisted actors on allowlisted authors' threads can invoke the mention handler.
+      - claude.yml:4
+      # The same actor/author gate protects review-comment mentions.
+      - claude.yml:6
+  self-repository:
+    ignore:
+      # A local reusable workflow intentionally tests the current commit before release.
+      - release-verify.yml:49
+      # A local reusable workflow intentionally tests the current commit on every PR.
+      - reusable-scan-self-test.yml:241
+  adhoc-packages:
+    ignore:
+      # The optional Snyk CLI is version-pinned and enforced by test_workflow_pins.py.
+      - reusable-scan.yml:645

@@ -1,9 +1,7 @@
 from safe_io import write_text, append_text
 import json
 import os
-import hashlib
 import sys
-from datetime import datetime, timezone
 from scan_policy import apply_exceptions, scanner_path, checkov_checks
 from scan_reports import load_report, normalize_severity, count_by_severity
 from pathlib import Path

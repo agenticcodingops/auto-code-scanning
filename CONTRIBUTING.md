@@ -163,6 +163,14 @@ Bash. CI downloads Trivy 0.76.2 with a pinned SHA-256 and pins Checkov 3.4.5,
 TFLint 0.66.0 and PyYAML 6.0.3. The release lock (`scripts/scanner-downloads.json`)
 and the workflow files hold the exact pins; locally installed versions can differ.
 
+The `static-analysis` job also requires Ruff 0.17.6, ShellCheck 0.11.0,
+PSScriptAnalyzer 1.24.0, actionlint 1.7.12 and zizmor 1.33.1. Use the pinned
+installation steps in `ci.yml` (including the ShellCheck/actionlint SHA-256 checks)
+when provisioning these tools. Ruff's rule set is explicit in `ruff.toml`;
+PowerShell findings gate at Error and ParseError severity. ShellCheck exceptions
+sit beside the affected statements with reasons, and zizmor exceptions identify individual
+workflow lines in `.github/zizmor.yml`. Zizmor runs offline without a GitHub token.
+
 ```bash
 set -euo pipefail   # a failed check stays a failure, loops included
 # ci.yml "Lint & Validate": Python 3, pre-commit 4.7.0 and PyYAML 6.0.3
@@ -171,6 +179,14 @@ python -c "import yaml; yaml.safe_load(open('configs/common/.scan-suppressions.y
 for f in templates/*/pre-commit-config.yaml configs/*/.checkov.yaml configs/*/policy-overlay.yaml configs/common/noisy-checks-*.yaml; do python -c "import yaml; yaml.safe_load(open('$f'))"; done
 for f in schemas/*.json; do python -c "import json; json.load(open('$f'))"; done
 for f in configs/*/.checkov.yaml; do python -c "import yaml,sys; d=yaml.safe_load(open('$f')); sys.exit(1 if d and 'check' in d else 0)"; done
+
+# ci.yml "Static analysis": pinned tool versions listed above
+ruff check scripts/ hooks/
+shellcheck hooks/*.sh tests/integration/*.sh
+pwsh -NoProfile -Command 'Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -ErrorAction Stop; $findings = @(Get-ChildItem -Recurse -File -Filter *.ps1 -ErrorAction Stop | Invoke-ScriptAnalyzer -Severity Error,ParseError -ErrorAction Stop); $findings | Format-Table -AutoSize; if ($findings) { throw "PSScriptAnalyzer found $($findings.Count) issue(s)" }'
+# actionlint 1.7.12 does not recognize cache-mode yet; preserve the cache restriction.
+actionlint -pyflakes= -ignore '^unexpected key "cache-mode" for "(workflow|job)" section\.'
+zizmor --offline .github/workflows
 
 # ci.yml "Run Python tests": Python 3.11 (setup-python v7.1.0), pytest + xdist
 python -m pip install pytest==9.2.0 pytest-cov==7.1.0 pytest-xdist==3.8.0 PyYAML==6.0.3 jsonschema==4.26.0 pre-commit==4.7.0
