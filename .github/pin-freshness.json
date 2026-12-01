@@ -535,7 +535,16 @@
         {
           "file": "docs/REUSABLE-WORKFLOWS.md",
           "pattern": "\\| `semgrep-version` \\| string \\| no \\| `(?P<value>\\d+(?:\\.\\d+)*)`"
-        },
+        }
+      ],
+      "source": {
+        "type": "pypi",
+        "package": "semgrep"
+      }
+    },
+    {
+      "id": "semgrep-shell-suite",
+      "locations": [
         {
           "file": ".github/workflows/ci.yml",
           "pattern": "semgrep==(?P<value>\\d+(?:\\.\\d+)*)"

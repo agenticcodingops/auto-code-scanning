@@ -8,10 +8,18 @@ namespace Fixtures
 {
     public static class Vulnerable
     {
-        // Semgrep rule: csharp.lang.security.insecure-hashalgorithm.*-md5
+        // Use an explicit receiver type for rules matching MD5.ComputeHash:
+        // OSS analysis need not infer the return type of the framework factory.
         public static byte[] WeakHash(string input)
         {
-            using var md5 = MD5.Create();
+            using MD5 md5 = MD5.Create();
+            return md5.ComputeHash(Encoding.UTF8.GetBytes(input));
+        }
+
+        // Also exercise the concrete provider constructor used by MD5 rules.
+        public static byte[] WeakHashWithProvider(string input)
+        {
+            using MD5 md5 = new MD5CryptoServiceProvider();
             return md5.ComputeHash(Encoding.UTF8.GetBytes(input));
         }
     }
