@@ -1,0 +1,4 @@
+{
+  "trivy": ["AWS-0132"],
+  "checkov": ["CKV_AWS_24"]
+}

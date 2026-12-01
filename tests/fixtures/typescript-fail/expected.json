@@ -1,0 +1,3 @@
+{
+  "semgrep": ["tests.fixtures.semgrep-rules.planted-typescript-eval"]
+}

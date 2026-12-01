@@ -529,6 +529,10 @@
       "id": "semgrep-app",
       "locations": [
         {
+          "file": ".github/workflows/ci.yml",
+          "pattern": "semgrep==(?P<value>\\d+(?:\\.\\d+)*)"
+        },
+        {
           "file": ".github/workflows/code-security-scan.yml",
           "pattern": "(?s:semgrep-version:.*?default:\\s*\")(?P<value>\\d+(?:\\.\\d+)*)"
         },

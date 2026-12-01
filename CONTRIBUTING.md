@@ -157,10 +157,12 @@ Do not change scanner behaviour to hide an encoding failure.
 ### Local CI parity
 
 These commands mirror what CI runs on a pull request. Prerequisites: Bash 4.4 or later,
-Python 3.11+ with the test packages above, Trivy, Checkov, TFLint and PowerShell 7
+Python 3.11+ with the test packages above, Trivy, Checkov, Semgrep, TFLint and PowerShell 7
 with Pester 5 on PATH. On macOS the system `/bin/bash` is too old; use the Homebrew
 Bash. CI downloads Trivy 0.76.2 with a pinned SHA-256 and pins Checkov 3.4.5,
-TFLint 0.66.0 and PyYAML 6.0.3. The release lock (`scripts/scanner-downloads.json`)
+Semgrep 1.184.0, TFLint 0.66.0 and PyYAML 6.0.3. Install Semgrep in its own external
+virtual environment and add its executable directory to PATH; CI isolates it from
+Checkov's dependencies too. The release lock (`scripts/scanner-downloads.json`)
 and the workflow files hold the exact pins; locally installed versions can differ.
 
 ```bash
@@ -179,29 +181,65 @@ pytest tests/python/ -n auto --dist worksteal -v --tb=short
 # ci.yml "Run Pester tests": Pester 5, shell pwsh
 pwsh -NoProfile -Command 'if (Test-Path "tests/unit/*.Tests.ps1") { Get-Module Pester | Remove-Module -Force; Import-Module Pester -MinimumVersion 5.0 -Force; $c = New-PesterConfiguration; $c.Run.Path = "tests/unit/"; $c.Run.Exit = $true; $c.Output.Verbosity = "Detailed"; Invoke-Pester -Configuration $c } else { Write-Host "No Pester tests found" }'
 
-# ci.yml "test-hooks": same verified Trivy 0.76.2, Checkov 3.4.5, TFLint 0.66.0 (setup-tflint v6.3.2) versions and
-# aws/azure/gcp matrix, but stricter: a dedicated CHECKOV_PYTHON interpreter (see above) and a
-# nonzero-exit check CI's own job does not have (it runs plain `checkov` and ignores its exit code with `|| true`).
+# ci.yml "test-hooks": Trivy 0.76.2, Checkov 3.4.5, Semgrep 1.184.0,
+# TFLint 0.66.0 (setup-tflint v6.3.2), and the aws/azure/gcp matrix.
 : "${CHECKOV_PYTHON:?Set CHECKOV_PYTHON to the external scanner Python - see Contributing}"
 "$CHECKOV_PYTHON" -m checkov.main --version   # missing interpreter/module must stop the loop
+fixture_tmp=$(mktemp -d)
+trap 'rm -rf "$fixture_tmp"' EXIT
+# Require both a findings exit and the expected IDs; an unrelated error is not a pass.
+expect_findings() {
+  local fixture=$1 scanner=$2 report=$3 status=0
+  shift 3
+  if [ "$scanner" = checkov ]; then
+    "$@" > "$report" || status=$?
+  else
+    "$@" || status=$?
+  fi
+  if [ "$status" -ne 1 ]; then
+    printf 'FAIL: %s on %s expected exit 1, got %s\n' "$scanner" "$fixture" "$status" >&2
+    return 1
+  fi
+  python scripts/assert-expected-findings.py "${fixture%/}/expected.json" "$scanner" "$report"
+}
 for cloud in aws azure gcp; do
-  FIXTURE="tests/fixtures/terraform-valid/"; [ -d "${FIXTURE}${cloud}" ] && FIXTURE="${FIXTURE}${cloud}"   # the cloud's own fixture, as CI selects it
+  FIXTURE="tests/fixtures/terraform-valid/${cloud}"
   trivy config "$FIXTURE" --severity CRITICAL --exit-code 1 --quiet --skip-check-update
   trivy fs "$FIXTURE" --scanners secret --severity HIGH,CRITICAL --exit-code 1 --quiet
-  checkov_status=0
-  "$CHECKOV_PYTHON" -m checkov.main -d "$FIXTURE" --config-file "configs/${cloud}/.checkov.yaml" --quiet || checkov_status=$?
-  printf 'Checkov (%s) raw exit: %s\n' "$cloud" "$checkov_status"
-  # Exit 1 may be a finding or an error: inspect the scanner output before accepting it.
-  if [ "$checkov_status" -gt 1 ]; then exit "$checkov_status"; fi
+  # Consumer configs skip tests/; copy outside that path so Checkov really scans it.
+  mkdir -p "$fixture_tmp/clean-${cloud}"
+  cp -R "$FIXTURE"/. "$fixture_tmp/clean-${cloud}"
+  "$CHECKOV_PYTHON" -m checkov.main -d "$fixture_tmp/clean-${cloud}" --config-file "configs/${cloud}/.checkov.yaml" --quiet
   tflint --init --config="configs/${cloud}/.tflint.hcl"
+
+  FIXTURE="tests/fixtures/terraform-critical/${cloud}"
+  REPORT="$fixture_tmp/critical-${cloud}.json"
+  expect_findings "$FIXTURE" trivy "$REPORT" trivy config "$FIXTURE" --severity CRITICAL --exit-code 1 --skip-check-update --format json --output "$REPORT"
+
+  FIXTURE="tests/fixtures/terraform-${cloud}-fail"
+  REPORT="$fixture_tmp/fail-${cloud}-trivy.json"
+  expect_findings "$FIXTURE" trivy "$REPORT" trivy config "$FIXTURE" --severity CRITICAL,HIGH --exit-code 1 --skip-check-update --format json --output "$REPORT"
+  mkdir -p "$fixture_tmp/fail-${cloud}"
+  cp -R "$FIXTURE"/. "$fixture_tmp/fail-${cloud}"
+  REPORT="$fixture_tmp/fail-${cloud}-checkov.json"
+  expect_findings "$FIXTURE" checkov "$REPORT" "$CHECKOV_PYTHON" -m checkov.main -d "$fixture_tmp/fail-${cloud}" --config-file "configs/${cloud}/.checkov.yaml" --output json
+done
+
+FIXTURE="tests/fixtures/terraform-secret"
+REPORT="$fixture_tmp/secret.json"
+expect_findings "$FIXTURE" trivy "$REPORT" trivy fs "$FIXTURE" --scanners secret --severity HIGH,CRITICAL --exit-code 1 --format json --output "$REPORT"
+for source in tests/fixtures/csharp-fail/Vulnerable.cs tests/fixtures/typescript-fail/vulnerable.ts; do
+  FIXTURE=$(dirname "$source")
+  REPORT="$fixture_tmp/$(basename "$FIXTURE")-semgrep.json"
+  expect_findings "$FIXTURE" semgrep "$REPORT" semgrep scan --metrics off --config tests/fixtures/semgrep-rules/planted.yaml --error --strict --json --output "$REPORT" "$source"
 done
 
 # reusable-scan-self-test.yml "Prepare both consumer inputs": PyYAML 6.0.3
 python -m pip install --disable-pip-version-check PyYAML==6.0.3
 GITHUB_OUTPUT=$(mktemp) GITHUB_STEP_SUMMARY=$(mktemp) CHECKOV_SKIP_CHECKS=CKV_AZURE_33,CKV_AZURE_33 CHECKOV_RENDER_ITER_COUNT=20 python scripts/checkov-consumer-options.py prepare configs/azure/.checkov.yaml   # the script appends to GITHUB_OUTPUT and GITHUB_STEP_SUMMARY, so give it files
 
-# Repository-wide secret scan (also used by the app-code scan workflow)
-trivy fs . --scanners secret --severity HIGH,CRITICAL --exit-code 1
+# Repository secret scan: planted fixture secrets are checked separately above.
+trivy fs . --scanners secret --severity HIGH,CRITICAL --exit-code 1 --skip-dirs tests/fixtures
 ```
 
 If a Windows checkout has CRLF shell files, run shell checks on an LF copy:
@@ -228,6 +266,38 @@ The repository has no Markdown lint or link-check job. For documentation changes
 `git diff --check`, check that every relative link and anchor resolves, and run any
 command you changed. A changed setup path must install real hooks and make a scanned
 commit in a throwaway local consumer repository; do not push test data.
+
+### Scanner fixture expectations
+
+Each fail fixture scanned by `ci.yml` has an `expected.json` in the directory being
+scanned, including each cloud under `terraform-critical/`. The format maps scanner
+names (`trivy`, `checkov`, `semgrep`) to nonempty arrays of required check IDs, for example:
+
+```json
+{"trivy": ["AWS-0132"], "checkov": ["CKV_AWS_24"]}
+```
+
+Add the fixture to the corresponding CI scan and local parity loop, run the pinned
+scanner, and copy IDs from its JSON output. Trivy uses `ID` for misconfigurations
+and `RuleID` for secrets; Checkov uses failed checks' `check_id`; Semgrep uses
+`check_id`, including the local ruleset path prefix. Extra findings are allowed,
+but missing IDs, missing files and empty expectations fail. The Semgrep fixtures
+use the repository's planted rules, so these scans work without registry access.
+The secret fixture contains a deliberately fake GitHub PAT that triggers `github-pat`.
+
+The clean fixtures must return zero, including Checkov. Their few inline Checkov
+exclusions explain infrastructure omitted from a standalone fixture (AWS replication
+and compute attachment; Azure private endpoint and Key Vault). Consumer policies
+keep all checks enabled. Checkov fixture scans use a temporary copy outside `tests/`
+because consumer configs intentionally exclude that directory.
+
+To demonstrate the failure guard, disable a planted rule in a temporary copy or
+remove one finding from a saved JSON report, keeping `expected.json` unchanged.
+Run `python scripts/assert-expected-findings.py FIXTURE/expected.json SCANNER REPORT.json`;
+it must exit nonzero and name the missing ID. Restore the rule/report and rerun;
+the assertion must pass. Record the red/green evidence in the PR, along with the
+hosted CI result at the pinned versions. Removing an expectation from the manifest
+weakens the contract and is not a valid demonstration.
 
 ## Forks and CI
 

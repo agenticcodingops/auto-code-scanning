@@ -1,0 +1,4 @@
+{
+  "trivy": ["AZU-0050"],
+  "checkov": ["CKV_AZURE_10"]
+}
