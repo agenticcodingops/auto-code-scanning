@@ -181,8 +181,8 @@ for f in schemas/*.json; do python -c "import json; json.load(open('$f'))"; done
 for f in configs/*/.checkov.yaml; do python -c "import yaml,sys; d=yaml.safe_load(open('$f')); sys.exit(1 if d and 'check' in d else 0)"; done
 
 # ci.yml "Static analysis": pinned tool versions listed above
-ruff check scripts/ hooks/
-shellcheck hooks/*.sh tests/integration/*.sh
+ruff check scripts/ hooks/ .github/scripts/ .github/contributor-identities/
+shellcheck hooks/*.sh hooks/lib/*.sh scripts/*.sh templates/claude/hooks/*.sh tests/integration/*.sh
 pwsh -NoProfile -Command 'Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -ErrorAction Stop; $findings = @(Get-ChildItem -Recurse -File -Filter *.ps1 -ErrorAction Stop | Invoke-ScriptAnalyzer -Severity Error,ParseError -ErrorAction Stop); $findings | Format-Table -AutoSize; if ($findings) { throw "PSScriptAnalyzer found $($findings.Count) issue(s)" }'
 # actionlint 1.7.12 does not recognize cache-mode yet; preserve the cache restriction.
 actionlint -pyflakes= -ignore '^unexpected key "cache-mode" for "(workflow|job)" section\.'

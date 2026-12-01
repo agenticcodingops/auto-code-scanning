@@ -151,10 +151,10 @@ jobs:
         run: Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
 
       - name: Lint Python
-        run: ruff check scripts/ hooks/
+        run: ruff check scripts/ hooks/ .github/scripts/ .github/contributor-identities/
 
       - name: Lint shell scripts
-        run: shellcheck hooks/*.sh tests/integration/*.sh
+        run: shellcheck hooks/*.sh hooks/lib/*.sh scripts/*.sh templates/claude/hooks/*.sh tests/integration/*.sh
 
       - name: Lint PowerShell
         shell: pwsh
