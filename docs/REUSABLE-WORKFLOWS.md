@@ -299,19 +299,30 @@ unique name. They need no additional helper repository or version input.
 | `run-secret-scan` | boolean | no | `true` | Runs the Secret scan job: Trivy 0.76.2, secret scanner, CRITICAL and HIGH, over `scan-directory` except `node_modules`, `dist`, `build`, `bin`, `obj` and `.terraform`. | `secrets` job |
 | `fail-on-findings` | boolean | no | `true` | Adds a gate step to each job. The Semgrep gate fails on any finding at `severity`. The secret gate fails on any CRITICAL or HIGH secret. | `Gate on findings` and `Gate on secret findings` steps |
 | `upload-sarif` | boolean | no | `true` | Uploads each job's SARIF to code scanning. An upload error does not fail the job (`continue-on-error: true`). | `Upload SARIF (distinct category)` and `Upload secrets SARIF (distinct category)` steps |
+| `preserve-sarif-artifact` | boolean | no | `false` | Opts in to one-day Actions artifacts containing raw scanner findings. Anyone with repository read access can download them. Independent of `upload-sarif`. | `Preserve SARIF for callers` and `Preserve secrets SARIF for callers` steps |
 
 Semgrep uses the registry rulesets `p/csharp` and `p/typescript`, chosen by the
 `Map language to ruleset` step. No input changes them. Inline `nosemgrep` comments are
 ignored (`--disable-nosem`).
 
-Each Semgrep job also preserves `<prefix>semgrep-<language>-sarif` for one day,
-containing the raw SARIF and a `.category` file with the same category passed to
-the code-scanning upload. This artifact is kept even with `upload-sarif: false`.
+With `preserve-sarif-artifact: true`, each Semgrep job preserves
+`<prefix>semgrep-<language>-sarif` and the secret job preserves
+`<prefix>trivy-secrets-sarif` for one day. Each contains raw SARIF and a `.category`
+file with the same category passed to the code-scanning upload.
+Raw report artifacts are off by default, including when `upload-sarif: false`.
+Opting in exposes exact vulnerability details to anyone with repository read access,
+which can be broader than access to private code-scanning alerts. Enable this only
+when that access is appropriate. The opt-in works with either value of `upload-sarif`.
 Repeated calls in one run must use distinct prefixes to avoid artifact collisions.
 
 `code-security-scan-self-test.yml` calls the workflow serially for the C# finding,
-clean C#, and TypeScript finding fixtures, then checks job success, report health,
-finding presence and categories. It disables code-scanning uploads, so hosted SARIF
+clean C#, TypeScript finding, and Trivy secret fail/pass fixtures. It explicitly
+opts in to raw artifacts and checks job outcomes, report health, finding presence,
+and categories. The verifier also runs the reusable workflow's exact Trivy gate
+script and asserts exit 1 for the synthetic token and exit 0 for the clean directory;
+an expected finding therefore does not make a reusable calling job fail the self-test.
+The secret cases exercise both a file and a non-default directory target.
+It disables code-scanning uploads, so hosted SARIF
 delivery and permissions still need verification in a normal consuming run.
 
 ### Outputs

@@ -224,8 +224,9 @@ These checks need CI services or additional local prerequisites:
   diff instead of staging fixture files, and lacked trusted scanner configuration.
   The existing scanner matrix and Python hook tests cover those scanners.
 - `code-security-scan-self-test.yml` calls the app-code reusable workflow against
-  C# fail/pass and TypeScript fail fixtures and verifies raw SARIF artifacts and
-  category values. It needs hosted artifact services and remote Semgrep rule packs.
+  C# fail/pass, TypeScript fail and Trivy secret fail/pass fixtures. It opts in to
+  raw SARIF artifacts and verifies findings, category values and secret gate exits
+  for file/directory targets. It needs hosted artifact services and remote Semgrep rule packs.
 - `reusable-scan-self-test.yml` scan and verify: the reusable workflow uploads SARIF, and verify reads those artifacts.
 - `performance-check.yml` times Trivy, Checkov and TFLint against the fixtures, and fails above 5000 ms per
   hook, 10000 ms for the pre-commit total or 60000 ms for the pre-push total. The local loop above covers less.

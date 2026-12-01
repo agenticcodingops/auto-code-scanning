@@ -61,6 +61,11 @@ on:
         type: boolean
         required: false
         default: true
+      preserve-sarif-artifact:
+        description: "Preserve raw scanner reports as one-day Actions artifacts, readable by anyone with repository read access."
+        type: boolean
+        required: false
+        default: false
       scan-directory:
         description: "Repository-relative file or directory to scan."
         type: string
@@ -293,7 +298,7 @@ jobs:
           printf 'value=%s\n' "${CATEGORY}" >> "$GITHUB_OUTPUT"
 
       - name: Preserve SARIF for callers
-        if: always()
+        if: always() && inputs.preserve-sarif-artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: ${{ needs.detect.outputs.category_prefix }}semgrep-${{ matrix.language }}-sarif
@@ -381,12 +386,20 @@ jobs:
             --format sarif --output trivy-secrets.sarif \
             --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet
 
+      - name: Record secrets SARIF category
+        id: category
+        env:
+          CATEGORY: ${{ needs.detect.outputs.category_prefix }}trivy-secrets
+        run: |
+          printf '%s\n' "${CATEGORY}" > trivy-secrets.category
+          printf 'value=%s\n' "${CATEGORY}" >> "$GITHUB_OUTPUT"
+
       - name: Upload secrets SARIF (distinct category)
         if: always() && inputs.upload-sarif
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
         with:
           sarif_file: trivy-secrets.sarif
-          category: ${{ needs.detect.outputs.category_prefix }}trivy-secrets
+          category: ${{ steps.category.outputs.value }}
         continue-on-error: true
 
       - name: Gate on secret findings
@@ -397,3 +410,14 @@ jobs:
           trivy fs "${SCAN_DIRECTORY}" --scanners secret --severity CRITICAL,HIGH --exit-code 1 \
             --format table \
             --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet
+
+      - name: Preserve secrets SARIF for callers
+        if: always() && inputs.preserve-sarif-artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ needs.detect.outputs.category_prefix }}trivy-secrets-sarif
+          path: |
+            trivy-secrets.sarif
+            trivy-secrets.category
+          retention-days: 1
+          if-no-files-found: error

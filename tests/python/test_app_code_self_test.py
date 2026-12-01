@@ -1,6 +1,8 @@
 """Exercise the hosted verifier offline, including false-green regressions."""
 import json
+import os
 from pathlib import Path
+import subprocess
 
 import pytest
 import yaml
@@ -12,6 +14,10 @@ CATEGORIES = {
     'self-test-csharp-fail-semgrep-csharp': 'csharp.security.insecure-hash-algorithm-md5',
     'self-test-csharp-pass-semgrep-csharp': None,
     'self-test-typescript-fail-semgrep-typescript': 'javascript.security.eval-detected',
+    'self-test-secrets-fail-semgrep-csharp': None,
+    'self-test-secrets-pass-semgrep-csharp': None,
+    'self-test-secrets-fail-trivy-secrets': 'github-pat',
+    'self-test-secrets-pass-trivy-secrets': None,
 }
 
 
@@ -21,23 +27,31 @@ def verifier():
     return compile(script.split("<<'PYTHON'\n", 1)[1].rsplit('\nPYTHON', 1)[0], str(SELF_TEST), 'exec')
 
 
+def gate_verifier():
+    steps = yaml.safe_load(SELF_TEST.read_text())['jobs']['verify']['steps']
+    script = next(s['run'] for s in steps if s.get('name') == 'Assert secret gate exits')
+    return compile(script.split("<<'PYTHON'\n", 1)[1].rsplit('\nPYTHON', 1)[0], str(SELF_TEST), 'exec')
+
+
 @pytest.fixture
 def reports(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv('SCAN_RESULTS', json.dumps({
-        name: {'result': 'success'} for name in ('csharp-fail', 'csharp-pass', 'typescript-fail')
+        name: {'result': 'success'}
+        for name in ('csharp-fail', 'csharp-pass', 'typescript-fail', 'secrets-fail', 'secrets-pass')
     }))
     paths = {}
     for category, rule in CATEGORIES.items():
         folder = tmp_path / 'reports' / f'{category}-sarif'
         folder.mkdir(parents=True)
-        (folder / 'semgrep.category').write_text(category + '\n')
+        tool = 'Trivy' if category.endswith('trivy-secrets') else 'Semgrep'
+        (folder / 'report.category').write_text(category + '\n')
         data = {'version': '2.1.0', 'runs': [{
-            'tool': {'driver': {'name': 'Semgrep'}},
+            'tool': {'driver': {'name': tool}},
             'invocations': [{'executionSuccessful': True}],
             'results': [{'ruleId': rule}] if rule else [],
         }]}
-        report = folder / 'semgrep.sarif'
+        report = folder / 'report.sarif'
         report.write_text(json.dumps(data))
         paths[category] = report
     return paths
@@ -47,7 +61,8 @@ def reports(tmp_path, monkeypatch):
 def test_verifier_accepts_expected_reports(reports, driver):
     for report in reports.values():
         data = json.loads(report.read_text())
-        data['runs'][0]['tool']['driver']['name'] = driver
+        if not report.parent.name.endswith('trivy-secrets-sarif'):
+            data['runs'][0]['tool']['driver']['name'] = driver
         report.write_text(json.dumps(data))
     exec(verifier(), {})
 
@@ -94,12 +109,93 @@ def test_calls_scan_existing_files_serially_and_share_upload_category():
     jobs = yaml.safe_load(SELF_TEST.read_text())['jobs']
     assert jobs['csharp-pass']['needs'] == 'csharp-fail'
     assert jobs['typescript-fail']['needs'] == 'csharp-pass'
+    assert jobs['secrets-fail']['needs'] == 'typescript-fail'
+    assert jobs['secrets-pass']['needs'] == 'secrets-fail'
     for name in ('csharp-fail', 'csharp-pass', 'typescript-fail'):
         assert (ROOT / jobs[name]['with']['scan-directory']).is_file()
         assert jobs[name]['with']['severity'] == ''
+    for name in ('csharp-fail', 'csharp-pass', 'typescript-fail', 'secrets-fail', 'secrets-pass'):
+        assert jobs[name]['with']['preserve-sarif-artifact'] is True
+        assert jobs[name]['with']['upload-sarif'] is False
+    for name in ('secrets-fail', 'secrets-pass'):
+        assert jobs[name]['with']['run-secret-scan'] is True
+    assert jobs['secrets-fail']['with']['fail-on-findings'] is False
+    assert jobs['secrets-pass']['with']['fail-on-findings'] is True
+    assert (ROOT / jobs['secrets-fail']['with']['scan-directory']).is_file()
+    assert (ROOT / jobs['secrets-pass']['with']['scan-directory']).is_dir()
     workflow = yaml.safe_load((ROOT / '.github/workflows/code-security-scan.yml').read_text())
     steps = {s.get('name'): s for s in workflow['jobs']['semgrep']['steps']}
     category = steps['Record SARIF category']
     assert category['id'] == 'category'
     assert '"${CATEGORY}"' in category['run'] and '"$GITHUB_OUTPUT"' in category['run']
     assert steps['Upload SARIF (distinct category)']['with']['category'] == '${{ steps.category.outputs.value }}'
+
+
+def test_raw_reports_require_explicit_opt_in_for_both_scanners():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/code-security-scan.yml').read_text())
+    inputs = workflow[True]['workflow_call']['inputs']  # PyYAML treats "on" as boolean.
+    assert inputs['preserve-sarif-artifact']['type'] == 'boolean'
+    assert inputs['preserve-sarif-artifact']['default'] is False
+    for job in ('semgrep', 'secrets'):
+        uploads = [s for s in workflow['jobs'][job]['steps']
+                   if s.get('uses', '').startswith('actions/upload-artifact@')]
+        assert len(uploads) == 1
+        assert uploads[0]['if'] == 'always() && inputs.preserve-sarif-artifact'
+        assert uploads[0]['with']['retention-days'] == 1
+    steps = {s.get('name'): s for s in workflow['jobs']['secrets']['steps']}
+    assert steps['Upload secrets SARIF (distinct category)']['with']['category'] == '${{ steps.category.outputs.value }}'
+
+
+@pytest.mark.parametrize('fault', [
+    'empty-fail', 'dirty-pass', 'wrong-rule', 'wrong-tool', 'failed-job', 'missing-job',
+])
+def test_verifier_rejects_secret_false_passes_and_infrastructure_errors(reports, monkeypatch, fault):
+    failed = reports['self-test-secrets-fail-trivy-secrets']
+    clean = reports['self-test-secrets-pass-trivy-secrets']
+    target = clean if fault == 'dirty-pass' else failed
+    data = json.loads(target.read_text())
+    run = data['runs'][0]
+    if fault == 'empty-fail':
+        run['results'] = []
+    elif fault == 'dirty-pass':
+        run['results'] = [{'ruleId': 'github-pat'}]
+    elif fault == 'wrong-rule':
+        run['results'] = [{'ruleId': 'unrelated-secret'}]
+    elif fault == 'wrong-tool':
+        run['tool']['driver']['name'] = 'Semgrep'
+    elif fault in ('failed-job', 'missing-job'):
+        jobs = json.loads(os.environ['SCAN_RESULTS'])
+        if fault == 'failed-job':
+            jobs['secrets-fail']['result'] = 'failure'
+        else:
+            del jobs['secrets-fail']
+        monkeypatch.setenv('SCAN_RESULTS', json.dumps(jobs))
+    target.write_text(json.dumps(data))
+    with pytest.raises(AssertionError):
+        exec(verifier(), {})
+
+
+@pytest.mark.parametrize('exits', [(1, 0), (0, 0), (2, 0), (1, 1), (1, 2)])
+def test_secret_gate_verifier_checks_exact_script_targets_and_exits(monkeypatch, exits):
+    monkeypatch.chdir(ROOT)
+    workflow = yaml.safe_load((ROOT / '.github/workflows/code-security-scan.yml').read_text())
+    step = next(s for s in workflow['jobs']['secrets']['steps']
+                if s.get('name') == 'Gate on secret findings')
+    jobs = yaml.safe_load(SELF_TEST.read_text())['jobs']
+    calls = []
+
+    def run(command, **kwargs):
+        job = ('secrets-fail', 'secrets-pass')[len(calls)]
+        assert command == ['bash', '-e', '-c', step['run']]
+        assert kwargs['env']['SCAN_DIRECTORY'] == jobs[job]['with']['scan-directory']
+        assert kwargs['capture_output'] and kwargs['timeout'] == 120
+        calls.append(job)
+        return subprocess.CompletedProcess(command, exits[len(calls) - 1], '', '')
+
+    monkeypatch.setattr(subprocess, 'run', run)
+    if exits == (1, 0):
+        exec(gate_verifier(), {})
+        assert calls == ['secrets-fail', 'secrets-pass']
+    else:
+        with pytest.raises(AssertionError):
+            exec(gate_verifier(), {})

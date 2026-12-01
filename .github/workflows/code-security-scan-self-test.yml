@@ -6,17 +6,25 @@ on:
     paths:
       - ".github/workflows/code-security-scan.yml"
       - ".github/workflows/code-security-scan-self-test.yml"
+      - "scripts/install-scanner.py"
+      - "scripts/scanner-downloads.json"
+      - "scripts/safe_io.py"
       - "tests/fixtures/csharp-fail/**"
       - "tests/fixtures/csharp-pass/**"
       - "tests/fixtures/typescript-fail/**"
+      - "tests/fixtures/app-secrets-fail/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/code-security-scan.yml"
       - ".github/workflows/code-security-scan-self-test.yml"
+      - "scripts/install-scanner.py"
+      - "scripts/scanner-downloads.json"
+      - "scripts/safe_io.py"
       - "tests/fixtures/csharp-fail/**"
       - "tests/fixtures/csharp-pass/**"
       - "tests/fixtures/typescript-fail/**"
+      - "tests/fixtures/app-secrets-fail/**"
   workflow_dispatch:
 
 permissions:
@@ -39,6 +47,7 @@ jobs:
       severity: ""
       fail-on-findings: false
       upload-sarif: false
+      preserve-sarif-artifact: true
 
   # The callee groups concurrency by caller name/ref. Serialize the calls.
   csharp-pass:
@@ -59,6 +68,7 @@ jobs:
       severity: ""
       fail-on-findings: false
       upload-sarif: false
+      preserve-sarif-artifact: true
 
   typescript-fail:
     needs: csharp-pass
@@ -78,14 +88,64 @@ jobs:
       severity: ""
       fail-on-findings: false
       upload-sarif: false
+      preserve-sarif-artifact: true
+
+  secrets-fail:
+    needs: typescript-fail
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/code-security-scan.yml
+    with:
+      languages: csharp
+      # A file target exercises Trivy's new non-directory scan path.
+      scan-directory: tests/fixtures/app-secrets-fail/token.env
+      category-prefix: self-test-secrets-fail-
+      run-secret-scan: true
+      severity: ""
+      # The verifier runs the exact gate script and asserts its nonzero exit,
+      # without making an expected finding fail the entire self-test workflow.
+      fail-on-findings: false
+      upload-sarif: false
+      preserve-sarif-artifact: true
+
+  secrets-pass:
+    needs: secrets-fail
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/code-security-scan.yml
+    with:
+      languages: csharp
+      # Also cover a non-default directory target and the successful gate.
+      scan-directory: tests/fixtures/csharp-pass
+      category-prefix: self-test-secrets-pass-
+      run-secret-scan: true
+      severity: ""
+      fail-on-findings: true
+      upload-sarif: false
+      preserve-sarif-artifact: true
 
   verify:
     name: Verify app-code findings and categories
-    needs: [csharp-fail, csharp-pass, typescript-fail]
+    needs: [csharp-fail, csharp-pass, typescript-fail, secrets-fail, secrets-pass]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Checkout fixtures and workflow gate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install gate test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python3 scripts/install-scanner.py trivy --destination "${RUNNER_TEMP}/trivy-bin"
+          echo "${RUNNER_TEMP}/trivy-bin" >> "$GITHUB_PATH"
+
       - name: Download scanner reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
@@ -102,13 +162,24 @@ jobs:
           from pathlib import Path
 
           jobs = json.loads(os.environ["SCAN_RESULTS"])
-          assert all(job["result"] == "success" for job in jobs.values()), jobs
-          cases = {
-              "self-test-csharp-fail-semgrep-csharp": (True, "md5"),
-              "self-test-csharp-pass-semgrep-csharp": (False, None),
-              "self-test-typescript-fail-semgrep-typescript": (True, "eval-detected"),
+          expected_jobs = {
+              "csharp-fail": "success",
+              "csharp-pass": "success",
+              "typescript-fail": "success",
+              "secrets-fail": "success",
+              "secrets-pass": "success",
           }
-          for category, (must_find, expected_rule) in cases.items():
+          assert {name: job["result"] for name, job in jobs.items()} == expected_jobs, jobs
+          cases = {
+              "self-test-csharp-fail-semgrep-csharp": (True, "md5", {"semgrep", "semgrep oss"}),
+              "self-test-csharp-pass-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
+              "self-test-typescript-fail-semgrep-typescript": (True, "eval-detected", {"semgrep", "semgrep oss"}),
+              "self-test-secrets-fail-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
+              "self-test-secrets-pass-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
+              "self-test-secrets-fail-trivy-secrets": (True, "github-pat", {"trivy"}),
+              "self-test-secrets-pass-trivy-secrets": (False, None, {"trivy"}),
+          }
+          for category, (must_find, expected_rule, tools) in cases.items():
               directory = Path("reports") / f"{category}-sarif"
               categories = list(directory.glob("*.category"))
               reports = list(directory.glob("*.sarif"))
@@ -118,7 +189,7 @@ jobs:
               sarif = json.loads(reports[0].read_text())
               assert sarif["version"] == "2.1.0" and sarif["runs"], category
               for run in sarif["runs"]:
-                  assert run["tool"]["driver"]["name"].lower() in {"semgrep", "semgrep oss"}, category
+                  assert run["tool"]["driver"]["name"].lower() in tools, category
                   for invocation in run.get("invocations", []):
                       assert invocation.get("executionSuccessful") is not False, (category, invocation)
                       assert not any(n.get("level") == "error" for n in invocation.get("toolExecutionNotifications", [])), (category, invocation)
@@ -128,4 +199,25 @@ jobs:
                   rule_ids = {result["ruleId"] for result in results}
                   assert any(expected_rule in rule_id.lower() for rule_id in rule_ids), (category, rule_ids)
               print(f"{category}: {len(results)} expected finding(s)")
+          PYTHON
+
+      - name: Assert secret gate exits
+        run: |
+          python3 <<'PYTHON'
+          import os
+          from pathlib import Path
+          import subprocess
+          import yaml
+
+          workflow = yaml.safe_load(Path(".github/workflows/code-security-scan.yml").read_text())
+          gate = next(step for step in workflow["jobs"]["secrets"]["steps"]
+                      if step.get("name") == "Gate on secret findings")
+          self_test = yaml.safe_load(Path(".github/workflows/code-security-scan-self-test.yml").read_text())
+          for job, expected_exit in (("secrets-fail", 1), ("secrets-pass", 0)):
+              target = self_test["jobs"][job]["with"]["scan-directory"]
+              result = subprocess.run(["bash", "-e", "-c", gate["run"]],
+                                      env=dict(os.environ, SCAN_DIRECTORY=target),
+                                      capture_output=True, text=True, timeout=120)
+              assert result.returncode == expected_exit, (job, result.returncode, result.stdout, result.stderr)
+              print(f"{job}: exact workflow gate returned {expected_exit}")
           PYTHON

@@ -8,19 +8,27 @@ namespace Fixtures
 {
     public static class Vulnerable
     {
-        // Use an explicit receiver type for rules matching MD5.ComputeHash:
-        // OSS analysis need not infer the return type of the framework factory.
+        // Declare the receiver outside using: the scanner must see an ordinary
+        // typed local declaration rather than infer its type from using syntax.
         public static byte[] WeakHash(string input)
         {
-            using MD5 md5 = MD5.Create();
-            return md5.ComputeHash(Encoding.UTF8.GetBytes(input));
+            MD5 md5 = MD5.Create();
+            using (md5)
+            {
+                return md5.ComputeHash(Encoding.UTF8.GetBytes(input));
+            }
         }
 
         // Also exercise the concrete provider constructor used by MD5 rules.
         public static byte[] WeakHashWithProvider(string input)
         {
-            using MD5 md5 = new MD5CryptoServiceProvider();
-            return md5.ComputeHash(Encoding.UTF8.GetBytes(input));
+            // Keep the concrete receiver type so matching does not depend on
+            // inferring the framework provider's inheritance from MD5.
+            MD5CryptoServiceProvider md5 = new MD5CryptoServiceProvider();
+            using (md5)
+            {
+                return md5.ComputeHash(Encoding.UTF8.GetBytes(input));
+            }
         }
     }
 }
