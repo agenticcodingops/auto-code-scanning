@@ -4,6 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The shared helper path is resolved from SCRIPT_DIR at runtime.
+# shellcheck disable=SC1091
 source "${SCRIPT_DIR}/lib/common.sh"
 
 run_push_snapshot "$@"
@@ -16,6 +18,8 @@ start_timer
 # Detect Terraform directories in the selected object tree.
 read_nul_paths scan_dirs detect_changed_dirs
 
+# read_nul_paths populates scan_dirs by name.
+# shellcheck disable=SC2154
 if [[ ${#scan_dirs[@]} -eq 0 ]]; then
     hook_log "PASS: No Terraform files selected"
     exit 0
@@ -38,8 +42,10 @@ for dir in "${scan_dirs[@]}"; do
     fi
 
     # Build Checkov command as array with hard-fail on CRITICAL,HIGH
-    checkov_cmd=("$SCAN_TOOL" -d "${dir}" --framework terraform --output json --compact --quiet --hard-fail-on CRITICAL,HIGH)
+    checkov_cmd=("$SCAN_TOOL" -d "${dir}" --framework terraform --output json --compact --quiet --hard-fail-on "CRITICAL,HIGH")
 
+    # prepare_checkov_policy sets checkov_policy_file in the sourced helper.
+    # shellcheck disable=SC2154
     checkov_cmd+=(--config-file "$checkov_policy_file")
 
     # Run Checkov

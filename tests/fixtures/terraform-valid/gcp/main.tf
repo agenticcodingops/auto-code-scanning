@@ -35,7 +35,7 @@ resource "google_storage_bucket" "secure" {
   }
 
   logging {
-    log_bucket = "test-secure-bucket-fixture"
+    log_bucket = "test-secure-access-logs-fixture"
   }
 
   labels = {
@@ -68,6 +68,7 @@ resource "google_compute_instance" "secure" {
   zone         = "europe-west2-a"
 
   boot_disk {
+    kms_key_self_link = "projects/test-secure-project/locations/europe-west2/keyRings/test-ring/cryptoKeys/test-key"
     initialize_params {
       image = "debian-cloud/debian-12"
     }
@@ -79,7 +80,7 @@ resource "google_compute_instance" "secure" {
   }
 
   metadata = {
-    serial-port-enable = "false"
+    serial-port-enable     = "false"
     block-project-ssh-keys = "true"
   }
 

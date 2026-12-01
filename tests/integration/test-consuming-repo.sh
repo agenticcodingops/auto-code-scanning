@@ -56,7 +56,7 @@ log_fail() {
     FAIL=$((FAIL + 1))
 }
 
-# Invoked indirectly by the EXIT trap below.
+# The EXIT trap invokes this cleanup function.
 # shellcheck disable=SC2329
 cleanup() {
     if [ -n "$TEMP_DIR" ] && [ -d "$TEMP_DIR" ]; then

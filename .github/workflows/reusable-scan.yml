@@ -47,7 +47,7 @@ on:
         description: "Git ref for the scanning repo checkout (tag, branch, or SHA)"
         type: string
         required: false
-        default: "v3.1.4"  # x-release-please-version
+        default: "v3.1.6"  # x-release-please-version
       fail-on-findings:
         description: "Whether findings cause workflow failure"
         type: boolean
@@ -160,6 +160,7 @@ jobs:
             configs/${{ inputs.cloud-provider }}
             configs/common
             scripts
+          persist-credentials: false
 
       - name: Copy configs to .scanning/configs
         id: config
@@ -218,6 +219,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Prepare tooling directory
         run: |
@@ -346,6 +348,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Prepare tooling directory
         run: |
@@ -449,6 +452,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Prepare tooling directory
         run: |
@@ -519,7 +523,6 @@ jobs:
           TERRAFORM_DIRECTORY: ${{ inputs.terraform-directory }}
         run: |
           EXIT_CODE=0
-          TFLINT_OUTPUT=""
           SCAN_DIR="$(realpath -- "$TERRAFORM_DIRECTORY")"
           test -d "$SCAN_DIR"
           directories="$(mktemp)"
@@ -610,6 +613,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Prepare tooling directory
         run: |
@@ -698,6 +702,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Checkout trusted base policy
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -880,9 +885,9 @@ jobs:
              [[ "${{ steps.upload-trivy-secrets.outcome }}" == "success" ]] || \
              [[ "${{ steps.upload-checkov.outcome }}" == "success" ]] || \
              [[ "${{ steps.upload-snyk.outcome }}" == "success" ]]; then
-            echo "sarif-uploaded=true" >> $GITHUB_OUTPUT
+            echo "sarif-uploaded=true" >> "$GITHUB_OUTPUT"
           else
-            echo "sarif-uploaded=false" >> $GITHUB_OUTPUT
+            echo "sarif-uploaded=false" >> "$GITHUB_OUTPUT"
           fi
 
   # ==========================================================================

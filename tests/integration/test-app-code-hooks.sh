@@ -41,7 +41,7 @@ run_case() {
     set +e
     (
         set -e
-        cd "${tmp}"
+        cd "${tmp}" || exit
         git init -q
         git config user.email t@t.t; git config user.name t
         local base; base="$(basename "${fixture}")"
@@ -79,7 +79,7 @@ rc=0
 set +e
 (
     set -e
-    cd "${tmp}"
+    cd "${tmp}" || exit
     git init -q
     git config user.email t@t.t
     git config user.name t

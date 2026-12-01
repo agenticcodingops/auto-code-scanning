@@ -1,0 +1,3 @@
+# Keep the repository baseline explicit across Ruff upgrades.
+[lint]
+select = ["E4", "E7", "E9", "F"]

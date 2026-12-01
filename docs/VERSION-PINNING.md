@@ -2,7 +2,7 @@
 
 How to manage versions of auto-code-scanning in your repository.
 
-The current release is **`v3.1.4`**. <!-- x-release-please-version -->
+The current release is **`v3.1.6`**. <!-- x-release-please-version -->
 
 > **On a release before `v2.1.0`?** Your Terraform scan (`reusable-scan.yml`) did not run Checkov, and TFLint
 > linted at most one directory. Read
@@ -33,7 +33,7 @@ source before updating this lock.
 ## Pin to a Release Tag — Never `@main`
 
 > **MANDATORY.** Consumers **MUST** pin every reference to this repo to a release
-> tag (e.g. `@v3.1.4`) or a full 40-character commit SHA. **Never** reference <!-- x-release-please-version -->
+> tag (e.g. `@v3.1.6`) or a full 40-character commit SHA. **Never** reference <!-- x-release-please-version -->
 > `@main`. This applies to **both**:
 >
 > - pre-commit `rev:` in `.pre-commit-config.yaml`, and
@@ -117,7 +117,7 @@ Consuming repos pin to a specific version via the `rev:` field in `.pre-commit-c
 ```yaml
 repos:
   - repo: https://github.com/agenticcodingops/auto-code-scanning
-    rev: v3.1.4    # Pinned to exact version — never @main  x-release-please-version
+    rev: v3.1.6    # Pinned to exact version — never @main  x-release-please-version
     hooks:
       - id: trivy-iac-critical
       - id: trivy-secrets
@@ -288,28 +288,28 @@ permissions:
   pull-requests: write
 jobs:
   code-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@v3.1.4 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@v3.1.6 # x-release-please-version
 ```
 
 ```yaml
 # .github/workflows/terraform-scan.yml: Terraform
 jobs:
   terraform-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.4 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.6 # x-release-please-version
     with:
       cloud-provider: aws
-      scanning-repo-ref: v3.1.4 # x-release-please-version
+      scanning-repo-ref: v3.1.6 # x-release-please-version
 ```
 
 ```yaml
 # .github/workflows/autonomous-fix.yml: optional fix loop (Layer B)
 jobs:
   fix:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@<commit-sha> # v3.1.4 x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@<commit-sha> # v3.1.6 x-release-please-version
     with:
       pr_number: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
       # scanning_repo: <owner>/<repo>   # only for a fork or mirror; defaults to upstream
-      scanning_repo_ref: <commit-sha> # v3.1.4 x-release-please-version
+      scanning_repo_ref: <commit-sha> # v3.1.6 x-release-please-version
     secrets:
       AUTOFIX_TOKEN: ${{ secrets.AUTOFIX_TOKEN }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -456,7 +456,9 @@ To move to a newer (or different) `claude-code-action` release, change it in eve
 place listed above together, in the same commit, then re-pin consumers to the new tag:
 
 1. Update the `uses:` SHA, the trailing `# vX.Y.Z` comment and the header comment in
-   `.github/workflows/autonomous-fix.yml`.
+   `.github/workflows/autonomous-fix.yml`. Keep `--permission-mode acceptEdits` in that
+   step's `claude_args`: from v1.0.276 the action starts a run with a prompt in auto mode,
+   where a classifier decides the calls no rule covers.
 2. Update `fix_loop.claude_code_action_ref` to the **same** 40-char SHA in
    `scan-config.yaml`, the three files under `templates/scan-config/`, both example
    configs and `FIX-LOOP.md`.
@@ -493,7 +495,7 @@ discipline in your own workflows when you copy the caller templates.
 
 ## Recommended Practices
 
-1. **Pin to exact versions in production**: Use `v3.1.4` (or a full SHA), never `main` <!-- x-release-please-version -->
+1. **Pin to exact versions in production**: Use `v3.1.6` (or a full SHA), never `main` <!-- x-release-please-version -->
 2. **Pin pre-commit `rev:` AND workflow `uses:` together**: keep both at the same tag
 3. **Review release notes before upgrading**: Check for breaking changes
 4. **Test after upgrading**: Run `pre-commit run --all-files` to verify

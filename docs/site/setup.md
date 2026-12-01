@@ -1,0 +1,88 @@
+# Setup from a clean machine
+
+These commands follow the Bash quick start for macOS, Linux or Git Bash, and the repository gives separate PowerShell directions in the full guide ([quick start](../QUICK-START-5MIN.md), [setup guide](../SETUP-GUIDE.md)).
+The required floors are Git 2.0, Bash 4.4, Python 3.11, PowerShell 7, Lefthook 1.6 or pre-commit 3.2.0, and tool floors that vary by repository type ([prerequisites](../PREREQUISITES.md#tools-every-repository-needs)).
+Install Terraform to match the consumer's `required_version`, and install a supported Node.js LTS release when Lefthook or application hooks require it ([prerequisites](../PREREQUISITES.md#tools-by-repository-type)).
+**Not verified here:** operating-system package installation is not specified as one portable command, and this pack did not provision a separate clean machine ([prerequisites by OS](../PREREQUISITES.md#by-operating-system)).
+
+## 1. Create the external Python environment
+
+The release docs pin PyYAML 6.0.3, jsonschema 4.26.0 and Checkov 3.4.5 ([prerequisites](../PREREQUISITES.md#tools-every-repository-needs)).
+
+```bash
+python3 -m venv "$HOME/.venvs/auto-code-scanning"
+. "$HOME/.venvs/auto-code-scanning/bin/activate"
+python -m pip install PyYAML==6.0.3 jsonschema==4.26.0 checkov==3.4.5
+```
+
+Windows Git Bash uses `. "$HOME/.venvs/auto-code-scanning/Scripts/activate"` instead ([quick start](../QUICK-START-5MIN.md#1-install-the-prerequisites)).
+
+## 2. Check out the release and install locked scanners
+
+The current documented release is `v3.1.6`; its installer lock selects Trivy 0.76.2, TFLint 0.66.0 and Gitleaks 8.30.1 ([README](../../README.md#pin-a-version), [scanner lock](../../scripts/scanner-downloads.json)).
+
+```bash
+PLATFORM="$HOME/tools/auto-code-scanning"
+git -c core.autocrlf=false clone https://github.com/agenticcodingops/auto-code-scanning.git "$PLATFORM"
+git -C "$PLATFORM" checkout --detach "v3.1.6^{commit}"
+SCAN_SHA="$(git -C "$PLATFORM" rev-parse HEAD)"; echo "$SCAN_SHA"
+python "$PLATFORM/scripts/install-scanner.py" trivy
+python "$PLATFORM/scripts/install-scanner.py" tflint
+python "$PLATFORM/scripts/install-scanner.py" gitleaks
+export PATH="$HOME/.local-scanning-tools/bin:$PATH"
+```
+
+## 3. Create trusted external configuration
+
+The hooks require lint and formatting configuration outside the consumer checkout ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
+
+```bash
+TRUSTED="$HOME/.config/auto-code-scanning/aws"
+mkdir -p "$TRUSTED"
+cp "$PLATFORM/configs/aws/.tflint.hcl" "$TRUSTED/tflint.hcl"
+export SCAN_TFLINT_CONFIG="$TRUSTED/tflint.hcl"
+export SCAN_TFLINT_PLUGIN_DIR="$TRUSTED/plugins"
+```
+
+Lefthook needs Prettier and Node.js with npm, including in Terraform-only repositories. With pre-commit on a Terraform-only repository, skip the formatter block below and add `--hooks-runner pre-commit` to the setup command in step 4 ([prerequisites](../PREREQUISITES.md#tools-by-repository-type), [setup guide](../SETUP-GUIDE.md#5-install-local-hooks)).
+
+```bash
+FORMAT_TOOLS="$HOME/.config/auto-code-scanning/formatters"
+mkdir -p "$FORMAT_TOOLS"
+npm install --prefix "$FORMAT_TOOLS" prettier@3.6.2
+printf '{}\n' > "$FORMAT_TOOLS/prettier.json"
+printf '**/schemas/**\n' > "$FORMAT_TOOLS/.prettierignore"
+export SCAN_PRETTIER_BIN="$FORMAT_TOOLS/node_modules/.bin/prettier"
+export SCAN_PRETTIER_CONFIG="$FORMAT_TOOLS/prettier.json"
+```
+
+Replace `aws` with `azure` or `gcp`; TypeScript also needs external ESLint 9 or later and `SCAN_ESLINT_BIN` plus `SCAN_ESLINT_CONFIG` ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
+Persist these variables before using a new terminal, IDE or Git client ([setup guide](../SETUP-GUIDE.md#keep-the-settings-for-new-terminals-ides-and-git-clients)).
+
+## 4. Run setup in the consumer repository
+
+The consumer must already be a Git repository, and setup overwrites its generated and vendored files without prompting ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
+
+```bash
+# Application repository
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages csharp,typescript --tier starter
+
+# Or Terraform on AWS
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider aws --tier starter
+```
+
+With `--hooks-runner pre-commit`, setup keeps an existing `.pre-commit-config.yaml`
+without adding the template hooks. If required hooks are missing, verification runs
+when `pwsh` is installed and setup ends with `SETUP COMPLETED WITH ERRORS`. Merge the
+required hooks, settings and revisions from the [starter template](../../templates/starter/pre-commit-config.yaml)
+into the existing file, then rerun the same setup command. The guide documents the
+preserved runner file and exact template requirements ([upgrade between releases](../SETUP-GUIDE.md#10-upgrade-between-releases)).
+
+Success ends with `=== SETUP COMPLETE ===`; `SETUP COMPLETED WITH ERRORS` requires correction before adoption ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
+Merge the documented report paths into `.gitignore` and LF rules into `.gitattributes` ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
+
+## 5. Adopt in two reviewed changes
+
+First commit policy and vendored files without `.github/workflows`, then merge that pull request ([quick start](../QUICK-START-5MIN.md#5-make-the-first-scanned-commit)).
+Next replace every workflow release tag and `scanning-repo-ref` with `SCAN_SHA`, set the provider, add the callers in a second pull request, and require their successful checks ([quick start](../QUICK-START-5MIN.md#6-add-the-ci-scan)).
+**Not verified here:** this pack did not push those two pull requests into a separate consumer repository ([example adoption sequence](../../examples/terraform-repo/README.md#two-pull-requests-config-first-callers-second)).
