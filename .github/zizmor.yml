@@ -11,7 +11,7 @@ rules:
       - release-verify.yml:49
       # A local reusable workflow intentionally tests the current commit on every PR.
       - reusable-scan-self-test.yml:241
-      # Test this commit's app-code callee; actionlint 1.7.12 rejects the $/ syntax.
+      # A local reusable workflow intentionally tests the current commit's app-code callee.
       - code-security-scan-self-test.yml:39
       - code-security-scan-self-test.yml:60
       - code-security-scan-self-test.yml:80
