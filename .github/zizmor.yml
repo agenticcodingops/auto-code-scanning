@@ -11,6 +11,12 @@ rules:
       - release-verify.yml:49
       # A local reusable workflow intentionally tests the current commit on every PR.
       - reusable-scan-self-test.yml:241
+      # Test this commit's app-code callee; actionlint 1.7.12 rejects the $/ syntax.
+      - code-security-scan-self-test.yml:39
+      - code-security-scan-self-test.yml:60
+      - code-security-scan-self-test.yml:80
+      - code-security-scan-self-test.yml:100
+      - code-security-scan-self-test.yml:121
   adhoc-packages:
     ignore:
       # The optional Snyk CLI is version-pinned and enforced by test_workflow_pins.py.

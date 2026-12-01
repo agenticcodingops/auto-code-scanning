@@ -3,12 +3,14 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 import pytest
 import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / '.github/workflows/code-security-scan.yml'
 SELF_TEST = ROOT / '.github/workflows/code-security-scan-self-test.yml'
 CATEGORIES = {
     'self-test-csharp-fail-semgrep-csharp': 'csharp.dotnet.security.use_deprecated_cipher_algorithm.use_deprecated_cipher_algorithm',
@@ -202,3 +204,84 @@ def test_secret_gate_verifier_checks_exact_script_targets_and_exits(monkeypatch,
     else:
         with pytest.raises(AssertionError):
             exec(gate_verifier(), {})
+
+
+@pytest.mark.parametrize('job', ['semgrep', 'secrets'])
+def test_category_is_recorded_even_after_scan_failure(job):
+    steps = yaml.safe_load(WORKFLOW.read_text())['jobs'][job]['steps']
+    category = next(s for s in steps if s.get('id') == 'category')
+    assert category['if'] == 'always()'
+    assert '${{' not in category['run']
+    upload = next(s for s in steps if s.get('uses', '').startswith('github/codeql-action/upload-sarif@'))
+    assert 'always()' in upload['if']
+    assert upload['with']['category'] == '${{ steps.category.outputs.value }}'
+    assert steps.index(category) < steps.index(upload)
+
+
+def validation_step(job):
+    steps = yaml.safe_load(WORKFLOW.read_text())['jobs'][job]['steps']
+    return next(s for s in steps if s.get('name') == 'Validate scan directory')
+
+
+@pytest.mark.parametrize('job', ['semgrep', 'secrets'])
+@pytest.mark.parametrize('target', [
+    '', '--config=evil.yaml', '-input', '../outside', 'src/../safe',
+    '/etc', 'C:/outside', 'C:outside', '//server/share', r'src\..\outside',
+    'safe\nother', 'safe\rother', 'safe\tother', 'missing',
+    'escape', 'escape-file',
+    '.', 'safe', './safe', 'safe/source.cs', 'space dir', 'safe..name',
+])
+def test_scan_directory_validation_rejects_unsafe_targets_and_accepts_files_and_directories(
+    tmp_path, job, target,
+):
+    workspace = tmp_path / 'workspace'
+    workspace.mkdir()
+    (workspace / 'safe').mkdir()
+    (workspace / 'safe/source.cs').write_text('source')
+    (workspace / 'space dir').mkdir()
+    (workspace / 'safe..name').mkdir()
+    if target.startswith('escape'):
+        outside = tmp_path / 'outside'
+        outside.mkdir()
+        (outside / 'source.cs').write_text('source')
+        try:
+            (workspace / 'escape').symlink_to(outside, target_is_directory=True)
+            (workspace / 'escape-file').symlink_to(outside / 'source.cs')
+        except OSError as exc:
+            pytest.skip(f'Symlinks unavailable: {exc}')
+    step = validation_step(job)
+    assert step['env']['SCAN_DIRECTORY'] == '${{ inputs.scan-directory }}'
+    assert '${{' not in step['run']
+    script = step['run'].split("<<'PY'\n", 1)[1].rsplit('\nPY', 1)[0]
+    result = subprocess.run(
+        [sys.executable, '-I', '-c', script], cwd=workspace,
+        env=dict(os.environ, SCAN_DIRECTORY=target, GITHUB_WORKSPACE=str(workspace)),
+        capture_output=True, text=True, timeout=10,
+    )
+    valid = target in ('.', 'safe', './safe', 'safe/source.cs', 'space dir', 'safe..name')
+    assert (result.returncode == 0) is valid, (target, result.stdout, result.stderr)
+
+
+@pytest.mark.parametrize('job,command', [('semgrep', 'semgrep scan'), ('secrets', 'trivy fs')])
+def test_scan_directory_validation_precedes_every_use_and_targets_follow_option_separator(job, command):
+    steps = yaml.safe_load(WORKFLOW.read_text())['jobs'][job]['steps']
+    validation = validation_step(job)
+    scans = [s for s in steps if command in s.get('run', '')]
+    assert len(scans) == 2  # Report and findings gate must use the same safe target.
+    for step in scans:
+        assert steps.index(validation) < steps.index(step)
+        assert step['env']['SCAN_DIRECTORY'] == '${{ inputs.scan-directory }}'
+        assert '-- "${SCAN_DIRECTORY}"' in step['run']
+    assert validation_step('semgrep')['run'] == validation_step('secrets')['run']
+
+
+def test_self_test_callers_stay_local_and_checkouts_drop_credentials():
+    jobs = yaml.safe_load(SELF_TEST.read_text())['jobs']
+    calls = [job for job in jobs.values() if 'uses' in job]
+    assert len(calls) == 5
+    assert all(job['uses'] == './.github/workflows/code-security-scan.yml' for job in calls)
+    for workflow in (SELF_TEST, ROOT / '.github/workflows/ci.yml'):
+        for job in yaml.safe_load(workflow.read_text())['jobs'].values():
+            for step in job.get('steps', []):
+                if step.get('uses', '').startswith('actions/checkout@'):
+                    assert step.get('with', {}).get('persist-credentials') is False
