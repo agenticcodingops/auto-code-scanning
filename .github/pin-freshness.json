@@ -393,6 +393,10 @@
           "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
         },
         {
+          "file": ".github/workflows/code-security-scan-self-test.yml",
+          "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
+        },
+        {
           "file": ".github/workflows/copilot-setup-steps.yml",
           "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
         },

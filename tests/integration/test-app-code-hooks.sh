@@ -6,7 +6,7 @@
 # so results don't depend on the remote p/csharp / p/typescript pack contents.
 #
 # Usage: bash tests/integration/test-app-code-hooks.sh
-set -uo pipefail
+set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HOOKS_DIR="${REPO_ROOT}/hooks"
@@ -20,12 +20,12 @@ log_fail() { echo -e "${RED}[FAIL]${NC} $1 (expected $2, got $3)"; FAIL=$((FAIL+
 log_skip() { echo -e "${YELLOW}[SKIP]${NC} $1 ($2)"; SKIP=$((SKIP+1)); }
 
 if ! command -v semgrep >/dev/null 2>&1; then
-    echo "semgrep not installed — skipping all app-code hook tests"
-    exit 0
+    echo "ERROR: semgrep is required" >&2
+    exit 1
 fi
 if ! command -v git >/dev/null 2>&1; then
-    echo "git not available — skipping"
-    exit 0
+    echo "ERROR: git is required" >&2
+    exit 1
 fi
 
 export SEMGREP_RULESET_CSHARP="${RULE}"
@@ -37,21 +37,32 @@ export PYTHONUTF8=1
 run_case() {
     local hook_id="$1" fixture="$2" expected="$3" desc="$4"
     local tmp; tmp="$(mktemp -d)"
+    local actual=0
+    set +e
     (
+        set -e
         cd "${tmp}" || exit
         git init -q
         git config user.email t@t.t; git config user.name t
         local base; base="$(basename "${fixture}")"
         cp "${fixture}" "${base}"
         git add "${base}"
-        SCAN_HOOK_ID="${hook_id}" bash "${HOOKS_DIR}/${hook_id}.sh" >/dev/null 2>&1
-    )
-    local actual=$?
+        # Capture the hook status without hiding a failed setup command.
+        local hook_status=0
+        SCAN_HOOK_ID="${hook_id}" bash "${HOOKS_DIR}/${hook_id}.sh" > hook.log 2>&1 || hook_status=$?
+        cat hook.log
+        exit "${hook_status}"
+    ) > "${tmp}/case.log" 2>&1
+    actual=$?
+    set -e
+    cat "${tmp}/case.log"
+    # Hook errors also return 1. Require the finding summary, not just that exit.
+    if [[ ${expected} -eq 1 && ${actual} -eq 1 ]] && ! grep -Fq "[${hook_id}] FAIL:" "${tmp}/case.log"; then
+        actual=2
+    fi
     rm -rf "${tmp}"
     if [[ ${actual} -eq ${expected} ]]; then
         log_pass "${desc}"
-    elif [[ ${expected} -eq 1 && ${actual} -ge 2 ]]; then
-        log_skip "${desc}" "infra error exit ${actual}"
     else
         log_fail "${desc}" "${expected}" "${actual}"
     fi
@@ -63,7 +74,25 @@ run_case "semgrep-csharp"     "${FIXTURES}/csharp-pass/Clean.cs"      0 "semgrep
 run_case "semgrep-typescript" "${FIXTURES}/typescript-fail/vulnerable.ts" 1 "semgrep-typescript: planted eval finding should FAIL (1)"
 
 # No staged files of the relevant type -> hook should no-op PASS (0).
-tmp="$(mktemp -d)"; ( cd "${tmp}" || exit; git init -q; git config user.email t@t.t; git config user.name t; echo x > a.txt; git add a.txt; SCAN_HOOK_ID=semgrep-csharp bash "${HOOKS_DIR}/semgrep-csharp.sh" >/dev/null 2>&1 ); rc=$?; rm -rf "${tmp}"
+tmp="$(mktemp -d)"
+rc=0
+set +e
+(
+    set -e
+    cd "${tmp}" || exit
+    git init -q
+    git config user.email t@t.t
+    git config user.name t
+    echo x > a.txt
+    git add a.txt
+    hook_status=0
+    SCAN_HOOK_ID=semgrep-csharp bash "${HOOKS_DIR}/semgrep-csharp.sh" || hook_status=$?
+    exit "${hook_status}"
+) > "${tmp}/case.log" 2>&1
+rc=$?
+set -e
+cat "${tmp}/case.log"
+rm -rf "${tmp}"
 if [[ ${rc} -eq 0 ]]; then
     log_pass "semgrep-csharp: no C# staged should PASS (0)"
 else

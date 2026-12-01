@@ -32,7 +32,7 @@ on:
         required: false
         default: ""
       severity:
-        description: "Semgrep severity filter passed through (ERROR,WARNING)."
+        description: "One Semgrep severity (INFO, WARNING, ERROR); empty includes all levels."
         type: string
         required: false
         default: "ERROR"
@@ -61,6 +61,16 @@ on:
         type: boolean
         required: false
         default: true
+      preserve-sarif-artifact:
+        description: "Preserve raw scanner reports as one-day Actions artifacts, readable by anyone with repository read access."
+        type: boolean
+        required: false
+        default: false
+      scan-directory:
+        description: "Existing workspace-relative file or directory; no leading '-', parent traversal, or symlink escape."
+        type: string
+        required: false
+        default: "."
     outputs:
       languages-scanned:
         description: "JSON array of languages that were scanned."
@@ -234,6 +244,26 @@ jobs:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: python3 "${RUNNER_TEMP}/app-policy-helper/prepare_scan_policy.py"
 
+      - name: Validate scan directory
+        env:
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
+        run: |
+          python3 -I - <<'PY'
+          import os
+          from pathlib import Path, PurePosixPath, PureWindowsPath
+
+          value = os.environ["SCAN_DIRECTORY"]
+          if (not value or value.startswith("-") or "\\" in value
+                  or any(ord(c) < 32 or ord(c) == 127 for c in value)
+                  or PurePosixPath(value).is_absolute() or PureWindowsPath(value).drive
+                  or ".." in PurePosixPath(value).parts):
+              raise ValueError("scan-directory must be a relative path without options or parent traversal")
+          workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+          target = (workspace / value).resolve(strict=True)
+          if not target.is_relative_to(workspace) or not (target.is_file() or target.is_dir()):
+              raise ValueError("scan-directory must be a file or directory inside the workspace")
+          PY
+
       - name: Select policy Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -267,21 +297,46 @@ jobs:
           SG_CONFIG: ${{ steps.ruleset.outputs.config }}
           SG_SEVERITY: ${{ inputs.severity }}
           SG_LANG: ${{ matrix.language }}
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
+          test -e "${SCAN_DIRECTORY}"
+          severity=()
+          [[ -z "${SG_SEVERITY}" ]] || severity=(--severity "${SG_SEVERITY}")
           out="semgrep-${SG_LANG}.sarif"
           semgrep scan \
             --config "${SG_CONFIG}" \
-            --severity "${SG_SEVERITY}" \
+            "${severity[@]}" \
             --sarif --output "${out}" \
-            --disable-nosem --metrics off --quiet -- .
+            --disable-nosem --metrics off --quiet -- "${SCAN_DIRECTORY}"
           test -s "${out}"
+
+      - name: Record SARIF category
+        id: category
+        if: always()
+        env:
+          CATEGORY: ${{ needs.detect.outputs.category_prefix }}semgrep-${{ matrix.language }}
+          SG_LANG: ${{ matrix.language }}
+        run: |
+          printf '%s\n' "${CATEGORY}" > "semgrep-${SG_LANG}.category"
+          printf 'value=%s\n' "${CATEGORY}" >> "$GITHUB_OUTPUT"
+
+      - name: Preserve SARIF for callers
+        if: always() && inputs.preserve-sarif-artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ needs.detect.outputs.category_prefix }}semgrep-${{ matrix.language }}-sarif
+          path: |
+            semgrep-${{ matrix.language }}.sarif
+            semgrep-${{ matrix.language }}.category
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Upload SARIF (distinct category)
         if: always() && inputs.upload-sarif
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
         with:
           sarif_file: semgrep-${{ matrix.language }}.sarif
-          category: ${{ needs.detect.outputs.category_prefix }}semgrep-${{ matrix.language }}
+          category: ${{ steps.category.outputs.value }}
         continue-on-error: true
 
       - name: Gate on findings
@@ -291,11 +346,15 @@ jobs:
           SEMGREP_SEND_METRICS: "off"
           SG_CONFIG: ${{ steps.ruleset.outputs.config }}
           SG_SEVERITY: ${{ inputs.severity }}
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
+          test -e "${SCAN_DIRECTORY}"
+          severity=()
+          [[ -z "${SG_SEVERITY}" ]] || severity=(--severity "${SG_SEVERITY}")
           semgrep scan \
             --config "${SG_CONFIG}" \
-            --severity "${SG_SEVERITY}" \
-            --disable-nosem --error --metrics off --quiet -- .
+            "${severity[@]}" \
+            --disable-nosem --error --metrics off --quiet -- "${SCAN_DIRECTORY}"
 
   # ==========================================================================
   # SECRETS — Trivy secret scan over the tree => distinct category
@@ -328,6 +387,26 @@ jobs:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: python3 "${RUNNER_TEMP}/app-policy-helper/prepare_scan_policy.py"
 
+      - name: Validate scan directory
+        env:
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
+        run: |
+          python3 -I - <<'PY'
+          import os
+          from pathlib import Path, PurePosixPath, PureWindowsPath
+
+          value = os.environ["SCAN_DIRECTORY"]
+          if (not value or value.startswith("-") or "\\" in value
+                  or any(ord(c) < 32 or ord(c) == 127 for c in value)
+                  or PurePosixPath(value).is_absolute() or PureWindowsPath(value).drive
+                  or ".." in PurePosixPath(value).parts):
+              raise ValueError("scan-directory must be a relative path without options or parent traversal")
+          workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+          target = (workspace / value).resolve(strict=True)
+          if not target.is_relative_to(workspace) or not (target.is_file() or target.is_dir()):
+              raise ValueError("scan-directory must be a file or directory inside the workspace")
+          PY
+
       - name: Install Trivy
         # Download the pinned release from GitHub and verify its checksum. The install
         # script behind setup-trivy fetches from get.trivy.dev, which no longer resolves.
@@ -344,22 +423,46 @@ jobs:
           echo "${RUNNER_TEMP}/trivy-bin" >> "${GITHUB_PATH}"
 
       - name: Trivy secret scan -> SARIF
+        env:
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
-          trivy fs . --scanners secret --severity CRITICAL,HIGH --exit-code 0 \
+          trivy fs --scanners secret --severity CRITICAL,HIGH --exit-code 0 \
             --format sarif --output trivy-secrets.sarif \
-            --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet
+            --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet -- "${SCAN_DIRECTORY}"
+
+      - name: Record secrets SARIF category
+        id: category
+        if: always()
+        env:
+          CATEGORY: ${{ needs.detect.outputs.category_prefix }}trivy-secrets
+        run: |
+          printf '%s\n' "${CATEGORY}" > trivy-secrets.category
+          printf 'value=%s\n' "${CATEGORY}" >> "$GITHUB_OUTPUT"
 
       - name: Upload secrets SARIF (distinct category)
         if: always() && inputs.upload-sarif
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
         with:
           sarif_file: trivy-secrets.sarif
-          category: ${{ needs.detect.outputs.category_prefix }}trivy-secrets
+          category: ${{ steps.category.outputs.value }}
         continue-on-error: true
 
       - name: Gate on secret findings
         if: inputs.fail-on-findings
+        env:
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
-          trivy fs . --scanners secret --severity CRITICAL,HIGH --exit-code 1 \
+          trivy fs --scanners secret --severity CRITICAL,HIGH --exit-code 1 \
             --format table \
-            --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet
+            --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet -- "${SCAN_DIRECTORY}"
+
+      - name: Preserve secrets SARIF for callers
+        if: always() && inputs.preserve-sarif-artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ needs.detect.outputs.category_prefix }}trivy-secrets-sarif
+          path: |
+            trivy-secrets.sarif
+            trivy-secrets.category
+          retention-days: 1
+          if-no-files-found: error

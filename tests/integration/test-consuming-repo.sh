@@ -64,7 +64,7 @@ cleanup() {
     fi
 }
 
-trap cleanup EXIT
+trap 'cleanup' EXIT
 
 echo "=========================================="
 echo " Consuming Repo Integration Tests"
@@ -159,7 +159,8 @@ else
 fi
 
 # Check for cloud-specific config files
-if [ -f ".scanning/configs/.checkov.yaml" ] || [ -d ".scanning/configs" ]; then
+if cmp -s "$REPO_ROOT/configs/aws/.checkov.yaml" .scanning/configs/.checkov.yaml &&
+   cmp -s "$REPO_ROOT/configs/aws/.tflint.hcl" .scanning/configs/.tflint.hcl; then
     log_pass "Cloud config files present in .scanning/configs/"
 else
     log_fail "Cloud config files missing from .scanning/configs/"
@@ -186,6 +187,12 @@ else
 fi
 
 echo ""
+
+if [ -f .git/hooks/pre-commit ] && [ -f .git/hooks/pre-push ]; then
+    log_pass "Both Git hooks installed"
+else
+    log_fail "Git hooks were not installed"
+fi
 
 # ---- Test 5: Verify tier-appropriate hooks ----
 echo "--- Test 5: Starter Tier Hooks ---"
