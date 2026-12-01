@@ -1,0 +1,4 @@
+{
+  "trivy": ["GCP-0027"],
+  "checkov": ["CKV_GCP_2"]
+}
