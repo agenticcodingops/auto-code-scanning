@@ -392,10 +392,10 @@
           "file": ".github/workflows/code-security-scan.yml",
           "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
         },
-          {
-            "file": ".github/workflows/code-security-scan-self-test.yml",
-            "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
-          },
+        {
+          "file": ".github/workflows/code-security-scan-self-test.yml",
+          "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
+        },
         {
           "file": ".github/workflows/copilot-setup-steps.yml",
           "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
@@ -543,10 +543,6 @@
         {
           "file": "docs/REUSABLE-WORKFLOWS.md",
           "pattern": "\\| `semgrep-version` \\| string \\| no \\| `(?P<value>\\d+(?:\\.\\d+)*)`"
-        },
-        {
-          "file": ".github/workflows/ci.yml",
-          "pattern": "semgrep==(?P<value>\\d+(?:\\.\\d+)*)"
         }
       ],
       "source": {
