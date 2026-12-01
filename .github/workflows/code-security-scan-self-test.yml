@@ -100,7 +100,7 @@ jobs:
     uses: ./.github/workflows/code-security-scan.yml
     with:
       languages: csharp
-      # A file target exercises Trivy's new non-directory scan path.
+      # A file target checks that scan-directory accepts a single file, not only a folder.
       scan-directory: tests/fixtures/app-secrets-fail/token.env
       category-prefix: self-test-secrets-fail-
       run-secret-scan: true
