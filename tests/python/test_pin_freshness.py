@@ -419,6 +419,30 @@ def test_manifest_schema_and_all_real_patterns_match():
             assert len({value for _, _, value in observed}) == 1
 
 
+def test_real_pin_locations_have_one_owner():
+    pins = pf.load_manifest(ROOT, ".github/pin-freshness.json")
+    owners = {}
+    for entry in pins:
+        for location in entry["locations"]:
+            key = (location["file"], location["pattern"])
+            assert key not in owners, (key, owners.get(key), entry["id"])
+            owners[key] = entry["id"]
+
+
+def test_real_semgrep_app_pin_tracks_every_ci_installation():
+    pins = pf.load_manifest(ROOT, ".github/pin-freshness.json")
+    entry = next(p for p in pins if p["id"] == "semgrep-app")
+    values, errors = pf.extract(ROOT, entry)
+    assert not errors
+    ci_values = [(line, value) for file, line, value in values
+                 if file == ".github/workflows/ci.yml"]
+    expected = [(line, text.split("semgrep==", 1)[1].split()[0])
+                for line, text in enumerate((ROOT / ".github/workflows/ci.yml").read_text().splitlines(), 1)
+                if "semgrep==" in text]
+    assert expected
+    assert ci_values == expected
+
+
 def test_real_gitleaks_patterns_do_not_capture_other_scanners():
     pins = pf.load_manifest(ROOT, ".github/pin-freshness.json")
     entry = next(p for p in pins if p["id"] == "gitleaks")
