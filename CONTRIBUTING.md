@@ -211,10 +211,21 @@ command that needs the Git index (`git ls-files`, `git diff`) runs in the checko
 itself, not in the copy. Where a tool reads a single file, strip `\r` with
 `sed 's/\r$//'`.
 
-These checks run only in CI:
+These checks need CI services or additional local prerequisites:
 
 - `semgrep.yml`: `semgrep ci` needs `SEMGREP_APP_TOKEN` (semgrep 1.184.0).
-- `ci.yml` integration: it installs Trivy with apt on the runner and builds a throwaway Git repository.
+- `ci.yml` integration builds a throwaway Git repository. The `orphaned-shell-suites`
+  job runs `test-consuming-repo.sh`, `test-app-code-hooks.sh`, `test-templates.sh`
+  and `test-workflows.sh` with Python 3.11, PyYAML 6.0.3, Semgrep 1.184.0 and
+  pre-commit 4.7.0. These can also run locally with those tools installed:
+  `bash tests/integration/<suite>.sh`. The consumer and app-code suites write only
+  throwaway Git repositories; the template and workflow suites validate files.
+  The retired `test-hooks.sh` ran wrappers against the parent checkout's staged
+  diff instead of staging fixture files, and lacked trusted scanner configuration.
+  The existing scanner matrix and Python hook tests cover those scanners.
+- `code-security-scan-self-test.yml` calls the app-code reusable workflow against
+  C# fail/pass and TypeScript fail fixtures and verifies raw SARIF artifacts and
+  category values. It needs hosted artifact services and remote Semgrep rule packs.
 - `reusable-scan-self-test.yml` scan and verify: the reusable workflow uploads SARIF, and verify reads those artifacts.
 - `performance-check.yml` times Trivy, Checkov and TFLint against the fixtures, and fails above 5000 ms per
   hook, 10000 ms for the pre-commit total or 60000 ms for the pre-push total. The local loop above covers less.

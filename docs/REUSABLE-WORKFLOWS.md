@@ -19,7 +19,7 @@ Upgrade hooks and scripts together.
 | Workflow | What it does | Caller template |
 |---|---|---|
 | `reusable-scan.yml` | Scans Terraform with Trivy (misconfigurations and secrets), Checkov, TFLint and, optionally, Snyk IaC. Gates on CRITICAL and HIGH findings, uploads SARIF and comments on the pull request. | `templates/workflows/terraform-scan.yml` |
-| `code-security-scan.yml` | Scans C# and TypeScript with Semgrep, and the whole checkout with a Trivy secret scan. Uploads SARIF. | `templates/workflows/code-security-scan.yml` |
+| `code-security-scan.yml` | Scans C# and TypeScript with Semgrep, plus Trivy secrets, over `scan-directory` (the whole checkout by default). Uploads SARIF. | `templates/workflows/code-security-scan.yml` |
 | `autonomous-fix.yml` | Proposes a minimal fix to an opted-in pull request in one job. A second job runs the optional build command on the patched code and holds no secret. A third runs no project code: it re-checks the patch with the path gate and a Trivy secret scan of the changed files, then commits and pushes exactly what it checked. It runs no IaC or code scan of its own. | `templates/fix-loop/autonomous-fix.yml` |
 | `pin-freshness.yml` | Reports hand-kept versions, drift, failed lookups and dependency PRs open longer than seven days in one rolling issue. | [Pin freshness caller example](PIN-FRESHNESS.md#call-from-another-repository) |
 
@@ -113,7 +113,7 @@ the caller's ([GitHub Docs: Reusing workflow configurations][gh-reuse]). So:
   `cancel-in-progress: true`, a new run in a group cancels the one in progress
   ([GitHub Docs: Control the concurrency of workflows and jobs][gh-concurrency]). This
   includes a `strategy.matrix` over one call. Put each call in its own caller workflow
-  file, with its own `name:`.
+  file, with its own `name:`, or serialize calls with `needs:`.
 - Do not give the caller workflow the group `${{ github.workflow }}-${{ github.ref }}`.
   It equals the called workflow's group, and GitHub cancels the run as a concurrency
   deadlock (see the header comment in `release-verify.yml`).
@@ -292,16 +292,27 @@ unique name. They need no additional helper repository or version input.
 | Input | Type | Required | Default | What it does | Source |
 |---|---|---|---|---|---|
 | `languages` | string | no | `""` | Comma-separated: `csharp`, `typescript`. Unsupported values fail detection. When empty, the workflow reads `scan-config.yaml` from the trusted base and scans each of those two languages whose `languages.<name>.enabled` is `true`. If it cannot read that file, detection fails. | `detect` job's `Resolve enabled app-code languages` step |
-| `severity` | string | no | `ERROR` | Passed to `semgrep --severity`. Give one level: `INFO`, `WARNING` or `ERROR`. Semgrep reports rules of exactly that level; it is not a minimum. Semgrep 1.184.0 rejects a comma-separated value such as `ERROR,WARNING` with exit code 2 (tested locally): the report step fails rather than substituting an empty report. | `semgrep` job's `Run Semgrep -> SARIF` and `Gate on findings` steps |
+| `severity` | string | no | `ERROR` | Passed to `semgrep --severity`. Give one level: `INFO`, `WARNING` or `ERROR`, or an empty string to include all levels. Semgrep reports rules of exactly that level; it is not a minimum. Semgrep 1.184.0 rejects a comma-separated value such as `ERROR,WARNING` with exit code 2 (tested locally): the report step fails rather than substituting an empty report. | `semgrep` job's `Run Semgrep -> SARIF` and `Gate on findings` steps |
 | `category-prefix` | string | no | `scan-` | Prefix of the SARIF categories `<prefix>semgrep-<language>` and `<prefix>trivy-secrets`. An empty value becomes `scan-`. When `languages` is empty and `scan-config.yaml` sets `ci.sarif.category_prefix`, that value replaces this input. | `detect` job's `Resolve enabled app-code languages` step |
 | `semgrep-version` | string | no | `1.184.0` | Semgrep version installed with pip. | `semgrep` job's `Install Semgrep (pinned)` step |
-| `run-secret-scan` | boolean | no | `true` | Runs the Secret scan job: Trivy 0.76.2, secret scanner, CRITICAL and HIGH, over the whole checkout except `node_modules`, `dist`, `build`, `bin`, `obj` and `.terraform`. | `secrets` job |
+| `scan-directory` | string | no | `.` | Repository-relative file or directory scanned by Semgrep and Trivy, including their finding gates. Explicit files let the self-test scan fixtures that Semgrep's default test-directory ignores would exclude. | Both scanner jobs |
+| `run-secret-scan` | boolean | no | `true` | Runs the Secret scan job: Trivy 0.76.2, secret scanner, CRITICAL and HIGH, over `scan-directory` except `node_modules`, `dist`, `build`, `bin`, `obj` and `.terraform`. | `secrets` job |
 | `fail-on-findings` | boolean | no | `true` | Adds a gate step to each job. The Semgrep gate fails on any finding at `severity`. The secret gate fails on any CRITICAL or HIGH secret. | `Gate on findings` and `Gate on secret findings` steps |
 | `upload-sarif` | boolean | no | `true` | Uploads each job's SARIF to code scanning. An upload error does not fail the job (`continue-on-error: true`). | `Upload SARIF (distinct category)` and `Upload secrets SARIF (distinct category)` steps |
 
 Semgrep uses the registry rulesets `p/csharp` and `p/typescript`, chosen by the
 `Map language to ruleset` step. No input changes them. Inline `nosemgrep` comments are
 ignored (`--disable-nosem`).
+
+Each Semgrep job also preserves `<prefix>semgrep-<language>-sarif` for one day,
+containing the raw SARIF and a `.category` file with the same category passed to
+the code-scanning upload. This artifact is kept even with `upload-sarif: false`.
+Repeated calls in one run must use distinct prefixes to avoid artifact collisions.
+
+`code-security-scan-self-test.yml` calls the workflow serially for the C# finding,
+clean C#, and TypeScript finding fixtures, then checks job success, report health,
+finding presence and categories. It disables code-scanning uploads, so hosted SARIF
+delivery and permissions still need verification in a normal consuming run.
 
 ### Outputs
 

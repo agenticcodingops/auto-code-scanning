@@ -281,6 +281,33 @@ jobs:
             Write-Host "No Pester tests found"
           }
 
+  orphaned-shell-suites:
+    name: Integration shell suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install shell-suite dependencies
+        run: pip install PyYAML==6.0.3 semgrep==1.184.0 pre-commit==4.7.0
+
+      - name: Run consuming-repository suite
+        run: bash tests/integration/test-consuming-repo.sh
+
+      - name: Run app-code hook suite
+        run: bash tests/integration/test-app-code-hooks.sh
+
+      - name: Run template suite
+        run: bash tests/integration/test-templates.sh
+
+      - name: Run workflow suite
+        run: bash tests/integration/test-workflows.sh
+
   # ==========================================================================
   # GITLEAKS HOOK
   # Pinned official binary. Not part of the cloud matrix: one Linux run.

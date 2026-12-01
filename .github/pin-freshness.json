@@ -535,6 +535,10 @@
         {
           "file": "docs/REUSABLE-WORKFLOWS.md",
           "pattern": "\\| `semgrep-version` \\| string \\| no \\| `(?P<value>\\d+(?:\\.\\d+)*)`"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "pattern": "semgrep==(?P<value>\\d+(?:\\.\\d+)*)"
         }
       ],
       "source": {

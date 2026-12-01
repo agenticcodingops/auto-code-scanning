@@ -1,0 +1,131 @@
+name: App-Code Scan Self-Test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/code-security-scan.yml"
+      - ".github/workflows/code-security-scan-self-test.yml"
+      - "tests/fixtures/csharp-fail/**"
+      - "tests/fixtures/csharp-pass/**"
+      - "tests/fixtures/typescript-fail/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/code-security-scan.yml"
+      - ".github/workflows/code-security-scan-self-test.yml"
+      - "tests/fixtures/csharp-fail/**"
+      - "tests/fixtures/csharp-pass/**"
+      - "tests/fixtures/typescript-fail/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  csharp-fail:
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/code-security-scan.yml
+    with:
+      languages: csharp
+      scan-directory: tests/fixtures/csharp-fail/Vulnerable.cs
+      category-prefix: self-test-csharp-fail-
+      run-secret-scan: false
+      # Explicit files bypass default test-directory ignores. Empty severity
+      # includes every level: registry rule severities can change independently.
+      severity: ""
+      fail-on-findings: false
+      upload-sarif: false
+
+  # The callee groups concurrency by caller name/ref. Serialize the calls.
+  csharp-pass:
+    needs: csharp-fail
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/code-security-scan.yml
+    with:
+      languages: csharp
+      scan-directory: tests/fixtures/csharp-pass/Clean.cs
+      category-prefix: self-test-csharp-pass-
+      run-secret-scan: false
+      # Explicit files bypass default test-directory ignores. Empty severity
+      # includes every level: registry rule severities can change independently.
+      severity: ""
+      fail-on-findings: false
+      upload-sarif: false
+
+  typescript-fail:
+    needs: csharp-pass
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/code-security-scan.yml
+    with:
+      languages: typescript
+      scan-directory: tests/fixtures/typescript-fail/vulnerable.ts
+      category-prefix: self-test-typescript-fail-
+      run-secret-scan: false
+      # Explicit files bypass default test-directory ignores. Empty severity
+      # includes every level: registry rule severities can change independently.
+      severity: ""
+      fail-on-findings: false
+      upload-sarif: false
+
+  verify:
+    name: Verify app-code findings and categories
+    needs: [csharp-fail, csharp-pass, typescript-fail]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download scanner reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: self-test-*-sarif
+          path: reports
+
+      - name: Assert findings and SARIF categories
+        env:
+          SCAN_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          jobs = json.loads(os.environ["SCAN_RESULTS"])
+          assert all(job["result"] == "success" for job in jobs.values()), jobs
+          cases = {
+              "self-test-csharp-fail-semgrep-csharp": (True, "md5"),
+              "self-test-csharp-pass-semgrep-csharp": (False, None),
+              "self-test-typescript-fail-semgrep-typescript": (True, "eval-detected"),
+          }
+          for category, (must_find, expected_rule) in cases.items():
+              directory = Path("reports") / f"{category}-sarif"
+              categories = list(directory.glob("*.category"))
+              reports = list(directory.glob("*.sarif"))
+              assert len(categories) == len(reports) == 1, (category, categories, reports)
+              actual_category = categories[0].read_text().strip()
+              assert actual_category == category, (actual_category, category)
+              sarif = json.loads(reports[0].read_text())
+              assert sarif["version"] == "2.1.0" and sarif["runs"], category
+              for run in sarif["runs"]:
+                  assert run["tool"]["driver"]["name"].lower() in {"semgrep", "semgrep oss"}, category
+                  for invocation in run.get("invocations", []):
+                      assert invocation.get("executionSuccessful") is not False, (category, invocation)
+                      assert not any(n.get("level") == "error" for n in invocation.get("toolExecutionNotifications", [])), (category, invocation)
+              results = [result for run in sarif["runs"] for result in run.get("results", [])]
+              assert bool(results) is must_find, (category, results)
+              if expected_rule:
+                  rule_ids = {result["ruleId"] for result in results}
+                  assert any(expected_rule in rule_id.lower() for rule_id in rule_ids), (category, rule_ids)
+              print(f"{category}: {len(results)} expected finding(s)")
+          PYTHON

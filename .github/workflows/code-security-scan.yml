@@ -32,7 +32,7 @@ on:
         required: false
         default: ""
       severity:
-        description: "Semgrep severity filter passed through (ERROR,WARNING)."
+        description: "One Semgrep severity (INFO, WARNING, ERROR); empty includes all levels."
         type: string
         required: false
         default: "ERROR"
@@ -61,6 +61,11 @@ on:
         type: boolean
         required: false
         default: true
+      scan-directory:
+        description: "Repository-relative file or directory to scan."
+        type: string
+        required: false
+        default: "."
     outputs:
       languages-scanned:
         description: "JSON array of languages that were scanned."
@@ -266,21 +271,44 @@ jobs:
           SG_CONFIG: ${{ steps.ruleset.outputs.config }}
           SG_SEVERITY: ${{ inputs.severity }}
           SG_LANG: ${{ matrix.language }}
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
+          test -e "${SCAN_DIRECTORY}"
+          severity=()
+          [[ -z "${SG_SEVERITY}" ]] || severity=(--severity "${SG_SEVERITY}")
           out="semgrep-${SG_LANG}.sarif"
           semgrep scan \
             --config "${SG_CONFIG}" \
-            --severity "${SG_SEVERITY}" \
+            "${severity[@]}" \
             --sarif --output "${out}" \
-            --disable-nosem --metrics off --quiet -- .
+            --disable-nosem --metrics off --quiet -- "${SCAN_DIRECTORY}"
           test -s "${out}"
+
+      - name: Record SARIF category
+        id: category
+        env:
+          CATEGORY: ${{ needs.detect.outputs.category_prefix }}semgrep-${{ matrix.language }}
+        run: |
+          printf '%s\n' "${CATEGORY}" > semgrep-${{ matrix.language }}.category
+          printf 'value=%s\n' "${CATEGORY}" >> "$GITHUB_OUTPUT"
+
+      - name: Preserve SARIF for callers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ needs.detect.outputs.category_prefix }}semgrep-${{ matrix.language }}-sarif
+          path: |
+            semgrep-${{ matrix.language }}.sarif
+            semgrep-${{ matrix.language }}.category
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Upload SARIF (distinct category)
         if: always() && inputs.upload-sarif
         uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
         with:
           sarif_file: semgrep-${{ matrix.language }}.sarif
-          category: ${{ needs.detect.outputs.category_prefix }}semgrep-${{ matrix.language }}
+          category: ${{ steps.category.outputs.value }}
         continue-on-error: true
 
       - name: Gate on findings
@@ -290,11 +318,15 @@ jobs:
           SEMGREP_SEND_METRICS: "off"
           SG_CONFIG: ${{ steps.ruleset.outputs.config }}
           SG_SEVERITY: ${{ inputs.severity }}
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
+          test -e "${SCAN_DIRECTORY}"
+          severity=()
+          [[ -z "${SG_SEVERITY}" ]] || severity=(--severity "${SG_SEVERITY}")
           semgrep scan \
             --config "${SG_CONFIG}" \
-            --severity "${SG_SEVERITY}" \
-            --disable-nosem --error --metrics off --quiet -- .
+            "${severity[@]}" \
+            --disable-nosem --error --metrics off --quiet -- "${SCAN_DIRECTORY}"
 
   # ==========================================================================
   # SECRETS — Trivy secret scan over the tree => distinct category
@@ -342,8 +374,10 @@ jobs:
           echo "${RUNNER_TEMP}/trivy-bin" >> "${GITHUB_PATH}"
 
       - name: Trivy secret scan -> SARIF
+        env:
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
-          trivy fs . --scanners secret --severity CRITICAL,HIGH --exit-code 0 \
+          trivy fs "${SCAN_DIRECTORY}" --scanners secret --severity CRITICAL,HIGH --exit-code 0 \
             --format sarif --output trivy-secrets.sarif \
             --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet
 
@@ -357,7 +391,9 @@ jobs:
 
       - name: Gate on secret findings
         if: inputs.fail-on-findings
+        env:
+          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
         run: |
-          trivy fs . --scanners secret --severity CRITICAL,HIGH --exit-code 1 \
+          trivy fs "${SCAN_DIRECTORY}" --scanners secret --severity CRITICAL,HIGH --exit-code 1 \
             --format table \
             --skip-dirs "node_modules,dist,build,bin,obj,.terraform" --quiet
