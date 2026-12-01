@@ -11,7 +11,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SELF_TEST = ROOT / '.github/workflows/code-security-scan-self-test.yml'
 CATEGORIES = {
-    'self-test-csharp-fail-semgrep-csharp': 'csharp.security.insecure-hash-algorithm-md5',
+    'self-test-csharp-fail-semgrep-csharp': 'csharp.dotnet.security.use_deprecated_cipher_algorithm.use_deprecated_cipher_algorithm',
     'self-test-csharp-pass-semgrep-csharp': None,
     'self-test-typescript-fail-semgrep-typescript': 'javascript.security.eval-detected',
     'self-test-secrets-fail-semgrep-csharp': None,

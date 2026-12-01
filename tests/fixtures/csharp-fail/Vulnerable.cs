@@ -1,4 +1,4 @@
-// Fixture: planted Semgrep p/csharp finding (insecure hash algorithm: MD5).
+// Fixture: DES for the p/csharp registry pack; MD5 for the offline hook rules.
 // Used by tests to prove the semgrep-csharp hook + CI scanner detect app-code issues.
 using System;
 using System.Security.Cryptography;
@@ -8,6 +8,12 @@ namespace Fixtures
 {
     public static class Vulnerable
     {
+        // Matches csharp.dotnet.security.use_deprecated_cipher_algorithm.use_deprecated_cipher_algorithm.
+        public static void WeakCipher()
+        {
+            DES.Create();
+        }
+
         // Declare the receiver outside using: the scanner must see an ordinary
         // typed local declaration rather than infer its type from using syntax.
         public static byte[] WeakHash(string input)

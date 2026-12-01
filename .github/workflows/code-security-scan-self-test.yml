@@ -171,7 +171,7 @@ jobs:
           }
           assert {name: job["result"] for name, job in jobs.items()} == expected_jobs, jobs
           cases = {
-              "self-test-csharp-fail-semgrep-csharp": (True, "md5", {"semgrep", "semgrep oss"}),
+              "self-test-csharp-fail-semgrep-csharp": (True, "use_deprecated_cipher_algorithm", {"semgrep", "semgrep oss"}),
               "self-test-csharp-pass-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
               "self-test-typescript-fail-semgrep-typescript": (True, "eval-detected", {"semgrep", "semgrep oss"}),
               "self-test-secrets-fail-semgrep-csharp": (False, None, {"semgrep", "semgrep oss"}),
