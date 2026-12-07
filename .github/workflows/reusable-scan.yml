@@ -635,7 +635,7 @@ jobs:
         run: python3 "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '20'
           # The Snyk install needs no dependency cache; without this, setup-node 5+ caches when a caller's package.json names a packageManager.
@@ -843,7 +843,7 @@ jobs:
         id: upload-trivy-iac
         continue-on-error: ${{ inputs.allow-sarif-upload-errors }}
         if: always() && hashFiles('scan-artifacts/trivy-results/trivy-iac-results.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:
           sarif_file: scan-artifacts/trivy-results/trivy-iac-results.sarif
           category: trivy-iac
@@ -852,7 +852,7 @@ jobs:
         id: upload-trivy-secrets
         continue-on-error: ${{ inputs.allow-sarif-upload-errors }}
         if: always() && hashFiles('scan-artifacts/trivy-results/trivy-secrets-results.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:
           sarif_file: scan-artifacts/trivy-results/trivy-secrets-results.sarif
           category: trivy-secrets
@@ -863,7 +863,7 @@ jobs:
         # Never upload raw results after a filter error, even though other uploads
         # use always() to report scanner failures.
         if: always() && steps.filter-checkov.outcome == 'success'
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:
           sarif_file: scan-artifacts/checkov-results/checkov-results.sarif
           category: checkov
@@ -872,7 +872,7 @@ jobs:
         id: upload-snyk
         continue-on-error: ${{ inputs.allow-sarif-upload-errors }}
         if: always() && hashFiles('scan-artifacts/snyk-results/snyk-iac-results.sarif') != ''
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:
           sarif_file: scan-artifacts/snyk-results/snyk-iac-results.sarif
           category: snyk-iac
