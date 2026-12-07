@@ -18,7 +18,7 @@ repos:
       - id: detect-private-key
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: b9e409b0fee34ee0eee7e6f6a407061f15032926  # v1.109.5
+    rev: dffa0ea7d094c199ffff7baa428deaf423d1a700  # v1.109.6
     hooks:
       - id: terraform_fmt
       - id: terraform_validate
