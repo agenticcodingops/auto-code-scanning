@@ -90,6 +90,9 @@ to day-to-day operation and reference. Each part builds on the one before it.
   bad release.
 - [Pin inventory](maintainers/PIN-INVENTORY.md): every version pin in this repository
   and where it lives.
+- [Site facts and summaries](site/facts.md): sourced claims, status, install line, and
+  SDLC-ordered diagrams prepared for agenticcodingops.com ([overview](site/overview.md),
+  [how it works](site/how-it-works.md)).
 
 ## Historical material
 

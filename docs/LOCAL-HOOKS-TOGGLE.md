@@ -38,4 +38,4 @@ Use this when in-progress work needs to commit/push without the hooks blocking i
 - **The fix-loop** — gated by the `ai-autofix` label + `fix_loop.enabled`; remove the
   label / set `fix_loop.enabled: false` to pause it.
 - **Claude Code in-session hooks** (`.claude/hooks/*`) — session-only, not git hooks;
-  skip via `CC_SKIP_BUILD_HOOK=1` / `CC_SKIP_SEMGREP_HOOK=1` or by editing `.claude/settings.json`.
+  skip via `CC_SKIP_SECRET_HOOK=1` / `CC_SKIP_SEMGREP_HOOK=1` (or set `CC_STOP_SCAN_TYPE`) or by editing `.claude/settings.json`.

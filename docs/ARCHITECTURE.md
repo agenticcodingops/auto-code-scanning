@@ -227,8 +227,9 @@ flowchart LR
         f1["label needs-human-review<br/>on gate / cap / failure"]
     end
     config --> analyze --> verify --> apply
+    analyze -. on cap / gate / failure .-> flag
+    verify -. on failure .-> flag
     apply -. on failure .-> flag
-    config -. disabled .-> flag
 ```
 
 ### Sequence

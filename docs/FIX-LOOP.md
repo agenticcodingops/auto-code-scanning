@@ -35,7 +35,7 @@ fix_loop:
 The schema **requires** `allowlist_paths` and a SHA-pinned `claude_code_action_ref` whenever
 `enabled: true`, so you can't ship an under-specified loop.
 
-What the workflow actually reads in release v3.1.2 (the `config` job's `Parse fix_loop`
+What the workflow actually reads in release v3.1.6 (the `config` job's `Parse fix_loop`
 step): `enabled`, `max_turns`, `max_iterations`, `build_verify_cmd` and
 `human_review_label`; the path gate reads `allowlist_paths` and `gated_paths`.
 The action reference is a required mirror; two retired keys remain accepted for compatibility:
@@ -79,17 +79,26 @@ Escape hatches for noisy local environments: `CC_SKIP_SEMGREP_HOOK=1`, `CC_SKIP_
 A consumer drops in the thin caller `templates/fix-loop/autonomous-fix.yml`, which owns the
 privilege boundary and `uses:` the reusable workflow at a pinned tag.
 
-```
-   pull_request_review ──▶ caller `if:` (label + non-fork + trusted App or person)
-                               │
-                               ▼
-   ┌──────────────┐   ┌──────────┐  patch +   ┌──────────────┐ result ┌────────────────────┐
-   │ config       │──▶│ analyze  │──────────▶ │ verify       │──────▶ │ apply-and-push     │──▶ push
-   │ (read config)│   │ read-only│  SHA-256   │ build, no    │  only  │ gate + scan + push │  (AUTOFIX)
-   └──────────────┘   └──────────┘            │ secrets      │        │ no project code    │
-                          │                   └──────────────┘        └────────────────────┘
-                          │ cap/gate/fail (any job)
-                          └──────────▶ flag-human-review
+```mermaid
+flowchart LR
+    subgraph build["Build (opt-in & patch proposal)"]
+        direction TB
+        trig["Trusted review or workflow_dispatch<br/>on non-fork PR with ai-autofix label"]
+        cfg["config<br/>reads fix_loop from base ref"]
+        an["analyze (read-only)<br/>proposes patch + secret scan"]
+        trig --> cfg --> an
+    end
+    subgraph test["Test (unsecretized verify & gated push)"]
+        direction TB
+        ver["verify (no secrets, no cache)<br/>runs base build_verify_cmd if set"]
+        app["apply-and-push (no PR code)<br/>path gate + tree secret scan + AUTOFIX_TOKEN push"]
+        flag["flag-human-review<br/>adds needs-human-review label"]
+        ver --> app
+        an -.->|"cap / gate / failure"| flag
+        ver -.->|"failure"| flag
+        app -.->|"failure"| flag
+    end
+    an --> ver
 ```
 
 | Job | Token / secrets | Runs the PR's code? | Output |

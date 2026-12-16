@@ -1,5 +1,25 @@
 # Overview
 
+## Status
+
+Release `v3.1.6` ships always-on local Git hooks, Claude Code in-session hooks, reusable GitHub Actions workflows for Terraform and application security scanning, and an opt-in AI fix loop that is off by default ([README](../../README.md#what-it-enforces), [version file](../../version.txt)).
+
+## Install
+
+After cloning the platform repository at a release tag and installing the locked scanners (`trivy`, `tflint`, `gitleaks`), a newcomer sets up a consumer repository from its root with:
+
+```bash
+# Terraform on AWS
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider aws --tier starter
+
+# Application code (C# and TypeScript)
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages csharp,typescript --tier starter
+```
+
+The command renders `scan-config.yaml`, vendors `hooks/`, `schemas/`, and shared `scripts/`, copies the runner manifest and thin caller workflows, and runs setup verification ([quick start](../QUICK-START-5MIN.md#4-run-setup-once), [setup guide](setup.md#4-run-setup-in-the-consumer-repository)).
+
+## What it does
+
 Terraform, C#/.NET, TypeScript/JavaScript and SQL repositories can need several scanners, locally and on pull requests ([README](../../README.md#auto-code-scanning)).
 The problem applies to code written by people and AI agents ([README](../../README.md#auto-code-scanning)).
 The intended user is a repository team that wants one check configuration ([setup guide](../SETUP-GUIDE.md#getting-started)).
@@ -10,7 +30,20 @@ The consumer repository records enabled languages, tools, suppressions and fix-l
 Consumers reference hosted reusable workflows at a pinned revision and vendor the release's hooks, schemas and shared scripts ([README](../../README.md#your-repository-and-the-platform)).
 
 The always-on scanning layer can block a commit, push or CI check when it finds a blocking result or cannot complete a scan ([hook contract](../HOOK-REFERENCE.md#exit-code-contract)).
-An optional, label-gated fix loop prepares, verifies and publishes an AI patch in separate jobs ([fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
+An opt-in, label-gated fix loop prepares, verifies and publishes an AI patch in separate jobs ([fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
 People still choose the tier and runner, approve policy and workflow adoption in two pull requests, configure branch protection, approve suppressions, and decide whether to enable or trigger the fix loop ([setup guide](../SETUP-GUIDE.md#2-choose-a-tier-and-runner), [adoption playbook](../ADOPTION-PLAYBOOK.md), [suppression governance](../SUPPRESSION-GOVERNANCE.md), [fix loop](../FIX-LOOP.md#4-enable-it-checklist)).
 
-In the stated lifecycle, this repository covers **Build, Test, Harden and Release**: local checks act while code is built, CI scans and tests changes, security controls harden the delivery path, and release-please creates versioned releases that consumers pin ([developer workflow](../DEVELOPER-WORKFLOW.md), [CI workflow](../../.github/workflows/ci.yml), [security model](../SECURITY-MODEL.md), [maintainer release process](../MAINTAINERS.md#release-process)).
+## Lifecycle coverage
+
+Across the seven lifecycle stages (**Research, Plan, Build, Test, Deploy, Platform, Observe**), this repository covers **Build** and **Test**, and contributes **Platform** and **Observe** outputs:
+
+- **Build:** local pre-commit hooks, pre-push hooks, Claude Code in-session hooks, and the opt-in Layer B patch proposal act while code is written and before changes merge ([developer workflow](../DEVELOPER-WORKFLOW.md), [Claude bundle](../../templates/claude/README.md), [fix loop](../FIX-LOOP.md)).
+- **Test:** reusable CI workflows act as the pull-request and push gate, the fix-loop `verify` job runs an unsecretized build command when configured, and this repository's own CI suite self-tests hooks, scripts, workflows, and fixtures ([reusable workflows](../REUSABLE-WORKFLOWS.md), [CI workflow](../../.github/workflows/ci.yml)).
+- **Platform and Observe:** `scan-config.yaml` centralizes configuration, CI uploads SARIF alerts and scan metrics artifacts, `bypass-detection.yml` watches for `--no-verify` bypasses, and `pin-freshness.yml` reports outdated pins ([architecture](../ARCHITECTURE.md#3-the-seam-scan-configyaml), [pin freshness](../PIN-FRESHNESS.md)).
+- **Research, Plan, and Deploy** are outside this repository's scope (this repository does not deploy applications or infrastructure, though `release.yml` and `release-verify.yml` publish versioned releases of the scanning platform itself) ([maintainer release process](../MAINTAINERS.md#release-process)).
+
+## Tool cards
+
+- **Build (while you build):** local Git pre-commit and pre-push hooks routed through `hooks/dispatcher.sh` (using Lefthook by default or pre-commit as an alternative) plus Claude Code `PostToolUse` and `Stop` hooks scan edits, staged changes, and pushed commits before code leaves the machine, blocking on findings or incomplete scans by default ([README](../../README.md#what-it-enforces), [hook reference](../HOOK-REFERENCE.md#exit-code-contract), [Claude bundle](../../templates/claude/README.md#how-it-works)).
+- **Test (CI gate):** `reusable-scan.yml` (Terraform with Trivy, Checkov, TFLint, and optional Snyk) and `code-security-scan.yml` (C# and TypeScript with Semgrep plus Trivy secrets) read `scan-config.yaml`, suppressions, and baselines from the trusted base commit, upload per-tool SARIF, comment on Terraform PRs, and fail the check on blocking findings ([reusable workflows](../REUSABLE-WORKFLOWS.md#choose-a-workflow), [security model](../SECURITY-MODEL.md)).
+- **Fix loop (Build and Test, opt-in):** Layer B (`autonomous-fix.yml`) is off by default until a trusted maintainer sets `fix_loop.enabled: true` on the base branch, provisions secrets, adds the `ai-autofix` label to a non-fork PR, and a trusted reviewer or maintainer triggers it; separate jobs handle base-config reading (`config`), read-only patch generation with secret scanning (`analyze`), unsecretized build checks (`verify`), and gated tree checks plus push (`apply-and-push`), routing caps, gated paths, or failures to `needs-human-review` ([fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow), [security model](../SECURITY-MODEL.md#3-the-job-split-autonomous-fixyml)).

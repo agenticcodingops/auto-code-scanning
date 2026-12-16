@@ -8,11 +8,11 @@ platform, start with [Getting started](SETUP-GUIDE.md).
 > error-handling descriptions no longer match the code; the current references in the
 > [documentation index](README.md) describe how it works today.
 
-## v3 — shipped (v3.0.0 to v3.1.2)
+## v3 — shipped (v3.0.0 to v3.1.6)
 
 v3.0.0 was a breaking release that made local and CI scans stricter and harder to
-bypass by accident. Later v3 releases fixed bugs and added pin maintenance. Highlights,
-from the [changelog](../CHANGELOG.md):
+bypass by accident. Later v3 releases fixed bugs, added pin maintenance, and tightened
+incomplete-scan blocking. Highlights, from the [changelog](../CHANGELOG.md):
 
 - **Incomplete scans block by default.** A scanner that fails, writes no report or
   writes an invalid one blocks the commit, push or CI run instead of passing (v3.0.0).
@@ -35,7 +35,8 @@ from the [changelog](../CHANGELOG.md):
   and Git output as UTF-8 (v3.0.6 to v3.0.9).
 - **Pin freshness report.** A weekly workflow reports hand-kept version pins that have
   newer upstream releases (v3.1.0). See [pin freshness](PIN-FRESHNESS.md).
-- **Updated scanners and tooling** (v3.1.1, v3.1.2).
+- **Updated scanners and tooling** (v3.1.1, v3.1.2, Checkov 3.4.5 in v3.1.3).
+- **Harder incomplete-scan blocking and parity** across ESLint, Prettier, PowerShell crash handling, uniform severity mapping, config key cleanup, and Lefthook Bash invocation (v3.1.4 to v3.1.6).
 
 ## v2.0.0 milestone — Reusable scan→fix platform
 

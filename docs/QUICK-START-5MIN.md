@@ -147,7 +147,7 @@ line, and the `scanning-repo-ref` value in `terraform-scan.yml`, with the full S
 printed in step 2:
 
 ```yaml
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.2
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.6
     with:
       scanning-repo-ref: "<full-sha>"
 ```

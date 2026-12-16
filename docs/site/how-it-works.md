@@ -11,24 +11,57 @@
 9. **Person decides:** review findings, approve any suppression through the registry, and make the named CI checks required in branch protection ([suppression governance](../SUPPRESSION-GOVERNANCE.md), [consumer operations](../consumer-repo-setup-guide.md#branch-protection)).
 10. **Person decides and approves:** enable the optional fix loop in base-branch policy, define allowed and gated paths and a build command, configure its credentials, add the `ai-autofix` label, and provide a trusted review ([fix-loop checklist](../FIX-LOOP.md#4-enable-it-checklist)).
 11. The fix loop reads trusted base configuration, lets a read-only analysis job produce a patch, scans the patch, verifies it without secrets, and lets a separate job gate, scan and push the vetted tree ([fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
-12. **Person decides:** if a gate, cap, scan or build fails, the workflow applies the human-review label (`needs-human-review` by default, set by `fix_loop.human_review_label`) and a person resolves the pull request ([fix-loop operations](../FIX-LOOP.md#5-operating-the-loop)).
+12. **Person decides:** if `fix_loop.enabled` is `true` and a gate, cap, scan or build fails, the workflow applies the human-review label (`needs-human-review` by default, set by `fix_loop.human_review_label`) and a person resolves the pull request ([fix-loop operations](../FIX-LOOP.md#5-operating-the-loop)).
+
+## Diagrams in SDLC order
+
+The diagrams below follow the lifecycle stages covered by this repository, **Build** then **Test**, for the two platform layers ([README](../../README.md#what-it-enforces), [fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
+
+### Layer A: Scanning on every edit, commit, push, and pull request
 
 ```mermaid
-flowchart TD
-    D[Person chooses policy and tools] --> S[Setup renders and vendors files]
-    S --> H[Local Git and agent hooks]
-    H --> P[Push and pull request]
-    P --> C[Caller workflows]
-    C --> T[Terraform and application scans]
-    T --> R[SARIF, comment, metrics and status]
-    R --> A{Person approves or fixes?}
-    A -->|fix by hand| P
-    A -->|enable, label and trusted review| F[Optional analysis job]
-    F --> V[No-secret verification job]
-    V --> G[Gate, rescan and push job]
-    G --> P
-    V -->|failure| M[Human review]
-    G -->|failure| M
+flowchart LR
+    cfg[["scan-config.yaml<br/>languages, toggles & policy"]]
+    subgraph build["Build (before a change leaves the machine)"]
+        direction TB
+        edit["AI agent edits a file<br/>PostToolUse + Stop hooks"]
+        commit["git commit<br/>pre-commit hooks (staged files)"]
+        push["git push<br/>pre-push hooks (pushed commits)"]
+        edit --> commit --> push
+    end
+    subgraph test["Test (authoritative CI gate)"]
+        direction TB
+        pr["Pull request or push"]
+        ci["reusable-scan.yml (Terraform / IaC)<br/>code-security-scan.yml (C# / TS / secrets)"]
+        gate["Trusted base policy + suppressions + baseline<br/>SARIF upload, PR comment & pass/fail gate"]
+        pr --> ci --> gate
+    end
+    push --> pr
+    cfg -.-> build
+    cfg -.-> test
 ```
 
-The diagram combines the four enforcement points and the split fix-loop jobs recorded by the repository ([README](../../README.md#what-it-enforces), [fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
+### Layer B: Opt-in AI fix loop
+
+```mermaid
+flowchart LR
+    subgraph build["Build (opt-in & patch proposal)"]
+        direction TB
+        optin["Maintainer enables fix_loop on base branch,<br/>adds ai-autofix label & trusted review triggers run"]
+        cfg["config job<br/>reads fix_loop from base ref"]
+        an["analyze job (read-only)<br/>proposes patch + scans patch for secrets"]
+        optin --> cfg --> an
+    end
+    subgraph test["Test (unsecretized verify & gated push)"]
+        direction TB
+        ver["verify job (no secrets, no cache)<br/>runs base build_verify_cmd if set"]
+        app["apply-and-push job (no PR code)<br/>path gate + tree secret scan + AUTOFIX_TOKEN push"]
+        human["flag-human-review<br/>adds needs-human-review label"]
+        cigate["PR CI checks re-run"]
+        ver --> app --> cigate
+        an -.->|"cap / gate / failure"| human
+        ver -.->|"build failure"| human
+        app -.->|"gate / secret / race"| human
+    end
+    an --> ver
+```
