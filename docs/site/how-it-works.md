@@ -33,7 +33,7 @@ flowchart LR
         direction TB
         pr["Pull request or push"]
         ci["reusable-scan.yml (Terraform / IaC)<br/>code-security-scan.yml (C# / TS / secrets)"]
-        gate["Trusted base policy + suppressions + baseline<br/>SARIF upload, PR comment & pass/fail gate"]
+        gate["Trusted base policy, SARIF upload, pass/fail gate<br/>Terraform only: suppressions, baseline and PR comment"]
         pr --> ci --> gate
     end
     push --> pr
@@ -47,8 +47,8 @@ flowchart LR
 flowchart LR
     subgraph build["Build (opt-in & patch proposal)"]
         direction TB
-        optin["Maintainer enables fix_loop on base branch,<br/>adds ai-autofix label & trusted review triggers run"]
-        cfg["config job<br/>reads fix_loop from base ref"]
+        optin["Maintainer enables fix_loop, then a trusted review on a PR<br/>labelled ai-autofix, or a manual dispatch, starts the run"]
+        cfg["config job<br/>reads fix_loop from the PR base<br/>(the default branch on manual dispatch)"]
         an["analyze job (read-only)<br/>proposes patch + scans patch for secrets"]
         optin --> cfg --> an
     end

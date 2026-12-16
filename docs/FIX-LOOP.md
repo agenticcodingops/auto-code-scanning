@@ -83,8 +83,8 @@ privilege boundary and `uses:` the reusable workflow at a pinned tag.
 flowchart LR
     subgraph build["Build (opt-in & patch proposal)"]
         direction TB
-        trig["Trusted review or workflow_dispatch<br/>on non-fork PR with ai-autofix label"]
-        cfg["config<br/>reads fix_loop from base ref"]
+        trig["Trusted review on a non-fork PR with the ai-autofix label,<br/>or a maintainer's workflow_dispatch (no label needed)"]
+        cfg["config<br/>reads fix_loop from the PR base<br/>(the default branch on workflow_dispatch)"]
         an["analyze (read-only)<br/>proposes patch + secret scan"]
         trig --> cfg --> an
     end
