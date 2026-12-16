@@ -218,7 +218,7 @@ Edit `.pre-commit-config.yaml` and uncomment the `snyk-iac` block:
 
 ```yaml
   - repo: https://github.com/agenticcodingops/auto-code-scanning
-    rev: v3.1.6  # x-release-please-version
+    rev: v3.1.7  # x-release-please-version
     hooks:
       # ... existing hooks ...
       # Uncomment below to enable Snyk IaC scanning
@@ -262,17 +262,17 @@ jobs:
       actions: read
       security-events: write
       pull-requests: write
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.6 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
     with:
       terraform-directory: "."
       cloud-provider: "aws"
-      scanning-repo-ref: "v3.1.6" # x-release-please-version
+      scanning-repo-ref: "v3.1.7" # x-release-please-version
       enable-snyk: true
     secrets:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 ```
 
-In your repository, replace both `v3.1.6` values with the release's full commit SHA <!-- x-release-please-version -->
+In your repository, replace both `v3.1.7` values with the release's full commit SHA <!-- x-release-please-version -->
 ([how](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to)).
 `reusable-scan.yml` reads configuration from `agenticcodingops/auto-code-scanning`
 by default; for a fork or mirror, see
