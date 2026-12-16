@@ -126,7 +126,7 @@ jobs:
       scanning-repo-ref: "v3.1.6" # x-release-please-version
 ```
 
-- Replace both `v3.1.2` values with the full SHA from step 2, keeping the tag as a
+- Replace both `v3.1.6` values with the full SHA from step 2, keeping the tag as a <!-- x-release-please-version -->
   comment, and choose your own branch name and `cloud-provider`.
 - Keep `uses:` and `scanning-repo-ref` on the same commit. The input's default lives
   inside the workflow revision that `uses:` pins: release-please sets it to that

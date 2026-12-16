@@ -272,7 +272,7 @@ jobs:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 ```
 
-In your repository, replace both `v3.1.2` values with the release's full commit SHA
+In your repository, replace both `v3.1.6` values with the release's full commit SHA <!-- x-release-please-version -->
 ([how](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to)).
 `reusable-scan.yml` reads configuration from `agenticcodingops/auto-code-scanning`
 by default; for a fork or mirror, see

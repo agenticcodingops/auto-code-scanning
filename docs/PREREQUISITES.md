@@ -12,7 +12,7 @@ Install every tool **outside** the repository you are protecting. The hooks refu
 tool or Python environment that lives inside the checkout, even with
 `SCAN_ALLOW_TOOL_ERRORS=1`.
 
-The versions below are for release `v3.1.2`. [Getting started](SETUP-GUIDE.md#1-prerequisites)
+The versions below are for release `v3.1.6`. [Getting started](SETUP-GUIDE.md#1-prerequisites)
 is the source of truth for floors and exact pins; if the two pages disagree, follow
 Getting started and report the difference.
 

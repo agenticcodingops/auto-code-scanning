@@ -278,7 +278,7 @@ plan.
 ```yaml
 jobs:
   terraform-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.2
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.6
     with:
       cloud-provider: aws
       scanning-repo-ref: <full-sha>

@@ -452,7 +452,7 @@ them separate: combining both jobs in one caller can make their reusable concurr
 groups cancel each other. Below are the shipped templates
 (`templates/workflows/`), trimmed of comments. They show the release tag; in your
 repository replace it with the full SHA from step 4, keeping the tag as a comment:
-`...code-security-scan.yml@<full-sha> # v3.1.2`.
+`...code-security-scan.yml@<full-sha> # v3.1.6`. <!-- x-release-please-version -->
 
 ```yaml
 # .github/workflows/code-security-scan.yml
