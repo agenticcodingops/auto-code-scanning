@@ -218,6 +218,10 @@
         {
           "file": ".github/workflows/ci.yml",
           "pattern": "\\$\\(gitleaks version\\)\" = \"(?P<value>\\d+(?:\\.\\d+)*)"
+        },
+        {
+          "file": ".github/workflows/gitleaks.yml",
+          "pattern": "(?s:Install checksum-verified Gitleaks[^\\n]*\\n.*?version=\")(?P<value>\\d+(?:\\.\\d+)*)"
         }
       ],
       "source": {
@@ -235,6 +239,10 @@
             },
             {
               "file": ".github/workflows/ci.yml",
+              "pattern": "(?s:asset=\"gitleaks_[^\\n]*\\n\\s*expected=\")(?P<value>[0-9a-f]{64})"
+            },
+            {
+              "file": ".github/workflows/gitleaks.yml",
               "pattern": "(?s:asset=\"gitleaks_[^\\n]*\\n\\s*expected=\")(?P<value>[0-9a-f]{64})"
             }
           ]
