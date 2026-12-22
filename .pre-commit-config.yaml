@@ -1,0 +1,7 @@
+# Secret scan on staged changes. Install once: `pip install pre-commit && pre-commit install`
+# Uses gitleaks `git --pre-commit --staged`, which replaces the deprecated `gitleaks protect --staged`.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    hooks:
+      - id: gitleaks
