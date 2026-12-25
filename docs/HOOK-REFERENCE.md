@@ -265,13 +265,13 @@ The dispatcher sets these environment variables for hook scripts:
 
 #### checkov-strict
 
-- **Purpose**: Strict mode Checkov -- hard-fails on findings that Checkov rates CRITICAL or HIGH
+- **Purpose**: Strict mode Checkov -- hard-fails on CRITICAL and HIGH findings, and counts a finding with no severity as HIGH
 - **Stage**: pre-push
 - **Tool**: Checkov
 - **Target**: <30 seconds
-- **Config**: Same as `checkov` plus `--hard-fail-on CRITICAL,HIGH`
+- **Config**: Same as `checkov`; the hook applies the severity threshold itself
 - **Used in**: Strict tier only
-- **Known limit**: Checkov gives its built-in checks no severity in this setup, so this hook reports PASS for them. The plain `checkov` hook blocks on any failed check, and the Terraform CI workflow counts a missing severity as HIGH
+- **Note**: Checkov gives its built-in checks no severity without a platform API key, so any failed built-in check blocks, as it does in the Terraform CI workflow. Findings pass only when Checkov rates all of them MEDIUM or LOW. Releases up to v3.1.6 reported PASS for findings with no severity
 
 #### tflint
 

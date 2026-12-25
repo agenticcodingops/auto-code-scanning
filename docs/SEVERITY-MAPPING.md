@@ -39,7 +39,7 @@ Trivy provides native four-level severity. `UNKNOWN` maps to LOW in every report
 | (missing, null or empty) | HIGH |
 | Any other string, including INFO and NONE | MEDIUM |
 
-Checkov 3.0+ provides native severity levels that map directly. Many Checkov checks carry no severity unless a Prisma Cloud API key is configured. The CI aggregator and `scan.py` treat a missing severity as HIGH, so missing metadata cannot weaken the gate. Unrecognized Checkov strings map to MEDIUM. Hook summary lines count a missing severity as HIGH. The `checkov-strict` push hook is the exception: it blocks only on findings that Checkov itself rates CRITICAL or HIGH, so a finding with no severity passes it.
+Checkov 3.0+ provides native severity levels that map directly. Many Checkov checks carry no severity unless a Prisma Cloud API key is configured. The CI aggregator and `scan.py` treat a missing severity as HIGH, so missing metadata cannot weaken the gate. Unrecognized Checkov strings map to MEDIUM. Hook summary lines and the threshold of the `checkov-strict` push hook also count a missing severity as HIGH.
 
 ### tflint
 
@@ -126,7 +126,7 @@ Different contexts block at different severity levels:
 | Commit (Lefthook, or standard and strict with pre-commit) | Any Trivy or Gitleaks secret finding; CRITICAL Trivy IaC findings; with Lefthook, any Semgrep finding | Catch the worst issues early |
 | Push (Lefthook) | Any failed Checkov check; any TFLint issue | Broader coverage at push time |
 | Push (standard with pre-commit) | Any TFLint issue | Broader coverage at push time |
-| Push (strict with pre-commit) | Any Trivy IaC finding; Checkov findings rated CRITICAL or HIGH (built-in checks have no rating, so they pass); any TFLint issue | Strict enforcement for mature teams |
+| Push (strict with pre-commit) | Any Trivy IaC finding; CRITICAL and HIGH Checkov findings (one with no severity counts as HIGH); any TFLint issue | Strict enforcement for mature teams |
 | Terraform CI workflow | CRITICAL and HIGH findings left after suppressions and the baseline | One gate for every tier |
 | Application CI workflow | Semgrep `ERROR` findings (the default `severity` input); CRITICAL and HIGH Trivy secret findings | One gate for every tier |
 

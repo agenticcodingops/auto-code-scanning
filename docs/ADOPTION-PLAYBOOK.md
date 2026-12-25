@@ -83,7 +83,7 @@ Enable each new scanner only after prerequisites and trusted policy are provisio
 
 | Hook | Stage | What It Does |
 |------|-------|-------------|
-| checkov-strict | pre-push | Hard-fail on findings rated CRITICAL or HIGH ([known limit](HOOK-REFERENCE.md#checkov-strict)) |
+| checkov-strict | pre-push | Hard-fail on CRITICAL and HIGH findings; [no severity counts as HIGH](HOOK-REFERENCE.md#checkov-strict) |
 
 ### Rollout Steps
 
