@@ -7,9 +7,9 @@
 auto-code-scanning adds security and quality scanning to your repositories from one
 place. It checks Terraform and other infrastructure as code (IaC), C#/.NET,
 TypeScript/JavaScript and SQL with open-source scanners such as Trivy, Checkov, TFLint,
-Gitleaks and Semgrep. The same checks run on a developer's machine before code leaves
-it, and again in GitHub Actions on every pull request. One file, `scan-config.yaml`,
-says which languages and tools are on. The aim is to catch problems early, including
+Gitleaks and Semgrep. Local Git hooks check code before it leaves a developer's machine,
+and GitHub Actions runs the main security scans again on pull requests. One file,
+`scan-config.yaml`, holds each project's settings. The aim is to catch problems early, including
 in code written by AI coding agents, without each repository building its own setup.
 
 > Pin to a released tag (currently `v3.1.6`) or a commit SHA, **never `@main`**. <!-- x-release-please-version -->
@@ -31,7 +31,7 @@ Checks run at four enforcement points:
 | 1 | **pre-commit hooks** | every `git commit` | Scans the staged changes. Findings and incomplete scans block the commit by default. |
 | 2 | **pre-push hooks** | every `git push` | Runs deeper checks (for example Checkov, TFLint, a .NET build) on the exact commits being pushed. |
 | 3 | **in-session agent hooks** | each file an AI agent edits | Claude Code hooks from `templates/claude/` scan the edit so the agent can fix it before it says it is done. |
-| 4 | **CI reusable workflows** | every pull request and push | The authoritative check: uploads SARIF reports to code scanning, comments on the PR and fails the check on blocking findings. |
+| 4 | **CI reusable workflows** | pull requests, and pushes to `main` | The authoritative check: uploads SARIF reports to code scanning, comments on the PR (Terraform only) and fails the check on blocking findings. |
 
 Local hooks give fast feedback; CI is the backstop. A clean local run does not replace
 the hosted checks.
@@ -76,8 +76,8 @@ flowchart LR
 | Tier | Hooks with `--hooks-runner pre-commit` | Fix loop |
 | --- | --- | --- |
 | **starter** | Trivy secrets, file hygiene, `terraform fmt` | off |
-| **standard** (recommended) | adds Gitleaks, CRITICAL IaC, TFLint, `terraform validate` | wired, off |
-| **strict** | adds full IaC, strict Checkov, suppression validation | on (still needs the PR label) |
+| **standard** (recommended) | adds Gitleaks, CRITICAL IaC, TFLint, `terraform validate` | off |
+| **strict** | adds full IaC, strict Checkov, suppression validation | on in `scan-config.yaml`; still needs setup with `--enable-fix-loop`, secrets and a trigger |
 
 Lefthook, the default runner, installs the same hooks, application-code hooks
 included, for every tier. A tier does not change CI thresholds. See
@@ -122,14 +122,17 @@ Your repository calls the reusable workflows from small caller workflows:
 - `code-security-scan.yml` scans application code with Semgrep per language, plus a
   secret scan.
 
-Each tool uploads its own SARIF report (Static Analysis Results Interchange Format) to
-GitHub code scanning under a separate category. Inputs, outputs and permissions for
+Each tool except TFLint uploads its own SARIF report (Static Analysis Results Interchange
+Format) to GitHub code scanning under a separate category. TFLint findings appear in the
+combined Terraform result. Inputs, outputs and permissions for
 every workflow are in [REUSABLE-WORKFLOWS](docs/REUSABLE-WORKFLOWS.md).
 
 ### The AI fix loop (opt-in)
 
-When `fix_loop.enabled: true` is set on the base branch and a trusted maintainer adds
-the `ai-autofix` label to a pull request, `autonomous-fix.yml` runs:
+The loop needs `fix_loop.enabled: true` on the base branch. On a pull request with the
+`ai-autofix` label, a review or review comment from a trusted person or review bot starts
+`autonomous-fix.yml`. Adding the label alone starts nothing. A maintainer can also start
+it by hand for one pull request, with no label. It runs separate jobs:
 
 - The **analysis** job has a read-only token and no push credentials. The agent writes
   a patch, which is scanned for secrets.
@@ -160,7 +163,7 @@ the [changelog](CHANGELOG.md).
 
 ```text
 auto-code-scanning/
-├── scan-config.yaml                # languages, tools and fix_loop settings
+├── scan-config.yaml                # language, build and fix_loop settings
 ├── schemas/                        # JSON schemas for scan-config and exception files
 ├── .pre-commit-hooks.yaml          # pre-commit manifest (alternative runner)
 ├── hooks/                          # dispatcher.sh + per-tool .sh/.ps1 + lib/

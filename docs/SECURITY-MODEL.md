@@ -158,14 +158,14 @@ so the loop **cannot edit its own gate**, and a PR **cannot widen the gate via i
 ## 5. The privilege boundary (who/when)
 
 The reusable workflow only runs when the **caller** (`templates/fix-loop/`) lets it.
-The caller's `if:` requires **all** of:
+The caller's `if:` accepts a manual **`workflow_dispatch`** (maintainer-only) sent by a
+person or a specific App. A dispatch needs no label, and the `analyze` job still refuses a
+fork PR head. For a review or review comment, the `if:` requires **all** of:
 
-- `workflow_dispatch` (maintainer-only), **or**
 - non-fork PR head **in this repo** (`head.repo.full_name == github.repository`), **and**
 - the PR carries the **`ai-autofix`** label (explicit per-PR opt-in), **and**
 - the trigger is a **trusted GitHub App** (CodeRabbit/SonarCloud) **or** an
-  **OWNER/MEMBER/COLLABORATOR** review; a manual dispatch counts only when a person or a
-  specific App sent it.
+  **OWNER/MEMBER/COLLABORATOR** review.
 
 A trusted bot is a GitHub App account: an `<app>[bot]` login belongs to one App. The shared
 **`github-actions[bot]`** login is never trusted, because every workflow's `GITHUB_TOKEN`
@@ -177,8 +177,8 @@ that App's `<app>[bot]` login.
 
 Plus a hard **`max_iterations`** cap (`.fix-attempts`, default 3) → `needs-human-review`.
 
-> **The `ai-autofix` label IS the privilege boundary.** On a repo with multiple
-> write-collaborators, remember that **any write-collaborator can add the label to a PR** (and
+> **For review-triggered runs, the `ai-autofix` label IS the privilege boundary.** On a
+> repo with multiple write-collaborators, remember that **any write-collaborator can add the label to a PR** (and
 > approve/review it). If that is too broad for your threat model, restrict who can apply it —
 > e.g. a separate guard job that checks the labeller against an allowlist, a GitHub label/branch
 > protection rule, or requiring `workflow_dispatch` (maintainer-only) instead of the label. Treat
@@ -245,15 +245,15 @@ and somehow the `ai-autofix` label is present. They **still cannot**:
 | Smuggle a secret into committed code | `apply-and-push` scans the changed files **as stored in the tree it commits** with Trivy and **fails closed** on a CRITICAL/HIGH secret. Trivy runs outside the PR's checkout, so no `trivy.yaml` or `.trivyignore` of the PR's changes what it reports. |
 | Break the build to slip something through | When the trusted base sets `build_verify_cmd`, it must pass in `verify` before pushing. `verify` runs PR-head code, so a PR that changes a script the command calls can make it pass without a build. An empty command succeeds without a build and does not block a broken build. |
 | Leave a cache entry from the fix-loop for a later, more trusted run | Every fix-loop job, and `verify` explicitly, runs with `cache-mode: none`. The cache service gives each job a token that can neither save nor restore, so the build `verify` runs cannot create a cache entry in any scope. This covers this workflow only: the PR's code can still save cache entries in other workflows, such as its own CI, so a workflow that restores a cache must treat it as untrusted, as `apply-and-push` does by restoring nothing. |
-| Run forever / brute-force the gate | Hard `max_iterations` cap → `needs-human-review`. |
+| Run forever / brute-force the gate | Every run needs a trusted trigger. The loop stops with `needs-human-review` once `.fix-attempts` on the PR branch reaches `max_iterations`. Only a pushed fix adds to that count. A gated or failed fix is not counted, but it pushes nothing. |
 | Swap the action for a malicious version | `claude-code-action` and every other action in `autonomous-fix.yml` are **SHA-pinned**. |
 | Race the vetted SHA (TOCTOU) | `apply-and-push` re-checks out the **exact** analyzed SHA; if the branch advanced, the push is rejected. |
 | Trigger from a fork | The caller gate requires a **non-fork, same-repo** head. |
 | Start the loop from another workflow | The shared `github-actions[bot]` login is trusted nowhere, and the reusable workflow refuses a review, comment or dispatch made with it. |
-| Trigger without opt-in | No `ai-autofix` label → the caller `if:` is false → nothing runs. |
+| Trigger without opt-in | A review on a PR with no `ai-autofix` label → the caller `if:` is false → nothing runs. Only a manual dispatch by a person or a specific App can target an unlabelled PR, and `fix_loop.enabled` must still be `true` on the default branch. |
 
-The residual trust is deliberately small: a maintainer choosing to label a PR, the
-trusted Apps and people in the caller's `if:`, the base-sourced `build_verify_cmd`, and the
+The residual trust is deliberately small: a maintainer choosing to label a PR or
+dispatch a run, the trusted Apps and people in the caller's `if:`, the base-sourced `build_verify_cmd`, and the
 pinned `claude-code-action` itself. Everything else is mechanically enforced by the
 workflow regardless of what any prompt says.
 

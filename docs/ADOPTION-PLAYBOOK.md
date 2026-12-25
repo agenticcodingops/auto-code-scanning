@@ -11,7 +11,7 @@ ready for autonomous code changes.
 | Layer | What it is | Rollout |
 |-------|------------|---------|
 | **Layer A — Scanning** | Detects issues across **Terraform *and* app-code** (C#/.NET, TypeScript/JS, SQL). Runs locally (Lefthook by default, or pre-commit) and in CI (SARIF to the Security tab). Security scanners report findings; formatters may edit code and build hooks execute project logic. | The tiered path below (starter → standard → strict) governs **Layer A** adoption. |
-| **Layer B — Agentic fix-loop** | **Optional, opt-in, off by default.** An agent proposes a minimal fix: *in-session* via the Claude Code bundle (`templates/claude/`), and *in CI* via the hardened `autonomous-fix.yml` (opt-in per PR with the `ai-autofix` label). | Layered **on top of** a mature Layer A — see [Layer B: Enabling the Fix-Loop](#layer-b-enabling-the-fix-loop). |
+| **Layer B — Agentic fix-loop** | **Optional.** An agent proposes a minimal fix: *in-session* via the Claude Code bundle (`templates/claude/`), which setup installs by default, and *in CI* via the hardened `autonomous-fix.yml`, which is off by default (opt-in per PR with the `ai-autofix` label). | Layered **on top of** a mature Layer A — see [Layer B: Enabling the Fix-Loop](#layer-b-enabling-the-fix-loop). |
 
 Install through [Getting started](SETUP-GUIDE.md), then use this page to plan
 team rollout. Tier defaults and actual runner manifests differ; use the canonical
@@ -83,7 +83,7 @@ Enable each new scanner only after prerequisites and trusted policy are provisio
 
 | Hook | Stage | What It Does |
 |------|-------|-------------|
-| checkov-strict | pre-push | Hard-fail on CRITICAL + HIGH findings |
+| checkov-strict | pre-push | Hard-fail on findings rated CRITICAL or HIGH ([known limit](HOOK-REFERENCE.md#checkov-strict)) |
 
 ### Rollout Steps
 
@@ -102,9 +102,10 @@ Enable each new scanner only after prerequisites and trusted policy are provisio
 
 ## Layer B: Enabling the Fix-Loop
 
-Layer B is **optional and opt-in**. Treat it as a deliberate, separate rollout on
+Layer B is **optional**. Treat it as a deliberate, separate rollout on
 top of a team that already trusts Layer A scanning — not a tier upgrade. There are
-two independently adoptable surfaces:
+two independently adoptable surfaces. Setup installs the first by default; the second
+is opt-in:
 
 ### Surface 1: In-session self-correction (lowest risk)
 
@@ -113,7 +114,9 @@ agent's edits **inside the session** and lets Claude self-correct before anythin
 committed. **PostToolUse** scans each edited file by language (Semgrep `p/csharp` /
 `p/typescript`) plus a secret check and exits `2` to feed findings back; **Stop**
 runs the shared `scan-and-fix` secret gate as a final check (guarded by
-`stop_hook_active`, so it blocks at most once). No PR or push credential is needed; the session still runs with the developer's local permissions and needs trusted tools and configuration.
+`stop_hook_active`, so it blocks at most once). If `.claude/settings.json` already exists,
+setup leaves it unchanged: add the hook entries yourself.
+No PR or push credential is needed; the session still runs with the developer's local permissions and needs trusted tools and configuration.
 
 ### Surface 2: CI fix-loop (`autonomous-fix.yml`)
 
@@ -156,17 +159,19 @@ first weeks of data.
 ### Collecting metrics
 
 `scripts/collect-scan-metrics.ps1` (PowerShell 7) gathers rough adoption numbers for
-one repository. Run it from the repository root:
+one repository. Setup does not copy it into your repository. Run it from your platform
+clone, with your repository root as the current directory. `$Platform` is the clone's path
+from [Getting started](SETUP-GUIDE.md#4-obtain-and-pin-the-release):
 
 ```powershell
 # Last 30 days (default), written to .scan-results/metrics/
-./scripts/collect-scan-metrics.ps1
+& "$Platform/scripts/collect-scan-metrics.ps1"
 
 # Last 90 days, with more detail
-./scripts/collect-scan-metrics.ps1 -Days 90 -Detailed
+& "$Platform/scripts/collect-scan-metrics.ps1" -Days 90 -Detailed
 
 # Another output directory
-./scripts/collect-scan-metrics.ps1 -OutputPath ./metrics
+& "$Platform/scripts/collect-scan-metrics.ps1" -OutputPath ./metrics
 ```
 
 It writes `metrics-YYYY-MM-DD.json` and `metrics-latest.json`, and compares the result
@@ -180,9 +185,10 @@ Know what the numbers mean before you act on them:
   Otherwise the script estimates it from the bypass rate. Lefthook runs are not counted.
 - **Finding counts** come from `.scan-results/unified-results-latest.json`, which
   `scripts/aggregate-scan-results.ps1` writes. Without it, finding counts are zero.
+  That script is also only in the platform clone.
 
-To find slow hooks, use `scripts/profile-hook-performance.ps1` and the
-[performance guide](PERFORMANCE-OPTIMIZATION.md).
+To find slow hooks, use `scripts/profile-hook-performance.ps1` from the platform clone and
+the [performance guide](PERFORMANCE-OPTIMIZATION.md).
 
 ## Scanning champions
 
@@ -208,7 +214,8 @@ workflow (commit, fix findings, push, read the CI result), and write down any fr
 
 1. **A hook is too slow:** move the check to pre-push; see the [performance guide](PERFORMANCE-OPTIMIZATION.md).
 2. **A false positive:** request an exact-occurrence exception in `.scan-suppressions.yaml`.
-3. **A tool is not installed:** rerun setup; see [troubleshooting](TROUBLESHOOTING.md).
+3. **A tool is not installed:** install it, then retry; `setup-scan-fix` does not install
+   scanners. See [troubleshooting](TROUBLESHOOTING.md#commit-blocked-tool-not-found).
 4. **Someone wants to skip the hooks:** `git commit --no-verify` skips local hooks only.
    CI still scans the pull request. Record why it was needed.
 

@@ -59,8 +59,12 @@ pin and the target release, and note every changed scanner version, config and r
 
 ```bash
 git fetch --tags origin
-git diff <current-pin> vX.Y.Z -- .github/workflows/reusable-scan.yml configs/
+git diff <current-pin> vX.Y.Z -- .github/workflows/reusable-scan.yml configs/ scripts/
 ```
+
+`scripts/` matters because the scan runs helpers from it at `scanning-repo-ref`: they apply
+the policy and decide whether the scan passes (the `setup` job's
+`Copy configs to .scanning/configs` step).
 
 `CHANGELOG.md` is not enough: release-please leaves out `ci:`, `chore:` and `build:`
 commits (the `changelog-sections` entries with `hidden: true` in
@@ -141,6 +145,7 @@ jobs:
   terraform-scan:
     uses: OWNER/auto-code-scanning/.github/workflows/reusable-scan.yml@<commit-sha> # vX.Y.Z
     with:
+      # Keep your other inputs, including the required cloud-provider.
       scanning-repo-ref: <commit-sha>
 ```
 
@@ -196,12 +201,21 @@ gh run list --workflow terraform-scan.yml --event pull_request \
   --commit "$(git rev-parse HEAD)" --limit 5 --json databaseId,createdAt,status
 gh run watch <run-id>   # the artifact is uploaded even when the gate fails
 gh run download <run-id> --name aggregated-results --dir after
+# Both must print true. See below for a release before v3.0.0.
+jq -e '.scan_complete == true' before/aggregated.json
+jq -e '.scan_complete == true' after/aggregated.json
 jq -r '.findings[] | select((.suppressed or .baseline) | not)
        | [.severity, .tool, .rule_id, .file, (.resource // ""), (.line // 0), (.end_line // .line // 0), (.fingerprint // "")] | @tsv' after/aggregated.json \
   | LC_ALL=C sort > after.tsv
 LC_ALL=C comm -13 before.tsv after.tsv > new.tsv     # failing only after the bump
 LC_ALL=C comm -23 before.tsv after.tsv > gone.tsv    # failing only before the bump
 ```
+
+If a report prints `false`, do not compare it: a scanner failed or its report was rejected,
+so its findings are missing and would look resolved in `gone.tsv`. `health_errors` in that
+file names the cause. Fix it and take a new run. Reports from releases before **v3.0.0**
+have no `scan_complete` field and always print `false`: check every scanner's job and
+report instead, as under [Verify](#verify).
 
 The TSV identity includes resource, line range and occurrence fingerprint;
 duplicate records are retained rather than collapsed by `sort -u`. Across aggregate
@@ -251,7 +265,9 @@ is capped at 180 days.
 
 Pull-request scans read policy from the exact base commit. An exception added in
 this pull request becomes effective only after it enters that protected base.
-Use a separate reviewed policy change when needed, then rerun the scan. Do not
+When needed, merge a separate reviewed policy change, then update this branch from the base
+so that a new pull request run starts. Re-running the old run is not enough: it keeps the
+old base commit. Do not
 weaken scanner health or finding gates to make the upgrade pass.
 
 ### 8. Review and merge

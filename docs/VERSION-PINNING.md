@@ -105,10 +105,30 @@ downloads come from a separate input, which defaults to the upstream repository:
 If you change `uses:` to your fork but leave these inputs unset, the scan runs your
 fork's workflow with **upstream** configs and scripts at `scanning-repo-ref`. The
 mirror must contain the commit you pin, and the caller's token must be able to read
-it. For the pre-commit runner, point the `repo:` of the auto-code-scanning entry at
-the mirror as well. `pin-freshness.yml` has no repository input: it always checks out
+it. `pin-freshness.yml` has no repository input: it always checks out
 its script from `agenticcodingops/auto-code-scanning`, so a caller that pins it to a
 commit that exists only in a fork fails.
+
+For the pre-commit runner, point the `repo:` of the auto-code-scanning entry at the mirror
+for the commit-stage hooks only. The push transaction adapter recognises the upstream URL
+and `repo: local` entries, not a mirror's URL (`platform_hook()` in
+[pre-push.py](../hooks/pre-push.py)). A push hook listed under a mirror's URL gets no push
+records and blocks the push. Vendor `hooks/` from the mirror commit you pin, and list each
+push hook as a local entry that calls the dispatcher with the same hook ID:
+
+```yaml
+  - repo: local
+    hooks:
+      - id: checkov
+        name: Checkov
+        entry: hooks/dispatcher.sh checkov
+        language: script
+        pass_filenames: false
+        stages: [pre-push]
+```
+
+Make this change after setup's verification, which expects the template's own entries. Then
+run the [local transaction test](TESTING-GUIDE-CONSUMING-REPO.md#push-transaction-without-a-network-push).
 
 ## How Version Pinning Works
 
@@ -396,7 +416,11 @@ To bump a scanner, change it in one release:
    `trivy_<version>_checksums.txt`.
 3. TFLint: change `tflint_version:`, and replace `checksums:` with the SHA-256 of
    `tflint_linux_amd64.zip` and `tflint_linux_arm64.zip` from that release's
-   `checksums.txt`.
+   `checksums.txt`. Do this in every workflow that sets them
+   (`grep -rl tflint_version .github/workflows` lists them; `copilot-setup-steps.yml` sets
+   only the version). In the same change, update the `tflint` entry in
+   `scripts/scanner-downloads.json`: the version, `checksum_source`, and every platform's URL
+   and SHA-256. The local installer reads that lock.
 4. Rulesets: change the `version` in every `configs/<cloud>/.tflint.hcl` that uses
    the plugin.
 5. Snyk: change the version in `npm install -g snyk@<version>` in the optional
@@ -409,7 +433,8 @@ To bump a scanner, change it in one release:
 to `configs/`, and fails if a scanner wrote no report or TFLint reported an error.
 
 `scan-config.yaml` carries no tool versions. The local hooks run whichever version
-of each tool is on `PATH`.
+of each tool is on `PATH`, except ESLint and Prettier: by default they run only the external
+binaries that `SCAN_ESLINT_BIN` and `SCAN_PRETTIER_BIN` name.
 
 ## The Centralized `claude-code-action` Pin (Layer B)
 
@@ -486,7 +511,7 @@ trailing `# vX.Y.Z` comment for readability, and `semgrep.yml` runs its containe
 digest (`semgrep/semgrep@sha256:...`, with the version and the date it was resolved in a
 comment; Dependabot does not update a workflow's container image, so renew it
 deliberately). For example, the reusable workflows use
-`actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2`, and
+`actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`, and
 `autonomous-fix.yml` uses `anthropics/claude-code-action@d5726de... # v1.0.148`. SHA pins
 protect against a tag being moved to malicious code. `claude.yml` and `semgrep.yml` were
 the two exceptions through v2.3.2. A test (`tests/python/test_workflow_pins.py`) refuses
@@ -525,16 +550,17 @@ Terraform fixes made in the same pull request.
 
 If a pre-commit upgrade causes issues:
 
-1. Edit `.pre-commit-config.yaml` and revert the `rev:` to the previous version
+1. Revert the `rev:` in `.pre-commit-config.yaml` to the previous version, and restore the
+   vendored `hooks/`, `schemas/`, shared `scripts/` and `.scanning/configs/` from that same
+   release. Push hooks run from the vendored `hooks/`, so reverting only `rev:` leaves them
+   on the newer release.
 2. Clear the pre-commit cache:
    ```bash
    pre-commit clean
-   pre-commit install
+   pre-commit install --hook-type pre-commit
    ```
-3. Verify hooks work:
-   ```bash
-   pre-commit run --all-files
-   ```
+3. Verify the hooks as in [Verify After Upgrade](#verify-after-upgrade), including a scanned
+   commit and the push transaction test.
 
 ## Repository pin inventory
 

@@ -7,7 +7,7 @@
 - Windows scanner installation supports x64 only, not Windows ARM64 ([prerequisites](../PREREQUISITES.md#windows)).
 - macOS system Bash 3.2 is too old; the hooks require Bash 4.4 or later ([prerequisites](../PREREQUISITES.md#macos)).
 - Local performance targets are not enforced by timeouts, so a slow hook is not stopped ([prerequisites](../PREREQUISITES.md#cost-and-run-time)).
-- A language enabled in the same pull request as its code is not scanned until that configuration reaches the base branch ([application example](../../examples/app-repo/README.md#two-pull-requests-config-first-callers-second)).
+- A language enabled in the same pull request as its code is not scanned by the application CI workflow until that configuration reaches the base branch, when languages are detected automatically ([application example](../../examples/app-repo/README.md#two-pull-requests-config-first-callers-second)).
 - The optional fix loop is for small, targeted fixes, not refactors or feature work, and it refuses gated security-sensitive paths ([fix-loop limits](../FIX-LOOP.md#6-limits--non-goals)).
 - The fix-loop verifier runs pull-request code without secrets; its path gate controls agent changes but does not make pre-existing pull-request code trusted ([fix-loop trust boundary](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
 - An empty `build_verify_cmd` means a successful verification job does not prove that a build ran ([fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).

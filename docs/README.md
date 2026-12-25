@@ -30,8 +30,8 @@ to day-to-day operation and reference. Each part builds on the one before it.
 
 ## 3. Scanning application code and other clouds
 
-- [Application code scanning](APP-CODE-SCANNING.md): how C#/.NET, TypeScript/JavaScript
-  and SQL are scanned locally and in CI.
+- [Application code scanning](APP-CODE-SCANNING.md): how C#/.NET and
+  TypeScript/JavaScript are scanned locally and in CI, and SQL locally.
 - [Multi-cloud configuration](MULTI-CLOUD.md): the per-cloud scanner settings for
   AWS, Azure and GCP.
 - [Turning local scanning on and off](LOCAL-HOOKS-TOGGLE.md): how to pause local hooks

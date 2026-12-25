@@ -43,7 +43,7 @@ export PATH="$HOME/.local-scanning-tools/bin:$PATH"
 
 ## 3. Provide the trusted external configs
 
-The hooks only use lint and format configs that live outside your repository.
+By default, the TFLint, ESLint and Prettier hooks only use configs that live outside your repository.
 Replace `aws` with `azure` or `gcp` if needed:
 
 ```bash

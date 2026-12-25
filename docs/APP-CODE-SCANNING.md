@@ -92,8 +92,8 @@ on worktree files. Push scanners read the selected pushed objects.
 
 | Hook | What it runs | Stage | Notes |
 |---|---|---|---|
-| `semgrep-csharp` | `semgrep --config p/csharp --error` | pre-commit | native Windows (`PYTHONUTF8=1`); override via `SEMGREP_RULESET_CSHARP` |
-| `semgrep-typescript` | `semgrep --config p/typescript --error` | pre-commit | override via `SEMGREP_RULESET_TYPESCRIPT` |
+| `semgrep-csharp` | `semgrep --config p/csharp`; any finding blocks | pre-commit | native Windows (`PYTHONUTF8=1`); override via `SEMGREP_RULESET_CSHARP` |
+| `semgrep-typescript` | `semgrep --config p/typescript`; any finding blocks | pre-commit | override via `SEMGREP_RULESET_TYPESCRIPT` |
 | `dotnet-format` | `dotnet format <sln> --verify-no-changes` | pre-commit | solution/working_dir from config |
 | `dotnet-build` | `dotnet build <sln> /p:AnalysisMode=AllEnabledByDefault` | pre-push | Roslyn analyzers; heavier |
 | `eslint` | `eslint --fix` (trusted external tooling by default) | pre-commit | gates on remaining errors; `stage_fixed` under Lefthook |

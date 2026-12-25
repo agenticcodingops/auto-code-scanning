@@ -34,7 +34,7 @@ export PATH="$HOME/.local-scanning-tools/bin:$PATH"
 
 ## 3. Create trusted external configuration
 
-The hooks require lint and formatting configuration outside the consumer checkout ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
+By default, the TFLint, ESLint and Prettier hooks require configuration outside the consumer checkout ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
 
 ```bash
 TRUSTED="$HOME/.config/auto-code-scanning/aws"

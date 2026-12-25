@@ -40,13 +40,16 @@ installed by every tier:
 | ---- | -------------- | --------- |
 | **trivy-iac-full** | All misconfiguration severities (hardcoded, not config-driven) | CRITICAL, HIGH, MEDIUM, LOW |
 | **checkov** | Policy-as-code checks | Per config |
-| **checkov-strict** | Hard-fail CRITICAL+HIGH | CRITICAL, HIGH |
-| **tflint** | Terraform linting rules | Errors |
-| **validate-suppressions** | Suppression file format | Invalid entries |
+| **checkov-strict** | Hard-fail CRITICAL+HIGH | CRITICAL, HIGH ([known limit](HOOK-REFERENCE.md#checkov-strict): built-in checks have no severity and pass) |
+| **tflint** | Terraform linting rules | Any issue |
+
+The strict pre-commit template also runs **validate-suppressions**, at commit. It blocks on invalid
+entries in the suppression file.
 
 ## Reading the Output
 
-Every finding shows:
+The Trivy IaC hooks print each finding like this. Other hooks print other fields. The Bash
+versions of the Trivy, Checkov and TFLint hooks need `jq` to print them:
 
 ```
 [hook-name]   SEVERITY  RULE_ID  file.tf:start-end
@@ -91,6 +94,12 @@ First check `suppressions.file` in `scan-config.yaml`. The examples below use it
 default, `.scan-suppressions.yaml`; if customized, create, validate and commit that
 configured path instead. A registry at an unused default path has no scan effect.
 
+The registry applies to the Terraform CI gate and to `scripts/scan.py`. The local Git hooks
+do not read it when they scan, so an entry does not unblock a commit or push. For a reviewed
+false positive in a local hook, use that scanner's own file in `.scanning/configs/`:
+`.trivyignore` for Trivy IaC, `.gitleaks.toml` for Gitleaks, or `skip-check` in
+`.checkov.yaml` for Checkov. These can hide more than one occurrence, so keep them narrow.
+
 For a reviewed false positive or accepted risk, create a schema-2.0 occurrence
 entry in `.scan-suppressions.yaml`, using the fingerprint emitted by the current
 scan. It binds the tool, rule, path, resource, lines and source-content hash.
@@ -118,7 +127,7 @@ its hooks for one command (see the header of `lefthook.yml`).
 SKIP=trivy-iac-critical git commit -m "wip: work in progress"
 
 # Skip multiple hooks
-SKIP=trivy-iac-critical,terraform_validate,terraform_tflint git commit -m "wip: terraform changes"
+SKIP=trivy-iac-critical,terraform_validate git commit -m "wip: terraform changes"
 
 # Skip only our security hooks (keep formatting hooks)
 SKIP=trivy-iac-critical,trivy-secrets,gitleaks git commit -m "wip: will fix findings later"
@@ -134,7 +143,8 @@ For urgent production fixes, skip ALL hooks:
 git commit --no-verify -m "hotfix: production issue"
 ```
 
-**Use sparingly.** Bypasses are visible in CI and may be flagged by the bypass detection workflow.
+**Use sparingly.** CI still scans the pull request, but nothing in your repository reports that
+the hooks were skipped: setup does not install a bypass detector.
 
 ## Handling Pre-Existing Findings
 
@@ -176,7 +186,6 @@ See [baselines](SETUP-GUIDE.md#9-suppressions-and-baselines).
 | `trailing-whitespace` | Whitespace fixer | pre-commit |
 | `terraform_fmt` | Terraform format | pre-commit |
 | `terraform_validate` | Terraform validate | pre-commit |
-| `terraform_tflint` | TFLint (pre-commit-terraform) | pre-commit |
 
 ## Understanding the Scan Scope
 
@@ -285,30 +294,30 @@ See [REUSABLE-WORKFLOWS.md](REUSABLE-WORKFLOWS.md) for every input.
 
 ## Switching Cloud Providers
 
-The scanning hooks work with **AWS**, **Azure**, and **GCP** Terraform code. The cloud provider setting controls which tool configurations (Checkov policies, tflint rulesets, policy overlays) are applied.
+The scanning hooks work with **AWS**, **Azure**, and **GCP** Terraform code. The cloud provider setting controls which tool configurations (Checkov policies, tflint rulesets) are copied. Run the commands below from your repository's root. `$PLATFORM` is your [platform clone](SETUP-GUIDE.md#4-obtain-and-pin-the-release).
 
 ### Setting up for Azure
 
 ```bash
-python scripts/setup-scan-fix.py --languages terraform --cloud-provider azure --tier standard
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider azure --tier standard
 ```
 
 This copies Azure-specific configs to `.scanning/configs/`:
 
-- `.checkov.yaml` -- Azure Checkov check exclusions (e.g., skips AWS/GCP-only checks)
-- `.tflint.hcl` -- Azure tflint ruleset (`tflint-ruleset-azurerm`)
-- `policy-overlay.yaml` -- Azure-specific organisational policies
+- `.checkov.yaml` -- Checkov settings, with an empty `skip-check` list for your own exclusions
+- `.tflint.hcl` -- Azure tflint ruleset (`tflint-ruleset-azurerm`); the hook reads your external copy, not this file
+- `policy-overlay.yaml` -- example Azure organisational policies; no scanner reads this file
 
 ### Setting up for GCP
 
 ```bash
-python scripts/setup-scan-fix.py --languages terraform --cloud-provider gcp --tier standard
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider gcp --tier standard
 ```
 
 ### Setting up for AWS
 
 ```bash
-python scripts/setup-scan-fix.py --languages terraform --cloud-provider aws --tier standard
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider aws --tier standard
 ```
 
 ### Switching an existing repo
@@ -316,14 +325,25 @@ python scripts/setup-scan-fix.py --languages terraform --cloud-provider aws --ti
 If your repo already has scanning installed and you need to switch cloud provider:
 
 ```bash
-# Re-run setup with the new provider and --force to overwrite configs
-python scripts/setup-scan-fix.py --languages terraform --cloud-provider azure --tier standard --force
+# Use your own --languages, --tier and --hooks-runner values
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider azure --tier standard
 
-# Verify the new configs
-ls .scanning/configs/
+# Review everything that setup rewrote
+git diff
+```
 
-# Stage and commit the config changes
-git add .scanning/configs/ .pre-commit-config.yaml
+Do not add `--force`: it replaces your `scan-config.yaml`, and the provider configs are
+overwritten without it. Then:
+
+1. Restore your own edits. Setup also overwrites `lefthook.yml` and the caller workflows,
+   including their SHA pins.
+2. Set `cloud-provider: azure` in `.github/workflows/terraform-scan.yml`. Setup leaves it at `aws`.
+3. Point `SCAN_TFLINT_CONFIG` at an external copy of `configs/azure/.tflint.hcl`. See
+   [Getting started](SETUP-GUIDE.md#5-install-local-hooks).
+
+```bash
+# Stage and commit the reviewed changes
+git add .scanning/configs/ .github/workflows/terraform-scan.yml
 git commit -m "chore: switch security scanning to Azure cloud provider"
 ```
 
@@ -333,7 +353,7 @@ If your repository contains Terraform for multiple cloud providers, see [MULTI-C
 
 ### Cloud-specific template differences
 
-The cloud-specific templates (`templates/aws/`, `templates/azure/`, `templates/gcp/`) are identical in hook configuration -- they differ only in the comments and the configs copied to `.scanning/configs/`. All hooks work the same regardless of cloud provider; the provider setting tunes which **policies and rules** are applied by Checkov and tflint.
+The cloud-specific templates (`templates/aws/`, `templates/azure/`, `templates/gcp/`) are identical in hook configuration -- they differ only in the comments and the configs copied to `.scanning/configs/`. All hooks work the same regardless of cloud provider; the provider setting mainly changes the tflint ruleset. The Checkov settings start out the same for all three.
 
 ## Choosing a Tier
 

@@ -231,8 +231,9 @@ selected mirror; public platform access needs no additional credentials.
 #### The gate counts CRITICAL and HIGH only
 
 With `fail-on-findings: true`, the default, active CRITICAL and HIGH findings fail the
-Aggregate Results job. MEDIUM and LOW findings are reported in the comment and SARIF,
-but never fail it. How each tool's severity is mapped, in `scripts/aggregate_scan.py`:
+Aggregate Results job. Active MEDIUM and LOW findings are counted in the comment but never
+fail it. They also appear in SARIF, except TFLint findings, which are not uploaded.
+How each tool's severity is mapped, in `scripts/aggregate_scan.py`:
 
 | Tool | Severity used |
 |---|---|

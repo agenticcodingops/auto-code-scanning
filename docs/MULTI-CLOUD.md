@@ -18,7 +18,7 @@ Each cloud provider has its own configuration directory with tool-specific files
 
 - **`.checkov.yaml`**: Blocklist of Checkov checks to skip for this cloud provider. All checks run by default; this file lists exclusions only.
 - **`.tflint.hcl`**: Cloud-specific tflint ruleset plugin and rule configurations.
-- **`policy-overlay.yaml`**: Organization-specific policy rules layered on top of universal security checks.
+- **`policy-overlay.yaml`**: Example organization-specific requirements, such as tags and naming. It is copied with the other configs, but no scanner reads it, so it enforces nothing (see [Config Layering](#config-layering)).
 - **`noisy-checks.yaml`**: Known false-positive-prone checks that can be disabled during onboarding.
 
 ## Cloud-Agnostic Tools
@@ -132,9 +132,9 @@ This works automatically -- no additional configuration needed.
 
 ## Config Layering
 
-Scanning configurations follow a two-layer model:
+The configuration files keep two kinds of rule apart:
 
-1. **Universal security checks**: Core checks that apply regardless of cloud (e.g., encryption required, no hardcoded secrets)
-2. **Policy overlay**: Organization-specific rules per cloud provider (e.g., approved regions, naming conventions)
+1. **Universal security checks**: Core checks that apply regardless of cloud (e.g., encryption required, no hardcoded secrets). The scanners enforce these.
+2. **Policy overlay**: Organization-specific requirements per cloud provider (e.g., required tags, naming conventions). These are recorded, not enforced.
 
-The `policy-overlay.yaml` file in each provider's config directory defines the org-specific rules.
+The `policy-overlay.yaml` file in each provider's config directory holds example org-specific requirements. No hook or scanner reads it, and no scan gate uses it. To enforce a requirement, configure a scanner rule for it, such as TFLint's `aws_resource_missing_tags` rule in `configs/aws/.tflint.hcl`.

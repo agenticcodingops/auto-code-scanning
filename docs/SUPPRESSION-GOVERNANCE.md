@@ -16,8 +16,10 @@ Move retired entries to `suppression_history` for the audit trail.
 
 The complete field contract and a schema 2.0 example are in
 [Registry format](#registry-format-schema-20) below.
-Run `python scripts/validate-suppressions.py --ci` before committing a registry
-change. Local hooks and CI use the same validator; neither can authenticate an
+Run `python scripts/validate-suppressions.py <registry-path> --ci` before committing a
+registry change, with the path set in `suppressions.file`. Without a path the script
+checks `.scan-suppressions.yaml`, and it exits 0 when the file does not exist.
+Local hooks and CI use the same validator; neither can authenticate an
 approver identity, so protected-base review remains the authorization boundary.
 
 ## Registry format (schema 2.0)
@@ -67,7 +69,8 @@ and the PowerShell wrapper preserves its `WarningDays` parameter.
 
 Dates must be ISO dates. Approval cannot be in the future, expiry cannot precede
 approval, and lifetime cannot exceed 180 days (or a stricter configured limit).
-The expiry date itself remains valid through that UTC date. CI rejects expired
+The entry stays valid through its expiry date, in the local time zone of the machine that
+runs the validator. CI rejects expired
 registries; the local validator warns when expiry checks are requested.
 
 ### Occurrence identity v1
@@ -139,13 +142,24 @@ baseline creation now uses the same identity as local scans and CI. The baseline
 keeps a separate entry for each occurrence. Existing broad keys cannot be
 automatically converted into an occurrence approval.
 
+That `scan.py` command runs Checkov and the Trivy IaC scan and lists CRITICAL and HIGH
+findings. Pass `--severity` for other levels. It does not run TFLint or the Trivy secret
+scan: copy those fingerprints from the `findings` list of `aggregated.json`, in the
+`aggregated-results` artifact of a hosted scan.
+
+Read the warnings of `create-baseline.ps1` before you commit its output. It skips a scanner
+that is not installed, and TFLint when `SCAN_TFLINT_CONFIG` is unset, and still replaces the
+baseline, without that scanner's entries.
+
 During a reviewed migration only, the reusable IaC workflow's
 `allow-legacy-exceptions: true`, the local scanner's `--allow-legacy-exceptions`,
 or the hook environment `SCAN_ALLOW_LEGACY_EXCEPTIONS=1` explicitly enables schema
 `1.0` matching. These are off by default. Approval, date and expiry validation
 still apply. HIGH and CRITICAL always require `approved_by`; registry settings
-can add approval levels but cannot remove that floor. Severity is required and
-approval must cover the actual finding severity. Expiry is capped at 180 days.
+can add approval levels but cannot remove that floor. Severity is required. A finding
+reported as HIGH or CRITICAL needs `approved_by` even when its entry declares a lower
+severity; added levels are checked against the declared severity only. Expiry is capped at
+180 days.
 
 An inline Terraform `#checkov:skip=<ID>:<reason>` is honoured when the identical
 check ID and justification already exist on the same resource in the same
