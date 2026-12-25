@@ -8,6 +8,15 @@ The entries from 2.1.0 down were written by hand, based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and keep that format.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.7](https://github.com/agenticcodingops/auto-code-scanning/compare/v3.1.6...v3.1.7) (2026-12-25)
+
+
+### Bug Fixes
+
+* checkov-strict blocks findings with no severity, so strict-tier pushes that passed before can now be blocked ([#217](https://github.com/agenticcodingops/auto-code-scanning/issues/217)) ([09766ac](https://github.com/agenticcodingops/auto-code-scanning/commit/09766ac9b13a091ef576a3c337a49c6b4d0548aa))
+* **ci:** require expected findings from scanner fixtures ([#202](https://github.com/agenticcodingops/auto-code-scanning/issues/202)) ([5d7004b](https://github.com/agenticcodingops/auto-code-scanning/commit/5d7004b0a99a7c7d39507085c9546b8e166fc1ae))
+* state the permission mode in the fix loop and both Claude workflows ([#185](https://github.com/agenticcodingops/auto-code-scanning/issues/185)) ([082318e](https://github.com/agenticcodingops/auto-code-scanning/commit/082318e3002fcc1f179c0a55d9860100b1ea5a7a))
+
 ## [3.1.6](https://github.com/agenticcodingops/auto-code-scanning/compare/v3.1.5...v3.1.6) (2026-11-23)
 
 
