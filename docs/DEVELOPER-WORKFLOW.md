@@ -40,7 +40,7 @@ installed by every tier:
 | ---- | -------------- | --------- |
 | **trivy-iac-full** | All misconfiguration severities (hardcoded, not config-driven) | CRITICAL, HIGH, MEDIUM, LOW |
 | **checkov** | Policy-as-code checks | Per config |
-| **checkov-strict** | Hard-fail CRITICAL+HIGH | CRITICAL, HIGH ([known limit](HOOK-REFERENCE.md#checkov-strict): built-in checks have no severity and pass) |
+| **checkov-strict** | Hard-fail CRITICAL+HIGH | CRITICAL, HIGH ([no severity counts as HIGH](HOOK-REFERENCE.md#checkov-strict)) |
 | **tflint** | Terraform linting rules | Any issue |
 
 The strict pre-commit template also runs **validate-suppressions**, at commit. It blocks on invalid

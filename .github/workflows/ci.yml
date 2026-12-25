@@ -215,7 +215,8 @@ jobs:
         if: matrix.cloud == 'aws'
         run: |
           python -m venv "${RUNNER_TEMP}/semgrep"
-          "${RUNNER_TEMP}/semgrep/bin/pip" install semgrep==1.184.0
+          # This Python comes first on PATH, and the hooks need PyYAML in the first one.
+          "${RUNNER_TEMP}/semgrep/bin/pip" install semgrep==1.184.0 PyYAML==6.0.3
           echo "${RUNNER_TEMP}/semgrep/bin" >> "${GITHUB_PATH}"
 
       - name: Setup TFLint
@@ -328,6 +329,19 @@ jobs:
               exit 1
             fi
             python scripts/assert-expected-findings.py "${FIXTURE%/}/expected.json" checkov "$CHECKOV_REPORT"
+
+            # The strict push hook must block on the same findings with the real Checkov,
+            # which reports no severity for its built-in checks.
+            HOOK="$PWD/hooks/checkov-strict.sh"
+            git init -q "$CHECKOV_FIXTURE"
+            git -C "$CHECKOV_FIXTURE" add -A
+            scan_status=0
+            (cd "$CHECKOV_FIXTURE" && SCAN_LEGACY_PUSH_STATE=1 bash "$HOOK") > "${RUNNER_TEMP}/strict.log" 2>&1 || scan_status=$?
+            cat "${RUNNER_TEMP}/strict.log"
+            if [ "$scan_status" -ne 1 ] || ! grep -q 'FAIL: ' "${RUNNER_TEMP}/strict.log"; then
+              echo "ERROR: Expected checkov-strict to block on findings, got exit ${scan_status}" >&2
+              exit 1
+            fi
           else
             echo "ERROR: Missing fail fixture for ${{ matrix.cloud }}" >&2
             exit 1

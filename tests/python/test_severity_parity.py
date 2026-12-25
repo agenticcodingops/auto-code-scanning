@@ -409,6 +409,46 @@ def test_hook_summary_and_exit(tmp_path, shell, hook, tool):
                 assert re.search(rf'\b{bucket}\s+{re.escape(rule)}\s', result.stdout), (tool, row, result.stdout)
 
 
+@pytest.mark.parametrize('shell', ['sh', 'ps1'])
+@pytest.mark.parametrize('severities,expected', [
+    ([None], 1),                 # built-in checks: Checkov has no severity for them
+    (['MEDIUM', None], 1),
+    (['CRITICAL'], 1),
+    (['HIGH'], 1),
+    (['MEDIUM', 'LOW'], 0),      # below the strict threshold
+    ([], 1),                     # exit 1 without a finding: the report cannot be trusted
+    ('not json', 1),
+], ids=['none', 'medium-and-none', 'critical', 'high', 'below', 'empty', 'unreadable'])
+def test_checkov_strict_threshold(tmp_path, shell, severities, expected):
+    executable = shutil.which('bash' if shell == 'sh' else 'pwsh')
+    if not executable:
+        pytest.skip('Shell unavailable')
+    consumer = tmp_path / 'consumer'
+    consumer.mkdir()
+    subprocess.run(['git', 'init', '-q', str(consumer)], check=True)
+    (consumer / 'main.tf').write_text('# fixture\n', encoding='utf-8')
+    subprocess.run(['git', '-C', str(consumer), 'add', 'main.tf'], check=True)
+    payload = (severities if isinstance(severities, str) else
+               json.dumps(report('checkov', [{'value': value} for value in severities])))
+    # Exits as Checkov 3.4.5 does: 1 for any failed check, but with --hard-fail-on
+    # only for a finding that has one of the named severities.
+    application(tmp_path / 'tools', 'checkov',
+        'import json,os,sys\nraw = os.environ["STRICT_REPORT"]\nprint(raw)\n'
+        'if "--hard-fail-on" not in sys.argv: sys.exit(1)\n'
+        'levels = sys.argv[sys.argv.index("--hard-fail-on") + 1].split(",")\n'
+        'found = json.loads(raw)["results"]["failed_checks"]\n'
+        'sys.exit(int(any(item["severity"] in levels for item in found)))\n')
+    env = dict(os.environ, PATH=str(tmp_path / 'tools') + os.pathsep + os.environ['PATH'],
+               SCAN_LEGACY_PUSH_STATE='1', STRICT_REPORT=payload, SCAN_HOOK_ID='strict')
+    path = ROOT / f'hooks/checkov-strict.{shell}'
+    command = ([executable, str(path)] if shell == 'sh' else
+               [executable, '-NoProfile', '-Command', f"& {ps_path(path)}; exit $LASTEXITCODE"])
+    result = subprocess.run(command, cwd=consumer, env=env, capture_output=True,
+                            text=True, encoding='utf-8', timeout=120)
+    assert result.returncode == expected, result.stdout + result.stderr
+    assert ('PASS: No findings above threshold' in result.stdout) == (expected == 0), result.stdout
+
+
 @pytest.mark.parametrize('emitted,expected', [
     (b'1\t2\t3\t4\r\n', '1 2 3 4 10'),  # native Windows tools end lines with CRLF
     (b'1\t2\t3\t4\n', '1 2 3 4 10'),
