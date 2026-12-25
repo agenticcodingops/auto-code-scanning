@@ -485,7 +485,7 @@ Consuming repos using the **pre-commit** runner choose their hooks and stages in
 ```yaml
 repos:
   - repo: https://github.com/agenticcodingops/auto-code-scanning
-    rev: v3.1.6    # always pin to a release tag, never @main  x-release-please-version
+    rev: v3.1.7    # always pin to a release tag, never @main  x-release-please-version
     hooks:
       - id: trivy-iac-critical
         stages: [pre-commit]        # CRITICAL findings, at commit
