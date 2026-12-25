@@ -148,8 +148,9 @@ scan: copy those fingerprints from the `findings` list of `aggregated.json`, in 
 `aggregated-results` artifact of a hosted scan.
 
 Read the warnings of `create-baseline.ps1` before you commit its output. It skips a scanner
-that is not installed, and TFLint when `SCAN_TFLINT_CONFIG` is unset, and still replaces the
-baseline, without that scanner's entries.
+that is not installed and still replaces the baseline, without that scanner's entries. The
+default run of all tools does the same with TFLint when `SCAN_TFLINT_CONFIG` is unset. With
+`-Tool tflint`, or when that variable names a missing file, the script stops with an error.
 
 During a reviewed migration only, the reusable IaC workflow's
 `allow-legacy-exceptions: true`, the local scanner's `--allow-legacy-exceptions`,

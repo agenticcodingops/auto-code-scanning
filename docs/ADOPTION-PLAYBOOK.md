@@ -11,7 +11,7 @@ ready for autonomous code changes.
 | Layer | What it is | Rollout |
 |-------|------------|---------|
 | **Layer A — Scanning** | Detects issues across **Terraform *and* app-code** (C#/.NET, TypeScript/JS, SQL). Runs locally (Lefthook by default, or pre-commit) and in CI (SARIF to the Security tab). Security scanners report findings; formatters may edit code and build hooks execute project logic. | The tiered path below (starter → standard → strict) governs **Layer A** adoption. |
-| **Layer B — Agentic fix-loop** | **Optional.** An agent proposes a minimal fix: *in-session* via the Claude Code bundle (`templates/claude/`), which setup installs by default, and *in CI* via the hardened `autonomous-fix.yml`, which is off by default (opt-in per PR with the `ai-autofix` label). | Layered **on top of** a mature Layer A — see [Layer B: Enabling the Fix-Loop](#layer-b-enabling-the-fix-loop). |
+| **Layer B — Agentic fix-loop** | **Optional.** An agent proposes a minimal fix: *in-session* via the Claude Code bundle (`templates/claude/`), which setup installs by default, and *in CI* via the hardened `autonomous-fix.yml`, which is off by default: once its caller is installed, a trusted review starts it only on a PR with the `ai-autofix` label, and a maintainer can dispatch it by hand without the label. | Layered **on top of** a mature Layer A — see [Layer B: Enabling the Fix-Loop](#layer-b-enabling-the-fix-loop). |
 
 Install through [Getting started](SETUP-GUIDE.md), then use this page to plan
 team rollout. Tier defaults and actual runner manifests differ; use the canonical

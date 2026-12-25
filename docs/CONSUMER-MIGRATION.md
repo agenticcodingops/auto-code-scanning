@@ -82,14 +82,21 @@ If the repository already has a `.pre-commit-config.yaml` and you keep pre-commi
 file out of the repository first. Setup keeps an existing file, and its verification fails
 when a hook of the tier template is missing or has another `rev:` or other settings
 (`scripts/verify-setup-hooks.py`). Put your own hooks and settings back after the
-verification passes. In the command below, use `--hooks-runner pre-commit`: with `lefthook`,
-setup installs Lefthook's Git hooks instead of yours.
+verification passes. Use the second command below: the first one
+installs Lefthook's Git hooks instead of yours.
 
 From the repository root, on a new branch:
 
 ```bash
 python /path/to/auto-code-scanning/scripts/setup-scan-fix.py \
   --languages csharp,typescript --tier standard --hooks-runner lefthook --enable-fix-loop
+```
+
+If you keep pre-commit, run this one instead:
+
+```bash
+python /path/to/auto-code-scanning/scripts/setup-scan-fix.py \
+  --languages csharp,typescript --tier standard --hooks-runner pre-commit --enable-fix-loop
 ```
 
 Use your own languages and tier. Add `--cloud-provider aws|azure|gcp` for Terraform. The
