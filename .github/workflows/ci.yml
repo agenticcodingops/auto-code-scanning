@@ -215,7 +215,8 @@ jobs:
         if: matrix.cloud == 'aws'
         run: |
           python -m venv "${RUNNER_TEMP}/semgrep"
-          "${RUNNER_TEMP}/semgrep/bin/pip" install semgrep==1.184.0
+          # This Python comes first on PATH, and the hooks need PyYAML in the first one.
+          "${RUNNER_TEMP}/semgrep/bin/pip" install semgrep==1.184.0 PyYAML==6.0.3
           echo "${RUNNER_TEMP}/semgrep/bin" >> "${GITHUB_PATH}"
 
       - name: Setup TFLint
