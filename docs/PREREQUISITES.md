@@ -23,7 +23,7 @@ Getting started and report the difference.
 | Git | 2.0 or later | Repository, index and hooks. |
 | Bash | 4.4 or later | The hook dispatcher (`hooks/dispatcher.sh`) and shell hooks. On Windows use Git Bash, not the WSL `bash` launcher. On macOS the system `/bin/bash` is too old: install one with Homebrew. |
 | Python | 3.11 or later, with PyYAML 6.0.3 and jsonschema 4.26.0 | Setup, config validation, and the snapshots the hooks scan. Keep it in a virtual environment outside the repository. |
-| PowerShell (`pwsh`) | 7 or later | Setup runs `scripts/verify-scanning.ps1` on every OS. On Windows the dispatcher also runs the PowerShell version of each hook. |
+| PowerShell (`pwsh`) | 7 or later | Setup runs `scripts/verify-scanning.ps1` on every OS. Without `pwsh`, the Python setup skips that check and can still print `SETUP COMPLETE`. On Windows the dispatcher also runs the PowerShell version of each hook. |
 | Trivy | 0.76.2 (installed by `scripts/install-scanner.py`; floor 0.48.0) | The `trivy-secrets` hook runs on every commit in every tier and runner. |
 | Gitleaks | 8.30.1 (installed by `scripts/install-scanner.py`) | Lefthook runs `gitleaks` on every commit. With pre-commit, the standard and strict templates run it. |
 | Lefthook **or** pre-commit | Lefthook 1.6.0 or later (`min_version` in `templates/lefthook/lefthook.yml`); pre-commit 4.7.0 (floor 3.2.0) | Runs the hooks. Install pre-commit in its own virtual environment, separate from the scanner environment: its `virtualenv` dependency can need a newer `packaging` than Checkov accepts. |

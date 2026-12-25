@@ -159,7 +159,7 @@ flowchart TD
     checkov --> agg
     tflint --> agg
     snyk --> agg
-    agg["aggregate<br/>merge · dedupe · apply suppressions + baseline · compute gate"]
+    agg["aggregate<br/>merge · apply suppressions + baseline · compute gate"]
     agg --> sarif["Upload SARIF<br/>(category per tool)"]
     agg --> prc["PR Comment<br/>(findings table)"]
     agg --> met["Upload Metrics<br/>(JSON for dashboards)"]
@@ -172,16 +172,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    det["detect languages<br/>(from changed files + scan-config)"]
+    det["detect languages<br/>(languages input, else trusted scan-config)"]
     det --> sem["Semgrep (matrix: csharp / typescript / …)<br/>p/&lt;lang&gt; rulesets"]
     det --> sec["Secret scan (Trivy secret)"]
     sem --> up["SARIF upload (scan-semgrep-&lt;lang&gt;)"]
     sec --> up2["SARIF upload (scan-trivy-secrets)"]
 ```
 
-Why distinct SARIF **categories** (`category_prefix`, e.g. `scan-trivy-iac`,
-`scan-semgrep-csharp`): since 2025-07 GitHub rejects multiple SARIF uploads that share a
-category — each tool must land in its own lane, or later uploads overwrite earlier ones.
+Why distinct SARIF **categories** (`category_prefix` for app code, e.g. `scan-trivy-secrets`,
+`scan-semgrep-csharp`; fixed names for Terraform, e.g. `trivy-iac`):
+since 2025-07 GitHub rejects multiple SARIF uploads that share a category — each tool must land in its own lane, or later uploads overwrite earlier ones.
 
 **Suppressions & baseline** (`suppressions.file`, default `.scan-suppressions.yaml`): the
 aggregate step filters known/accepted findings with an expiry, so the gate reflects *new*
@@ -263,7 +263,7 @@ sequenceDiagram
 
 | Control | Mechanism |
 |---|---|
-| **Opt-in** | `fix_loop.enabled: true` **and** the `ai-autofix` label |
+| **Opt-in** | `fix_loop.enabled: true` **and** either the `ai-autofix` label (review-triggered runs) or a manual dispatch (no label needed) |
 | **Base-ref activation** | `config` reads `fix_loop` from `base.sha`, never the PR head — a PR can't enable/widen the loop via its own diff |
 | **Trust boundary** | non-fork + owner check + trusted reviewer list (CodeRabbit / SonarCloud / OWNER·MEMBER·COLLABORATOR) |
 | **Path allowlist** | `scripts/check-fix-allowlist.py` — only `allowlist_paths`, never `gated_paths` (auth/payment/crypto/`.github`/…); fails **closed** on malformed config |
@@ -309,9 +309,12 @@ flowchart TD
     legend["Upgrade = bump the pin SHA + re-vendor the 3 dirs.<br/>Never use @main; a tag is immutable only by convention —<br/>pin the SHA the tag points to."]
 ```
 
-- **Referenced, not vendored:** the reusable workflows (`uses: …@<SHA>`). The caller's
-  top-level `permissions:` is the **ceiling** for the reusable jobs, so it must be the union of
-  what they need (`contents:read, actions:read, issues:write, pull-requests:write`).
+- **Referenced, not vendored:** the reusable workflows (`uses: …@<SHA>`). The permissions of the
+  calling job are the **ceiling** for the reusable jobs, so they must cover what that workflow
+  needs: `contents: read` and `actions: read` for all three, plus `security-events: write` for
+  both scans, `pull-requests: write` for the Terraform scan and the fix-loop, and
+  `issues: write` for the fix-loop. The caller templates already grant these. See
+  [REUSABLE-WORKFLOWS](REUSABLE-WORKFLOWS.md).
 - **Vendored, byte-identical:** `hooks/`, `scripts/`, `schemas/` (local hooks must work with no
   network). Re-vendor on every pin bump so the local code matches the referenced workflows.
 - **Pin by SHA, comment the tag** (`@<sha> # vX.Y.Z`, naming the release the SHA belongs to). See [VERSION-PINNING](VERSION-PINNING.md).

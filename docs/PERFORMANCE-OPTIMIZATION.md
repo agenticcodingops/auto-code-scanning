@@ -5,9 +5,10 @@ scanning fast without weakening what CI enforces.
 
 ## Performance Targets
 
-These are the platform's own targets. `scripts/profile-hook-performance.ps1` flags hooks
-against them, and the `performance-check.yml` workflow enforces the same limits on this
-repository's test fixtures.
+These are the platform's own targets. `scripts/profile-hook-performance.ps1` checks the
+first three. The `performance-check.yml` workflow applies the same three limits to scanner
+commands that it runs directly on this repository's test fixtures. It does not run the hooks,
+and it leaves some out, such as `gitleaks`. Nothing measures the full-scan target.
 
 | Metric | Target | Rationale |
 |--------|--------|-----------|
@@ -19,23 +20,26 @@ repository's test fixtures.
 ## Profiling Hook Performance
 
 Before optimizing, measure. Run the profiler (PowerShell 7) from the root of the
-repository you want to measure. It runs each pre-commit hook through
+repository you want to measure. Setup does not copy the profiler into your repository:
+run it from your platform clone. `$Platform` is the clone's path from
+[Getting started](SETUP-GUIDE.md#4-obtain-and-pin-the-release). The profiler
+runs each pre-commit hook through
 `pre-commit run <hook-id> --all-files --hook-stage pre-commit`. It runs each pre-push
 hook through the platform's push runner as a push of `HEAD` to a new branch, so those
 hooks scan the Terraform files present in `HEAD` that such a push selects, and need
 at least one commit. It needs pre-commit, Python, Git and the scanners on PATH. The unused `-FixtureDir` parameter has been removed; passing it now fails
 parameter validation. To profile fixtures, prepare a separate consumer repository
 containing those fixtures and the runner configuration, then run the profiler there.
-The profiler never stages files or prepares fixtures in your repository. Secret
-hooks scan the existing staged index, so prepare that index yourself in the separate
-repository if you want meaningful secret-scanner timings.
+The profiler never stages files or prepares fixtures in your repository. The secret
+hooks and `trivy-iac-critical` scan the existing staged index, so prepare that index
+yourself in the separate repository if you want meaningful timings for them.
 
 ```powershell
 # Profile the security hooks (3 iterations each)
-./scripts/profile-hook-performance.ps1
+& "$Platform/scripts/profile-hook-performance.ps1"
 
 # More iterations for accuracy, with per-iteration output
-./scripts/profile-hook-performance.ps1 -Iterations 5 -ShowVerbose
+& "$Platform/scripts/profile-hook-performance.ps1" -Iterations 5 -ShowVerbose
 ```
 
 It profiles these hooks: `trivy-iac-critical`, `trivy-secrets`,
@@ -167,14 +171,17 @@ $jobs | ForEach-Object -Parallel { & $_ } -ThrottleLimit 3
 #### Scan only what changed
 
 Commit hooks already scan staged content, and push hooks scan only the files changed by
-each pushed ref. For a manual run on specific files with pre-commit:
+each pushed ref. For a manual run on specific files with pre-commit, stage them first:
 
 ```bash
+git add terraform/modules/s3/main.tf
 pre-commit run --files terraform/modules/s3/main.tf
 ```
 
-`gitleaks` and `trivy-secrets` ignore `--files`: they scan the staged index, and pass
-without scanning when nothing is staged. Stage the file first to scan it for secrets.
+`--files` only decides which hooks start. This repository's commit scanners, including
+`trivy-iac-critical`, `gitleaks` and `trivy-secrets`, scan what is staged, and pass
+without scanning when nothing relevant is staged. `sqlfluff` differs: it picks the staged SQL
+files but reads them from the working tree.
 
 #### Skip directories
 
@@ -220,7 +227,7 @@ After a change, profile again and compare with the earlier result in
 `.scan-results/performance/`:
 
 ```powershell
-./scripts/profile-hook-performance.ps1
+& "$Platform/scripts/profile-hook-performance.ps1"
 ```
 
 You are done when every pre-commit hook is under 5 seconds, the pre-commit total is

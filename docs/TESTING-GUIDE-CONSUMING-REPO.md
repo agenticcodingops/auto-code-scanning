@@ -117,8 +117,10 @@ Measure representative changed-file commits and push transactions after caches
 are warm. Targets are 5 seconds per hook, 10 seconds per commit stage and 60 seconds
 per push stage; first-run downloads and large builds can take longer. Time the
 installed runner with representative committed/staged inputs and record scanner
-output, exit codes, selected files and tool versions alongside timings. The old
-profiler does not prove a Lefthook or transaction-bound push scan ran. Historical full-repository timings do not establish
+output, exit codes, selected files and tool versions alongside timings. The
+profiler sends the push runner a new-branch transaction, but it does not run Lefthook, and
+a push hook with no selected files passes without scanning.
+Historical full-repository timings do not establish
 changed-file hook performance.
 
 Keep the disposable repository and logs until results are reviewed. Delete only

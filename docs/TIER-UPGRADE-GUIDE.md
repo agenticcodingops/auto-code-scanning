@@ -42,6 +42,10 @@ trusted config is missing. See the [hook reference](HOOK-REFERENCE.md) for each 
 | `prettier` | commit | TS/JS, `.json`, `.css`, `.scss`, `.md` | yes | no | no | no |
 | `sqlfluff` | commit | `.sql` | yes | no | no | no |
 
+While a merge or rebase is in progress, the Lefthook manifest skips all of its commit
+hooks, including both secret scans. Its push hooks do not scan for secrets, so CI is the
+check for those commits.
+
 The pre-commit templates are Terraform-focused. To run application hooks with
 pre-commit, add them deliberately from [the hook reference](HOOK-REFERENCE.md).
 `snyk-iac` is commented out in the standard and strict templates.
@@ -64,8 +68,8 @@ change tier:
   come from the `settings` block of the registry file itself.
 - `fix_loop.enabled` turns the optional fix loop on. The **strict template sets it to
   `true`**. If you choose strict for scanning only, set `fix_loop.enabled: false`.
-  The loop still needs its caller workflow, secrets and the `ai-autofix` label on a
-  pull request before anything runs.
+  The loop still needs its caller workflow and secrets. A review starts it only on a
+  pull request with the `ai-autofix` label; a manual dispatch needs no label.
 
 ## Starter to Standard
 

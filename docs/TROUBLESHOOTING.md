@@ -12,8 +12,9 @@ Two facts explain most problems:
   the setup or verification scripts. Run those from the platform clone you kept in
   [step 4](SETUP-GUIDE.md#4-obtain-and-pin-the-release).
 - **Hooks fail closed by default.** A missing tool, a missing trusted config or a scanner
-  error exit blocks the commit or push. Deliberate skips warn: Snyk without authentication, and
-  the .NET hooks when no solution is found (a pushed tree without one can still block).
+  error exit blocks the commit or push. Deliberate skips warn: Snyk without authentication,
+  the .NET hooks when no solution is found (a pushed tree without one can still block), and
+  a staged file that `trivy-secrets` cannot export from the index.
   `SCAN_ALLOW_TOOL_ERRORS=1` turns tool errors into warnings for a local experiment only.
 
 In the commands below, `$Platform` (PowerShell) or `$PLATFORM` (Bash) is the path of
@@ -181,8 +182,9 @@ transaction and blocks by design. Test with a real push, or with the
 
 **Fix:** remove the secret or fix the misconfiguration, stage the change and commit
 again. If the secret was real, rotate it: it may already exist in another commit or
-on another machine. If a finding is a reviewed false positive, record an exception as
-in [suppressions and baselines](SETUP-GUIDE.md#9-suppressions-and-baselines). Without
+on another machine. The suppression registry does not unblock a local hook. For a
+reviewed false positive, see
+[Suppress the finding](DEVELOPER-WORKFLOW.md#option-2-suppress-the-finding). Without
 `jq` installed, the Bash hooks print the counts but not the finding lines.
 
 ## Suppression validation errors
@@ -222,7 +224,8 @@ full format and the migration options.
 
 ## Setup verification output
 
-Setup ends by running `scripts/verify-scanning.ps1` from the platform clone. Expect
+Setup ends by running `scripts/verify-scanning.ps1` from the platform clone. If `pwsh` is
+not installed, the Python setup skips this check and can still print `SETUP COMPLETE`. Expect
 exit 0 and no failed checks; a missing optional `.trivyignore` is only a warning. If
 setup prints `SETUP COMPLETED WITH ERRORS`, run the verifier yourself from your
 repository root to see every message:
@@ -285,8 +288,9 @@ jobs:
       upload-sarif: false
 ```
 
-Large reports are truncated before upload: each run keeps its 5,000 most severe
-results and gets one `scan-truncation-warning` result.
+The Terraform workflow shortens a SARIF report over 25 MiB or 5,000 results before upload: each
+run in the report keeps its 5,000 most severe results and gets one `scan-truncation-warning`
+result. A report can still be over 25 MiB after that.
 
 ## CI: language detection or the secret scan fails on the first pull request
 

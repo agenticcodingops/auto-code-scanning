@@ -447,7 +447,8 @@ that policy first, then rebase the adoption branch and add the callers and remai
 integration files. Enable the new required checks after their first successful run.
 This keeps policy approval separate from the changes it authorizes.
 
-Setup copies **two separate caller files**, each with its own workflow name. Keep
+Setup always copies the application caller, and adds the Terraform caller when you select
+`terraform`. They are **two separate files**, each with its own workflow name. Keep
 them separate: combining both jobs in one caller can make their reusable concurrency
 groups cancel each other. Below are the shipped templates
 (`templates/workflows/`), trimmed of comments. They show the release tag; in your
@@ -589,10 +590,12 @@ output "example" {
 }
 ```
 
-Run these commands from the consumer root on any OS:
+Run these commands from the consumer root on any OS. The first one leaves the caller
+workflows unstaged, because they belong in the second pull request
+([step 6](#6-configure-ci-callers)):
 
 ```bash
-git add .
+git add -- . ':(exclude).github/workflows'
 git diff --cached --name-only
 git commit -m "chore: adopt security scanning"
 ```
@@ -633,13 +636,18 @@ creation, validation and commits. Examples here use the default `.scan-suppressi
 
 Fix new findings first. A **suppression** is an approved, expiring exception for an
 exact finding. A **baseline** records reviewed existing debt so new occurrences
-remain visible. Neither is a way to approve an incomplete scan.
+remain visible. Neither is a way to approve an incomplete scan. Both apply to the Terraform
+CI gate and `scripts/scan.py`; the local Git hooks do not apply them when they scan.
 
 Generate current fingerprints without hiding existing exceptions:
 
 ```bash
 python scripts/scan.py . --skip-baseline --skip-suppressions --format json
 ```
+
+This lists CRITICAL and HIGH findings from Checkov and the Trivy IaC scan only. For TFLint and
+Trivy secret findings, see
+[which findings it covers](SUPPRESSION-GOVERNANCE.md#scan-policy-and-occurrence-approval-migration).
 
 Use schema `2.0` in `.scan-suppressions.yaml` and `.scan-baseline/baseline.json`.
 Each entry carries an **occurrence fingerprint**: a `v1:` string that identifies one

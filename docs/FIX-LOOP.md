@@ -68,7 +68,7 @@ Copied into a consumer by `setup-scan-fix` as `.claude/`:
   and **exits 2** to keep Claude from declaring "done" while a secret is present.
 
 Escape hatches for noisy local environments: `CC_SKIP_SEMGREP_HOOK=1`, `CC_SKIP_SECRET_HOOK=1`,
-`CC_STOP_SCAN_TYPE=secrets|semgrep|all`, and `SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT`.
+`CC_STOP_SCAN_TYPE=secrets|semgrep|terraform|all`, and `SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT`.
 
 > `.claude/` is in `fix_loop.gated_paths`, so the CI loop can never modify the very hooks that
 > guard the agent.

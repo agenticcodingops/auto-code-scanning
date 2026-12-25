@@ -268,6 +268,10 @@ itself, not in the copy. Where a tool reads a single file, strip `\r` with
 These checks need CI services or additional local prerequisites:
 
 - `semgrep.yml`: `semgrep ci` needs `SEMGREP_APP_TOKEN` (semgrep 1.184.0).
+- `gitleaks.yml`: Gitleaks scans every commit the PR adds, so removing a secret in a
+  later commit does not clear the finding. On a PR it reads Gitleaks configuration and
+  ignore files from the base commit, and it ignores inline `gitleaks:allow` comments. A push,
+  a manual run and the weekly run scan the full history.
 - `ci.yml` integration builds a throwaway Git repository. The `orphaned-shell-suites`
   job runs `test-consuming-repo.sh`, `test-app-code-hooks.sh`, `test-templates.sh`
   and `test-workflows.sh` with Python 3.11, PyYAML 6.0.3, Semgrep 1.184.0 and

@@ -78,11 +78,25 @@ allowed to trigger the fix loop. You will need each value in step 3.
 - **Who:** Operator
 - **Operator STOP:** no
 
+If the repository already has a `.pre-commit-config.yaml` and you keep pre-commit, move that
+file out of the repository first. Setup keeps an existing file, and its verification fails
+when a hook of the tier template is missing or has another `rev:` or other settings
+(`scripts/verify-setup-hooks.py`). Put your own hooks and settings back after the
+verification passes. Use the second command below: the first one
+installs Lefthook's Git hooks instead of yours.
+
 From the repository root, on a new branch:
 
 ```bash
 python /path/to/auto-code-scanning/scripts/setup-scan-fix.py \
   --languages csharp,typescript --tier standard --hooks-runner lefthook --enable-fix-loop
+```
+
+If you keep pre-commit, run this one instead:
+
+```bash
+python /path/to/auto-code-scanning/scripts/setup-scan-fix.py \
+  --languages csharp,typescript --tier standard --hooks-runner pre-commit --enable-fix-loop
 ```
 
 Use your own languages and tier. Add `--cloud-provider aws|azure|gcp` for Terraform. The
@@ -110,7 +124,9 @@ the AWS TFLint ruleset in CI. Step 4 tells you to change it. The steps of `main(
   and `autonomous-fix.yml` (fix loop only) in `.github/workflows/` with the caller
   templates;
 - **Fix loop:** with `--enable-fix-loop`, creates the labels and checks the secrets;
-- **Verify:** runs `scripts/verify-scanning.ps1` from the platform clone.
+- **Verify:** runs `scripts/verify-scanning.ps1` from the platform clone, but only when
+  `pwsh` is installed. If setup prints `verify-scanning.ps1 not run (needs pwsh)`, nothing
+  was verified, even though setup ends with `SETUP COMPLETE`.
 
 Review `git status` and `git diff` before you go on.
 
@@ -159,6 +175,14 @@ The fix loop reads this file from the pull request's base commit, or from the de
 branch on a manual dispatch. It never reads it from the pull request head (the `config`
 job of `autonomous-fix.yml`). Your changes take effect for the fix loop only after they
 merge.
+
+The code scan also reads its languages from the pull request's base commit, unless the
+caller sets `languages` (the `detect` job of `code-security-scan.yml`). If the base branch
+has no `scan-config.yaml`, `Detect languages` fails on the migration pull request and the
+jobs that need it do not run. If the file is there but does not enable a language, that
+language is not scanned. In either case, merge the reviewed `scan-config.yaml` in a separate
+pull request first, then rebase this branch, as in
+[Getting started](SETUP-GUIDE.md#6-configure-ci-callers).
 
 ### 4. Pin the callers and grant their permissions
 
@@ -216,8 +240,9 @@ that carries the release-please version marker comment).
 Releases up to and including v2.3.1 pinned `rev: v1.0.0`, which is no tag or branch, so
 pre-commit could not fetch the hooks and every commit through it failed, this migration's
 included. In the same commit as the workflow pins, check that `rev:` is the release you
-checked out, or set it to that release's commit SHA. If you call a fork or mirror, point
-that entry's `repo:` at it too. If an existing `.pre-commit-config.yaml` already lists
+checked out, or set it to that release's commit SHA. If you call a fork or mirror, its push
+hooks need `repo: local` entries; see
+[Calling a fork or mirror](VERSION-PINNING.md#calling-a-fork-or-mirror). If an existing `.pre-commit-config.yaml` already lists
 `auto-code-scanning`, move its `rev:` the same way.
 
 ### 5. Check who can start the fix loop
@@ -246,8 +271,8 @@ names no particular workflow, and the reusable workflow refuses it (the `config`
   (see [REUSABLE-WORKFLOWS.md](REUSABLE-WORKFLOWS.md#concurrency)).
 - Delete hard-coded paths and build commands from your own hooks and scripts; they are in
   `scan-config.yaml` now.
-- Delete any local copy of the allowlist gate. The platform runs
-  `scripts/check-fix-allowlist.py` from its own checkout (the `Safety gate` and
+- Delete your inline workflow's own allowlist gate. Keep `scripts/check-fix-allowlist.py`,
+  which setup installed in step 2. The reusable workflow runs that script from its own checkout (the `Safety gate` and
   `Re-enforce allowlist gate` steps).
 
 ### 7. Create the secrets
@@ -274,8 +299,8 @@ gh secret set ANTHROPIC_API_KEY   # or CLAUDE_CODE_OAUTH_TOKEN
 - **Who:** Operator (repository admin)
 - **Operator STOP:** no
 
-Swap the requirements together, before you merge, once the scan callers' jobs have run on
-this pull request. In one change, remove every job of an inline workflow you delete (or the
+Open the pull request now, so that CI runs the scan callers. Once their jobs have run on
+it, and before you merge, swap the requirements together. In one change, remove every job of an inline workflow you delete (or the
 pull request waits for a check that never runs) and require the scan callers' jobs, as in
 [TERRAFORM-MODULE-ADOPTION.md](TERRAFORM-MODULE-ADOPTION.md#7-require-the-scan-before-merging).
 Requiring the new jobs only after the merge would leave this and any concurrent pull request
@@ -298,7 +323,7 @@ run only on a trusted review or a dispatch.
 - **Who:** Operator, CI, then Reviewer
 - **Operator STOP:** no
 
-Open a pull request. CI runs the scan callers. The Reviewer checks the diff from step 2,
+CI runs the scan callers on the pull request from step 8. The Reviewer checks the diff from step 2,
 the pins from step 4 and the boundary from step 5, then approves. The Operator merges.
 
 ## Verify
@@ -525,7 +550,10 @@ remain active. A missing source file or location cannot match an exact exception
 Generate current fingerprints with
 `python scripts/scan.py --skip-baseline --skip-suppressions --format json`, review
 the occurrences and their justification, and copy the approved fingerprints into
-the registry. Regenerate baselines with `scripts/create-baseline.ps1 -Force`;
+the registry. That command lists only CRITICAL and HIGH findings of Checkov and the Trivy
+IaC scan; see [which findings it covers](SUPPRESSION-GOVERNANCE.md#scan-policy-and-occurrence-approval-migration).
+Regenerate baselines with `scripts/create-baseline.ps1 -Force`, and read its warnings: a
+skipped scanner leaves the new baseline without its entries;
 baseline creation now uses the same identity as local scans and CI. Invocations
 from a subdirectory scan relative to that directory, while the default output
 goes to the repository's `.scan-baseline` so the policy loader can find it.
@@ -550,8 +578,10 @@ During a reviewed migration only, the reusable IaC workflow's
 or the hook environment `SCAN_ALLOW_LEGACY_EXCEPTIONS=1` explicitly enables schema
 `1.0` matching. These are off by default. Approval, date and expiry validation
 still apply. HIGH and CRITICAL always require `approved_by`; registry settings
-can add approval levels but cannot remove that floor. Severity is required and
-approval must cover the actual finding severity. Expiry is capped at 180 days.
+can add approval levels but cannot remove that floor. Severity is required. A finding
+reported as HIGH or CRITICAL needs `approved_by` even when its entry declares a lower
+severity; added levels are checked against the declared severity only. Expiry is capped at
+180 days.
 
 Source inline skips require the trusted-base comparison described above:
 unchanged base-approved skips are honoured in supported files; all others
@@ -559,7 +589,7 @@ remain in the gate and report. App-code scans disable inline suppression comment
 retain source inline policy for the policy scanner during migration, trusted
 IaC callers can explicitly set `allow-inline-checkov-skips: true` (default
 `false`). Explicit caller skip lists and the platform's reviewed cloud
-configuration remain supported. IaC findings without severity are treated as
+configuration remain supported. Checkov findings without severity are treated as
 HIGH so missing metadata cannot weaken the gate.
 
 Enabled scanner job failures, missing or invalid reports, parser errors and

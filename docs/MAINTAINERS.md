@@ -75,8 +75,8 @@ commit message set to the pull request title:
   Conventional Commit per paragraph. release-please reads those instead of the title.
 - A merge commit would put every commit on the branch into the changelog, and the PR
   title a second time: GitHub writes the title into the merge commit's body, where
-  release-please reads it as one more entry. Its `Merge pull request …` subject also
-  makes `bypass-detection.yml` warn.
+  release-please reads it as one more entry. Its `Merge pull request …` subject can
+  also make `bypass-detection.yml` warn.
 - A squash-merged release PR leaves `chore(main): release X.Y.Z (#N)` as the head of
   `main`, and the release tag points to that commit.
 
@@ -153,7 +153,9 @@ Never move, delete or re-create a published tag: consumers pin the commit it poi
   `release-please-config.json`; the manual steps below need it. Then delete `release.yml`, `release-verify.yml`,
   `release-please-config.json`, `.release-please-manifest.json` and
   `tests/python/test_release_config.py` (it reads those files), and remove the
-  `workflow_call` trigger from `reusable-scan-self-test.yml`. Then cut releases by hand
+  `workflow_call` trigger from `reusable-scan-self-test.yml`. In `.github/pin-freshness.json`,
+  remove the `release-schema` entry and the `.github/workflows/release.yml` location, or
+  `tests/python/test_pin_freshness.py` fails on the missing files. Then cut releases by hand
   again, as up to `v2.1.0`: add the `CHANGELOG.md` entry, set the new version in
   `version.txt` and on the `x-release-please-version` lines of every file in the saved `extra-files` list, create an annotated tag on the release commit with
   `git tag -a vX.Y.Z -m "<summary>"`, and push it. Tags and releases created in the

@@ -7,7 +7,7 @@ How to integrate automated agents with the security scanning solution.
 > the two most important parts are the **in-session Claude Code bundle**
 > (`templates/claude/`, which self-corrects edits *inside the session*) and the
 > **CI fix-loop** (`.github/workflows/autonomous-fix.yml`). The `scan.py` interface
-> is described below. Everything is configured in one file, `scan-config.yaml`.
+> is described below. Project settings live in one file, `scan-config.yaml`.
 > **Pin consumers to a release tag or a SHA — never `@main`.** The current release is in [VERSION-PINNING.md](VERSION-PINNING.md).
 
 ## Overview
@@ -183,12 +183,13 @@ repo as `.claude/settings.json` + `.claude/hooks/`. It scans the agent's own edi
 *as it makes them* so Claude fixes findings **in the same session**, before anything
 is committed — no PR round-trip required.
 
-`.claude/settings.json` wires two Claude Code hooks (cross-platform via `pwsh`; `.sh`
-twins exist for hosts without PowerShell 7):
+`.claude/settings.json` wires two Claude Code hooks. Setup installs the PowerShell 7
+(`pwsh`) version on Windows and the Bash version on macOS and Linux, and leaves an
+existing `.claude/settings.json` unchanged:
 
 | Hook | Matcher / fires | What it does | Exit code |
 |------|-----------------|--------------|-----------|
-| **PostToolUse** | `Write\|Edit\|MultiEdit` | Scans **only the edited file** by language — Semgrep `p/csharp` for `.cs`, `p/typescript` for `.ts/.tsx/.js/.jsx` — plus a single-file secret check (`trivy fs --scanners secret`) on every edit | `2` = surface findings on stderr so Claude self-corrects in-session; `0` = clean |
+| **PostToolUse** | `Write\|Edit\|MultiEdit` | Scans **only the edited file** by language — Semgrep `p/csharp` for `.cs`, `p/typescript` for `.ts/.tsx/.js/.jsx` — plus a single-file secret check (`trivy fs --scanners secret`) on every edit | `2` = surface findings on stderr so Claude self-corrects in-session; `0` = nothing found, or the scanner is not installed |
 | **Stop** | when Claude tries to finish | Runs the shared `scripts/scan-and-fix.{ps1,sh}` (default scan type `secrets`) as a **final gate**, guarded by `stop_hook_active` so it blocks **at most once** per stop-chain (no loops) | `2` = block "done", list findings; `0` = allow finishing |
 
 The hooks are deliberately **thin** — they route to the right tool/ruleset and the
@@ -214,7 +215,7 @@ Secret feedback exposes rule/location/count metadata rather than raw matched val
 |---------|--------|
 | `CC_SKIP_SEMGREP_HOOK=1` | Skip the per-file Semgrep scan in PostToolUse |
 | `CC_SKIP_SECRET_HOOK=1` | Skip the per-file secret scan in PostToolUse |
-| `CC_STOP_SCAN_TYPE=secrets\|semgrep\|all` | Choose the Stop gate scan (default `secrets`) |
+| `CC_STOP_SCAN_TYPE=secrets\|semgrep\|terraform\|all` | Choose the Stop gate scan (default `secrets`) |
 | `SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT` | Override the ruleset (e.g. point at custom rules) |
 
 > Keep `.claude/settings.json` and `.claude/hooks/` in the **consumer** repo. They
@@ -224,10 +225,11 @@ Secret feedback exposes rule/location/count metadata rather than raw matched val
 ## CI Fix-Loop (autonomous-fix.yml)
 
 `.github/workflows/autonomous-fix.yml` is a reusable (`workflow_call`) **Layer B**
-workflow: on an **opt-in** PR (labelled `ai-autofix`) an agent proposes the minimal
-code change that resolves genuine flagged defects, then the workflow re-verifies and
-pushes it. It is **off by default** — it runs only when `fix_loop.enabled: true` in
-`scan-config.yaml` **and** the PR carries the `ai-autofix` label.
+workflow: an agent proposes the minimal code change that resolves genuine flagged defects
+on a PR, then the workflow re-verifies and pushes it. It is **off by default** and needs
+`fix_loop.enabled: true` in `scan-config.yaml` on the base branch. A trusted review or
+review comment starts it on a PR labelled `ai-autofix`; adding the label alone starts
+nothing. A manual `workflow_dispatch` starts it for a given PR without the label.
 
 It is a hardened **split-job design** that deliberately breaks the "lethal trifecta"
 (untrusted input + write credentials + egress never share a job), and runs the PR's own
@@ -259,7 +261,7 @@ The full threat model and the split-job rationale are in
 
 ### One-file configuration
 
-Both layers are driven by **one file, `scan-config.yaml`**:
+Both layers read their project settings from **one file, `scan-config.yaml`**:
 
 - `languages.*` — `enabled` selects hosted Semgrep for `csharp` / `typescript` and the C#
   on-demand scan, and scopes setup verification; it does not switch local hooks on or off.
@@ -269,12 +271,13 @@ Both layers are driven by **one file, `scan-config.yaml`**:
   `max_iterations`, `allowlist_paths`, `gated_paths`, `claude_code_action_ref`,
   `build_verify_cmd`. `claude_code_action_ref` is a schema-required mirror, not read at run time.
 
-One-command onboarding installs the runner (Lefthook by default), the in-session
-`.claude` bundle, and the caller workflows:
+One-command onboarding installs the runner's hooks (Lefthook by default), the in-session
+`.claude` bundle, and the caller workflows. Run it from the consumer repository's root;
+`$PLATFORM` is the platform clone:
 
 ```bash
-python scripts/setup-scan-fix.py --languages csharp,typescript --tier standard --enable-fix-loop
-# PowerShell twin: scripts/setup-scan-fix.ps1
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages csharp,typescript --tier standard --enable-fix-loop
+# PowerShell twin: scripts/setup-scan-fix.ps1 in the platform clone
 ```
 
 ## Cloud Provider Auto-Detection
@@ -298,7 +301,7 @@ Agents should run scan.py directly rather than relying on hook output for compre
 
 By default, scan.py applies both suppression and baseline filtering:
 
-- **Suppressions**: Findings matching entries in `.scan-suppressions.yaml` are marked `suppressed: true` and excluded from the total count
-- **Baselines**: Findings matching entries in `.scan-baseline/baseline.json` are marked `baseline: true` and excluded from the total count
+- **Suppressions**: Findings matching entries in `.scan-suppressions.yaml` are left out of the report and the total count
+- **Baselines**: Findings matching entries in `.scan-baseline/baseline.json` are left out of the report and the total count
 
-Use `--skip-suppressions` and `--skip-baseline` to see all raw findings regardless of governance state.
+Use `--skip-suppressions` and `--skip-baseline` to include them. scan.py reports only CRITICAL and HIGH by default; add `--severity CRITICAL,HIGH,MEDIUM,LOW` to see every finding.

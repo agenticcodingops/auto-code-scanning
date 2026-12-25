@@ -163,8 +163,8 @@ by default; see its entry for the explicit prerequisite opt-in.
 ## JSON Output
 
 Applicable scans write a JSON report to `.scanning/last-scan.json` (overwritten
-by each reporting hook; last report wins). The output conforms to
-`schemas/last-scan.schema.json`. A hook with nothing to scan may return success
+by each reporting hook; last report wins). `schemas/last-scan.schema.json` describes it, but
+its tool list omits the app-code hooks except `sqlfluff`. A hook with nothing to scan may return success
 without writing a report, including `checkov`, `tflint` and `dotnet-build` when
 no matching files exist.
 
@@ -213,8 +213,8 @@ The dispatcher sets these environment variables for hook scripts:
 - **Stage**: pre-commit
 - **Tool**: Trivy (secret scanner mode)
 - **Target**: <5 seconds
-- **Flags**: `--scanners secret`, `--severity HIGH,CRITICAL`, `--exit-code 1`, `--quiet`
-- **Retry**: Same DB lock retry as trivy-iac-critical
+- **Flags**: `--scanners secret`, `--exit-code 1`, `--format json`, `--skip-db-update`, `--quiet`. No severity filter: any finding blocks
+- **Retry**: Same DB lock retry as trivy-iac-critical. If a staged file cannot be exported, the hook warns and skips that file
 
 #### gitleaks
 
@@ -223,7 +223,7 @@ The dispatcher sets these environment variables for hook scripts:
 - **Tool**: Gitleaks 8.19 or newer (`gitleaks git --staged`)
 - **Target**: <5 seconds
 - **Flags**: `--report-format json --report-path - --redact --no-banner --exit-code 1 --log-level error`
-- **Note**: Prints each staged finding's rule, file, and line, without the secret. A configuration error is an incomplete scan and blocks by default. Invalid findings reports block even with tool-error opt-in; known leaks remain findings. On the inputs in [SECRET-SCANNER-EVALUATION.md](../archive/SECRET-SCANNER-EVALUATION.md), the tools detect different patterns. CI secret scans stay on Trivy at HIGH/CRITICAL severity.
+- **Note**: Prints each staged finding's rule, file, and line, without the secret. A configuration error is an incomplete scan and blocks by default. Invalid findings reports block even with tool-error opt-in; known leaks remain findings. On the inputs in [SECRET-SCANNER-EVALUATION.md](../archive/SECRET-SCANNER-EVALUATION.md), the tools detect different patterns. The reusable CI workflows scan for secrets with Trivy at HIGH/CRITICAL severity.
 
 #### validate-suppressions
 
@@ -237,9 +237,9 @@ The dispatcher sets these environment variables for hook scripts:
   - All required fields present per entry
   - `expires_date` is valid ISO date and within 180-day maximum
   - `approved_by` present when severity is HIGH or CRITICAL
-  - `rule_id` format matches expected pattern for declared tool (AVD-* for Trivy, CKV_* for Checkov)
-  - No duplicate `(rule_id, tool)` pairs
-- **Expiry behavior**: Expired suppressions produce warnings locally (allow commit); errors in CI (fail workflow)
+  - `rule_id` format matches expected pattern for declared tool (for example AVD-* or a lowercase secret rule ID for Trivy, CKV_* or CKV2_* for Checkov)
+  - No duplicate `(rule_id, tool, fingerprint)` entries
+- **Expiry behavior**: This hook does not report expired entries. `python scripts/validate-suppressions.py --ci` and the Terraform CI workflow reject them
 
 ### Pre-Push Hooks
 
@@ -261,16 +261,17 @@ The dispatcher sets these environment variables for hook scripts:
 - **Tool**: Checkov
 - **Target**: <30 seconds
 - **Config**: Uses `.scanning/configs/.checkov.yaml` (blocklist approach -- all checks enabled, config lists exclusions)
-- **Flags**: `--config-file .scanning/configs/.checkov.yaml`, `--framework terraform`, `--quiet`, `--compact`
+- **Flags**: `--config-file` (a validated temporary copy of that file), `--framework terraform`, `--output json`, `--quiet`, `--compact`
 
 #### checkov-strict
 
-- **Purpose**: Strict mode Checkov -- hard-fails on CRITICAL and HIGH findings
+- **Purpose**: Strict mode Checkov -- hard-fails on findings that Checkov rates CRITICAL or HIGH
 - **Stage**: pre-push
 - **Tool**: Checkov
 - **Target**: <30 seconds
 - **Config**: Same as `checkov` plus `--hard-fail-on CRITICAL,HIGH`
 - **Used in**: Strict tier only
+- **Known limit**: Checkov gives its built-in checks no severity in this setup, so this hook reports PASS for them. The plain `checkov` hook blocks on any failed check, and the Terraform CI workflow counts a missing severity as HIGH
 
 #### tflint
 
@@ -325,7 +326,7 @@ and tells setup verification what to check.
 - **Stage**: pre-commit
 - **Tool**: Semgrep (`semgrep scan`)
 - **Ruleset**: `p/csharp` (registry pack). Override via `SEMGREP_RULESET_CSHARP`
-- **Flags**: `--config <ruleset>`, `--error`, `--metrics off`, `--quiet`
+- **Flags**: `--config <ruleset>`, `--metrics off`, `--json`, `--output <report>`. Any finding blocks
 - **Windows**: runs natively (no WSL) with `PYTHONUTF8=1` and `SEMGREP_SEND_METRICS=off`
 - **Exit codes**: `0` -> pass; findings or incomplete reports -> exit 1.
   Tool errors block by default; the shared local opt-in applies.
@@ -368,7 +369,7 @@ and tells setup verification what to check.
 - **Stage**: pre-commit
 - **Tool**: Semgrep (`semgrep scan`)
 - **Ruleset**: `p/typescript`. Override via `SEMGREP_RULESET_TYPESCRIPT`
-- **Flags**: `--config <ruleset>`, `--error`, `--metrics off`, `--quiet`
+- **Flags**: `--config <ruleset>`, `--metrics off`, `--json`, `--output <report>`. Any finding blocks
 - **Windows**: native, `PYTHONUTF8=1`, metrics off (same as `semgrep-csharp`)
 
 #### eslint
@@ -458,7 +459,7 @@ behavior:
 The in-session Claude Code bundle (`templates/claude/`) also honors escape-hatch
 variables for its own hooks: `CC_SKIP_SEMGREP_HOOK=1` (skip the per-file Semgrep
 scan), `CC_SKIP_SECRET_HOOK=1` (skip the per-file secret scan), and
-`CC_STOP_SCAN_TYPE=secrets|semgrep|all` (choose the Stop-gate scan; default
+`CC_STOP_SCAN_TYPE=secrets|semgrep|terraform|all` (choose the Stop-gate scan; default
 `secrets`). These are convenience escape hatches for the agentic loop, not for the
 commit/push gate.
 
@@ -478,8 +479,8 @@ runs commands in parallel, which helps keep wall-clock time within budget.
 
 ## Overriding Hook Configuration
 
-Consuming repos using the **pre-commit** runner can override any hook's args,
-stages, or files in their `.pre-commit-config.yaml`:
+Consuming repos using the **pre-commit** runner choose their hooks and stages in
+`.pre-commit-config.yaml`:
 
 ```yaml
 repos:
@@ -487,14 +488,23 @@ repos:
     rev: v3.1.6    # always pin to a release tag, never @main  x-release-please-version
     hooks:
       - id: trivy-iac-critical
-        stages: [pre-push]          # Override: move to pre-push
-        args: ["--severity", "HIGH"] # Override: change severity
-      - id: checkov
-        exclude: 'legacy/.*'        # Override: skip legacy directory
+        stages: [pre-commit]        # CRITICAL findings, at commit
+      - id: trivy-iac-full
+        stages: [pre-push]          # All severities, at push
 ```
 
-All fields in the consuming repo's config override the manifest defaults. See
-[VERSION-PINNING.md](VERSION-PINNING.md) for the pinning policy.
+Some overrides do not do what they do for other pre-commit hooks:
+
+- `files` and `exclude` do not limit what a platform hook scans. For a commit hook they only
+  decide whether it starts: when they leave no staged file, pre-commit skips the hook. Once
+  started, each hook selects its own files. Push scans ignore both fields. To skip a directory in Checkov, use
+  `skip-path` in `.scanning/configs/.checkov.yaml`.
+- Only `trivy-iac-full`, `checkov`, `checkov-strict`, `tflint`, `snyk-iac` and
+  `dotnet-build` scan the pushed commits. Moving another hook to `pre-push` does not
+  make it do so.
+- The Checkov and TFLint hooks refuse extra `args`. Change their config files instead.
+
+See [VERSION-PINNING.md](VERSION-PINNING.md) for the pinning policy.
 
 Consumers using the **default Lefthook** runner override behavior in their copy of
 `lefthook.yml` (glob, stage, `stage_fixed`, etc.). Both runners ultimately call
@@ -504,11 +514,13 @@ command-line args.
 
 ## Config Resolution Order
 
-Hooks resolve configuration files in this priority:
+The Trivy IaC, Gitleaks and Checkov hooks read `.scanning/configs/{file}` (the consuming
+repo's copied configs). For Trivy and Gitleaks, the tool's defaults apply when the file is
+missing. The push runner blocks Checkov when the pushed commit has no
+`.scanning/configs/.checkov.yaml`.
 
-1. `.scanning/configs/{file}` (consuming repo's downloaded configs)
-2. Explicit `--config-file` argument (if provided via `args:` override)
-3. Tool defaults (fallback)
+TFLint reads only the external file named by `SCAN_TFLINT_CONFIG`. ESLint and Prettier
+use external configs too, unless `SCAN_TRUST_REPO_CODE=1` is set.
 
 ## Stdout Output Format
 

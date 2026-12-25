@@ -39,7 +39,7 @@ Trivy provides native four-level severity. `UNKNOWN` maps to LOW in every report
 | (missing, null or empty) | HIGH |
 | Any other string, including INFO and NONE | MEDIUM |
 
-Checkov 3.0+ provides native severity levels that map directly. Many Checkov checks carry no severity unless a Prisma Cloud API key is configured. The CI aggregator and `scan.py` treat a missing severity as HIGH, so missing metadata cannot weaken the gate. Unrecognized Checkov strings map to MEDIUM. Hook summary lines count a missing severity as HIGH.
+Checkov 3.0+ provides native severity levels that map directly. Many Checkov checks carry no severity unless a Prisma Cloud API key is configured. The CI aggregator and `scan.py` treat a missing severity as HIGH, so missing metadata cannot weaken the gate. Unrecognized Checkov strings map to MEDIUM. Hook summary lines count a missing severity as HIGH. The `checkov-strict` push hook is the exception: it blocks only on findings that Checkov itself rates CRITICAL or HIGH, so a finding with no severity passes it.
 
 ### tflint
 
@@ -58,7 +58,7 @@ tflint uses a 3-level system. No tflint finding maps to CRITICAL since tflint fo
 |-------------|------------|
 | (all secrets) | HIGH |
 
-Gitleaks does not provide severity levels. The PowerShell aggregator normalizes all Gitleaks findings to HIGH because leaked credentials are a significant security risk. The local `gitleaks` hook blocks on any finding, and CI secret scanning uses Trivy rather than Gitleaks.
+Gitleaks does not provide severity levels. The PowerShell aggregator normalizes all Gitleaks findings to HIGH because leaked credentials are a significant security risk. The local `gitleaks` hook blocks on any finding, and the reusable CI workflows scan for secrets with Trivy rather than Gitleaks.
 
 ### Snyk
 
@@ -122,10 +122,15 @@ Different contexts block at different severity levels:
 
 | Context | Blocks On | Rationale |
 |---------|-----------|-----------|
-| Pre-commit (starter) | CRITICAL | Minimal friction, catch only the worst issues |
-| Pre-push (standard) | Per tool config | Broader coverage at push time |
-| Pre-push (strict) | CRITICAL, HIGH | Strict enforcement for mature teams |
-| CI/CD | CRITICAL, HIGH | Consistent with strict tier |
+| Commit (starter with pre-commit) | Any Trivy secret finding, at any severity | Minimal friction, catch leaked secrets |
+| Commit (Lefthook, or standard and strict with pre-commit) | Any Trivy or Gitleaks secret finding; CRITICAL Trivy IaC findings; with Lefthook, any Semgrep finding | Catch the worst issues early |
+| Push (Lefthook) | Any failed Checkov check; any TFLint issue | Broader coverage at push time |
+| Push (standard with pre-commit) | Any TFLint issue | Broader coverage at push time |
+| Push (strict with pre-commit) | Any Trivy IaC finding; Checkov findings rated CRITICAL or HIGH (built-in checks have no rating, so they pass); any TFLint issue | Strict enforcement for mature teams |
+| Terraform CI workflow | CRITICAL and HIGH findings left after suppressions and the baseline | One gate for every tier |
+| Application CI workflow | Semgrep `ERROR` findings (the default `severity` input); CRITICAL and HIGH Trivy secret findings | One gate for every tier |
+
+This table covers the security scanners. Formatting, file hygiene and build hooks block on their own rules.
 
 ## Cross-Tool Deduplication
 
