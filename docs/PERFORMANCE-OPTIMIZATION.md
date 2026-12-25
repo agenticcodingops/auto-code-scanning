@@ -6,8 +6,9 @@ scanning fast without weakening what CI enforces.
 ## Performance Targets
 
 These are the platform's own targets. `scripts/profile-hook-performance.ps1` checks the
-first three, and the `performance-check.yml` workflow enforces those three on this
-repository's test fixtures. Nothing measures the full-scan target.
+first three. The `performance-check.yml` workflow applies the same three limits to scanner
+commands that it runs directly on this repository's test fixtures. It does not run the hooks,
+and it leaves some out, such as `gitleaks`. Nothing measures the full-scan target.
 
 | Metric | Target | Rationale |
 |--------|--------|-----------|
@@ -179,7 +180,8 @@ pre-commit run --files terraform/modules/s3/main.tf
 
 `--files` only decides which hooks start. This repository's commit scanners, including
 `trivy-iac-critical`, `gitleaks` and `trivy-secrets`, scan what is staged, and pass
-without scanning when nothing relevant is staged.
+without scanning when nothing relevant is staged. `sqlfluff` differs: it picks the staged SQL
+files but reads them from the working tree.
 
 #### Skip directories
 

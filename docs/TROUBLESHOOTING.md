@@ -288,8 +288,9 @@ jobs:
       upload-sarif: false
 ```
 
-The Terraform workflow shortens a SARIF report over 25 MiB or 5,000 results before upload: it
-keeps the 5,000 most severe results and adds one `scan-truncation-warning` result.
+The Terraform workflow shortens a SARIF report over 25 MiB or 5,000 results before upload: each
+run in the report keeps its 5,000 most severe results and gets one `scan-truncation-warning`
+result. A report can still be over 25 MiB after that.
 
 ## CI: language detection or the secret scan fails on the first pull request
 

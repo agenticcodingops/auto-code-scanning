@@ -201,21 +201,23 @@ gh run list --workflow terraform-scan.yml --event pull_request \
   --commit "$(git rev-parse HEAD)" --limit 5 --json databaseId,createdAt,status
 gh run watch <run-id>   # the artifact is uploaded even when the gate fails
 gh run download <run-id> --name aggregated-results --dir after
-# Both must print true. See below for a release before v3.0.0.
-jq -e '.scan_complete == true' before/aggregated.json
-jq -e '.scan_complete == true' after/aggregated.json
-jq -r '.findings[] | select((.suppressed or .baseline) | not)
-       | [.severity, .tool, .rule_id, .file, (.resource // ""), (.line // 0), (.end_line // .line // 0), (.fingerprint // "")] | @tsv' after/aggregated.json \
-  | LC_ALL=C sort > after.tsv
-LC_ALL=C comm -13 before.tsv after.tsv > new.tsv     # failing only after the bump
-LC_ALL=C comm -23 before.tsv after.tsv > gone.tsv    # failing only before the bump
+# Compare only two complete scans. See below for a release before v3.0.0.
+if jq -e '.scan_complete == true' before/aggregated.json && jq -e '.scan_complete == true' after/aggregated.json; then
+  jq -r '.findings[] | select((.suppressed or .baseline) | not)
+         | [.severity, .tool, .rule_id, .file, (.resource // ""), (.line // 0), (.end_line // .line // 0), (.fingerprint // "")] | @tsv' after/aggregated.json \
+    | LC_ALL=C sort > after.tsv
+  LC_ALL=C comm -13 before.tsv after.tsv > new.tsv     # failing only after the bump
+  LC_ALL=C comm -23 before.tsv after.tsv > gone.tsv    # failing only before the bump
+else
+  echo "Not compared: a scan is incomplete" >&2
+fi
 ```
 
-If a report prints `false`, do not compare it: a scanner failed or its report was rejected,
+If a report prints `false`, the block compares nothing: a scanner failed or its report was rejected,
 so its findings are missing and would look resolved in `gone.tsv`. `health_errors` in that
 file names the cause. Fix it and take a new run. Reports from releases before **v3.0.0**
 have no `scan_complete` field and always print `false`: check every scanner's job and
-report instead, as under [Verify](#verify).
+report as under [Verify](#verify), then run the comparison commands without the `if`.
 
 The TSV identity includes resource, line range and occurrence fingerprint;
 duplicate records are retained rather than collapsed by `sort -u`. Across aggregate

@@ -82,7 +82,8 @@ If the repository already has a `.pre-commit-config.yaml` and you keep pre-commi
 file out of the repository first. Setup keeps an existing file, and its verification fails
 when a hook of the tier template is missing or has another `rev:` or other settings
 (`scripts/verify-setup-hooks.py`). Put your own hooks and settings back after the
-verification passes.
+verification passes. In the command below, use `--hooks-runner pre-commit`: with `lefthook`,
+setup installs Lefthook's Git hooks instead of yours.
 
 From the repository root, on a new branch:
 

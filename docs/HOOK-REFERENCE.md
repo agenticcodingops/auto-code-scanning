@@ -495,8 +495,9 @@ repos:
 
 Some overrides do not do what they do for other pre-commit hooks:
 
-- `files` and `exclude` do not limit what a platform hook scans. Each hook selects its
-  own files, and push scans ignore both fields. To skip a directory in Checkov, use
+- `files` and `exclude` do not limit what a platform hook scans. For a commit hook they only
+  decide whether it starts: when they leave no staged file, pre-commit skips the hook. Once
+  started, each hook selects its own files. Push scans ignore both fields. To skip a directory in Checkov, use
   `skip-path` in `.scanning/configs/.checkov.yaml`.
 - Only `trivy-iac-full`, `checkov`, `checkov-strict`, `tflint`, `snyk-iac` and
   `dotnet-build` scan the pushed commits. Moving another hook to `pre-push` does not
