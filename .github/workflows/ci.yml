@@ -13,6 +13,19 @@
 #   3. test-scripts: Run Pester tests (PowerShell) + pytest (Python)
 #   4. integration: Simulate consuming repo setup + scan cycle
 #   5. performance: Run performance check workflow
+#   6. scope: Decide whether the reusable-workflow self-tests apply
+#   7. reusable-scan-self-test, code-security-scan-self-test: Call the self-tests
+#   8. ci-required: Fail unless every job above passed (the aggregate check)
+#
+# A job added here must also go into the `needs` of ci-required and into
+# EXPECTED_JOBS in .github/scripts/ci_required.py, or test_ci_required.py fails.
+#
+# Concurrency: reusable-scan.yml and code-security-scan.yml group their runs by
+# github.workflow and github.ref with cancel-in-progress, and a called workflow
+# takes the caller's values. This workflow must therefore not use that same
+# group: GitHub cancels such a run as a concurrency deadlock. The two self-test
+# calls share the callees' group, so they run one after the other; side by side,
+# one would cancel the other.
 # ============================================================================
 
 name: CI - Self Test
@@ -27,7 +40,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never ${{ github.workflow }}-${{ github.ref }}: see Concurrency above.
+  group: ci-self-test-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -578,3 +592,91 @@ jobs:
             echo "::error::Hook exceeds 5 second threshold"
             exit 1
           fi
+
+  # ==========================================================================
+  # SCOPE
+  # Deny by default: the self-tests are not applicable only when every file a
+  # pull request changes is on the docs allowlist in ci_scope.py.
+  # ==========================================================================
+  scope:
+    name: CI scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      self_tests: ${{ steps.scope.outputs.self_tests }}
+      reason: ${{ steps.scope.outputs.reason }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide whether the self-tests apply
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I .github/scripts/ci_scope.py
+
+  # ==========================================================================
+  # REUSABLE-WORKFLOW SELF-TESTS
+  # One after the other: see Concurrency in the header.
+  # ==========================================================================
+  reusable-scan-self-test:
+    name: Reusable scan self-test
+    needs: scope
+    if: needs.scope.outputs.self_tests == 'applies'
+    # reusable-scan.yml declares these on its SARIF and PR-comment jobs, and a caller
+    # must grant them even though the self-test switches both jobs off.
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+      pull-requests: write
+    uses: ./.github/workflows/reusable-scan-self-test.yml
+
+  code-security-scan-self-test:
+    name: App-code scan self-test
+    needs: [scope, reusable-scan-self-test]
+    # Still report when the first self-test failed, but not when the run was cancelled.
+    if: ${{ !cancelled() && needs.scope.outputs.self_tests == 'applies' }}
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/code-security-scan-self-test.yml
+
+  # ==========================================================================
+  # CI REQUIRED
+  # The aggregate check. Every other job must have succeeded; only a self-test
+  # that the scope job reported as not applicable may be skipped.
+  # ==========================================================================
+  ci-required:
+    name: CI required
+    if: always()
+    needs:
+      - lint
+      - static-analysis
+      - test-hooks
+      - test-scripts
+      - orphaned-shell-suites
+      - test-gitleaks-hook
+      - integration
+      - performance
+      - scope
+      - reusable-scan-self-test
+      - code-security-scan-self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Judge every job result
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: python3 -I .github/scripts/ci_required.py

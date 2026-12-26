@@ -10,13 +10,16 @@ rules:
       # A local reusable workflow intentionally tests the current commit before release.
       - release-verify.yml:49
       # A local reusable workflow intentionally tests the current commit on every PR.
-      - reusable-scan-self-test.yml:241
+      - reusable-scan-self-test.yml:217
       # A local reusable workflow intentionally tests the current commit's app-code callee.
-      - code-security-scan-self-test.yml:39
-      - code-security-scan-self-test.yml:60
-      - code-security-scan-self-test.yml:80
-      - code-security-scan-self-test.yml:100
-      - code-security-scan-self-test.yml:121
+      - code-security-scan-self-test.yml:17
+      - code-security-scan-self-test.yml:38
+      - code-security-scan-self-test.yml:58
+      - code-security-scan-self-test.yml:78
+      - code-security-scan-self-test.yml:99
+      # Local reusable workflows intentionally test the current commit in every CI run.
+      - ci.yml:636
+      - ci.yml:647
   adhoc-packages:
     ignore:
       # The optional Snyk CLI is version-pinned and enforced by test_workflow_pins.py.

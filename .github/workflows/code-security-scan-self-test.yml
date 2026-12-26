@@ -1,31 +1,9 @@
 name: App-Code Scan Self-Test
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/code-security-scan.yml"
-      - ".github/workflows/code-security-scan-self-test.yml"
-      - "scripts/install-scanner.py"
-      - "scripts/scanner-downloads.json"
-      - "scripts/safe_io.py"
-      - "tests/fixtures/csharp-fail/**"
-      - "tests/fixtures/csharp-pass/**"
-      - "tests/fixtures/typescript-fail/**"
-      - "tests/fixtures/app-secrets-fail/**"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/code-security-scan.yml"
-      - ".github/workflows/code-security-scan-self-test.yml"
-      - "scripts/install-scanner.py"
-      - "scripts/scanner-downloads.json"
-      - "scripts/safe_io.py"
-      - "tests/fixtures/csharp-fail/**"
-      - "tests/fixtures/csharp-pass/**"
-      - "tests/fixtures/typescript-fail/**"
-      - "tests/fixtures/app-secrets-fail/**"
   workflow_dispatch:
+  # Called by ci.yml on every pull request and push to main that can affect the scan.
+  workflow_call:
 
 permissions:
   contents: read
