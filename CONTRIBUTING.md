@@ -290,6 +290,8 @@ These checks need CI services or additional local prerequisites:
   `ci.yml` succeeded or is a self-test that `CI scope` reported as not applicable. When you
   add a job to `ci.yml`, add it to the `needs` of `ci-required` and to `EXPECTED_JOBS` in
   `.github/scripts/ci_required.py`; `tests/python/test_ci_required.py` fails until you do.
+  The same test fails when a job or a step in `ci.yml`, or in one of the two self-test
+  workflows, sets `continue-on-error`, because GitHub then reports a failure as a success.
 - `code-security-scan-self-test.yml` calls the app-code reusable workflow against
   C# fail/pass, TypeScript fail and Trivy secret fail/pass fixtures. It opts in to
   raw SARIF artifacts and verifies findings, category values and secret gate exits

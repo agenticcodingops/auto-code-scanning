@@ -136,8 +136,26 @@ def workflow(name):
     return data
 
 
-def wiring_problems(ci):
-    """Everything that would let a job in ci.yml escape the aggregate."""
+def called_workflows(ci):
+    """The workflow files in this repository that ci.yml calls, as {file name: content}."""
+    uses = [job.get("uses", "") for job in ci["jobs"].values()]
+    return {Path(ref).name: workflow(Path(ref).name) for ref in uses if ref.startswith("./")}
+
+
+def tolerated_failures(name, data):
+    """Where a workflow sets continue-on-error: GitHub then reports the failure as a success."""
+    found = []
+    for job_id, job in data["jobs"].items():
+        if "continue-on-error" in job:
+            found.append(f"continue-on-error: {name} {job_id}")
+        for number, step in enumerate(job.get("steps", []), 1):
+            if "continue-on-error" in step:
+                found.append(f"continue-on-error: {name} {job_id} step {number}")
+    return found
+
+
+def wiring_problems(ci, called):
+    """Everything that would let a job in ci.yml escape the aggregate, or fail unseen."""
     jobs = ci["jobs"]
     problems = []
     aggregate = jobs.get("ci-required", {})
@@ -150,14 +168,16 @@ def wiring_problems(ci):
         problems.append("needs")
     if set(ci_required.EXPECTED_JOBS) != others:
         problems.append("expected list")
-    # GitHub reports a failed continue-on-error job to `needs` as a success.
-    if any("continue-on-error" in job for job in jobs.values()):
-        problems.append("continue-on-error")
+    for name, data in {"ci.yml": ci, **called}.items():
+        problems += tolerated_failures(name, data)
     return problems
 
 
 def test_every_ci_job_is_wired_into_the_aggregate():
-    assert wiring_problems(workflow("ci.yml")) == []
+    ci = workflow("ci.yml")
+    called = called_workflows(ci)
+    assert set(called) == {f"{name}.yml" for name in SELF_TESTS}
+    assert wiring_problems(ci, called) == []
 
 
 def test_drift_guard_catches_planted_faults():
@@ -166,7 +186,7 @@ def test_drift_guard_catches_planted_faults():
     def broken(edit):
         copied = copy.deepcopy(ci)
         edit(copied["jobs"])
-        return wiring_problems(copied)
+        return wiring_problems(copied, {})
 
     # A new job that the aggregate does not need, then one in `needs` but not in the script.
     assert broken(lambda jobs: jobs.update(planted={})) == ["needs", "expected list"]
@@ -178,7 +198,24 @@ def test_drift_guard_catches_planted_faults():
     for job in ci_required.EXPECTED_JOBS:
         assert broken(lambda jobs: jobs["ci-required"]["needs"].remove(job)) == ["needs"]
     assert broken(lambda jobs: jobs["ci-required"].update({"if": "success()"})) == ["if"]
-    assert broken(lambda jobs: jobs["lint"].update({"continue-on-error": True})) == ["continue-on-error"]
+
+
+@pytest.mark.parametrize("name", ["ci.yml", *(f"{name}.yml" for name in SELF_TESTS)])
+def test_drift_guard_catches_continue_on_error_everywhere(name):
+    ci = workflow("ci.yml")
+    files = {"ci.yml": ci, **called_workflows(ci)}
+
+    def problems_with(job_id, step=None):
+        planted = copy.deepcopy(files)
+        job = planted[name]["jobs"][job_id]
+        (job if step is None else job["steps"][step]).update({"continue-on-error": True})
+        return wiring_problems(planted.pop("ci.yml"), planted)
+
+    # Every job and every step of the file, one at a time.
+    for job_id, job in files[name]["jobs"].items():
+        assert problems_with(job_id) == [f"continue-on-error: {name} {job_id}"]
+        for step in range(len(job.get("steps", []))):
+            assert problems_with(job_id, step) == [f"continue-on-error: {name} {job_id} step {step + 1}"]
 
 
 def test_aggregate_runs_the_judge_on_every_need():

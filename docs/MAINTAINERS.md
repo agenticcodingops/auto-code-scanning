@@ -89,6 +89,9 @@ unexpected job. A skipped job fails it too, unless it is a self-test that `CI sc
 reported as not applicable because the pull request changes documentation only. The job
 summary lists every result.
 
+`Contributor identities` runs in its own workflow, so `CI required` does not cover it. It
+must stay a required check of its own.
+
 The self-tests run inside `ci.yml` rather than behind `paths:` filters, because a required
 check whose workflow is filtered out never reports and leaves the pull request pending.
 `release-verify.yml` still runs the scan self-test separately on each release tag.
