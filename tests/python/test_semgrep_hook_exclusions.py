@@ -139,7 +139,10 @@ def test_too_many_wildcards_in_one_name_block_and_name_the_pattern(run, pattern)
     ('**/' * 30 + 'x.cs', 'd/' * 24 + 'a.cs', 0, ''),
     ('**/' * 30 + 'a.cs', 'd/' * 24 + 'a.cs', 0, '0'),
     ('d/' + '**/' * 29 + '**', 'd/' * 24 + 'a.cs', 0, '0'),
-], ids=['stars', 'stars-in-several-names', 'directories-miss', 'directories-match', 'directories-at-the-end'])
+    ('**/d/' * 20 + 'x.cs', 'd/' * 40 + 'a.cs', 0, ''),
+    ('**/d/' * 20 + 'a.cs', 'd/' * 40 + 'a.cs', 0, '0'),
+], ids=['stars', 'stars-in-several-names', 'directories-miss', 'directories-match', 'directories-at-the-end',
+        'names-between-miss', 'names-between-match'])
 def test_a_slow_pattern_ends_in_time(tmp_path, pattern, name, status, selected):
     config = tmp_path / 'scan-config.yaml'
     config.write_text(yaml.safe_dump(exclude('csharp', pattern)), encoding='utf-8')
@@ -162,8 +165,8 @@ def test_a_slow_pattern_ends_in_time(tmp_path, pattern, name, status, selected):
 ])
 def test_pattern_rules(pattern, matches, misses):
     module = runpy.run_path(str(ROOT / 'hooks/lib/semgrep_exclude.py'))
-    compiled = module['compile_pattern'](pattern)
-    assert [name for name in matches + misses if compiled.fullmatch(name)] == matches
+    fits = module['compile_pattern'](pattern)
+    assert [name for name in matches + misses if fits(name)] == matches
 
 
 @pytest.mark.parametrize('pattern,accepted', [

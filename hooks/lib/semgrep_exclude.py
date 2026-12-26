@@ -20,20 +20,31 @@ EXCLUDE_KEY, load_scan_config = _reader['EXCLUDE_KEY'], _reader['load_scan_confi
 
 
 def compile_pattern(pattern):
-    """Translate a validated pattern: `*` stays inside one name, `**` spans directories."""
-    parts = pattern.split('/')
-    # Repeated `**` parts mean what one does, and each multiplies the matching time.
-    parts = [part for index, part in enumerate(parts) if not (part == '**' and parts[index - 1:index] == ['**'])]
-    expression = ''
-    for index, part in enumerate(parts):
-        last = index == len(parts) - 1
-        if part == '**':
-            expression += '.+' if last else '(?:[^/]+/)*'
-        else:
-            name = '[^/]*'.join(map(re.escape, part.split('*')))
-            # Atomic: a name ends at its slash, so matching never goes back into it.
-            expression += name if last else f'(?>{name}/)'
-    return re.compile(expression, re.DOTALL)
+    """Turn a validated pattern into a test for a path: `*` stays inside one name, `**` spans directories.
+
+    The path is read one name at a time while all positions in the pattern that fit so far are kept, so the
+    time grows with the number of names times the number of parts. One regular expression for the whole
+    pattern would try every way to share the names out between several `**`.
+    """
+    parts = [None if part == '**' else re.compile('[^/]*'.join(map(re.escape, part.split('*'))), re.DOTALL)
+             for part in pattern.split('/')]
+    end = len(parts)
+
+    def matches(path):
+        positions = {0}
+        for name in path.split('/'):
+            for index in range(end - 1):  # `**` before another part may stand for no directory at all
+                if index in positions and parts[index] is None:
+                    positions.add(index + 1)
+            following = set()
+            for index in positions - {end}:
+                if parts[index] is None:
+                    following |= {index, end} if index == end - 1 else {index}
+                elif parts[index].fullmatch(name):
+                    following.add(index + 1)
+            positions = following
+        return end in positions
+    return matches
 
 
 def excluded(config, language, names):
@@ -42,7 +53,7 @@ def excluded(config, language, names):
         return []
     settings = load_scan_config(config).get('languages', {}).get(language, {})
     patterns = [compile_pattern(pattern) for pattern in settings.get(EXCLUDE_KEY, [])]
-    return [index for index, name in enumerate(names) if any(p.fullmatch(name) for p in patterns)]
+    return [index for index, name in enumerate(names) if any(matches(name) for matches in patterns)]
 
 
 if __name__ == '__main__':
