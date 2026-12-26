@@ -376,6 +376,18 @@ own changes. An **occurrence fingerprint** is the `v1:` value in a scan report's
 `fingerprint` field; it identifies exactly one finding, and any edit to the source
 file changes it.
 
+### Semgrep hook parse errors are warnings
+
+The local `semgrep-csharp` and `semgrep-typescript` hooks used to block on every error in
+Semgrep's report. `PartialParsing`, `Syntax error` and `Internal matching error` entries
+that name a file are now warnings, so a commit can pass although such a file was only
+partly scanned, or not at all. Findings and every other error still block.
+
+To keep blocking on these errors, pass `--strict` to both hooks (`args: [--strict]` in
+`.pre-commit-config.yaml`). The hook then reports only a tool error, and
+`SCAN_ALLOW_TOOL_ERRORS=1` turns the block off. See
+[Semgrep warnings](HOOK-REFERENCE.md#semgrep-warnings).
+
 ### Caller SARIF permissions
 
 All existing callers with explicit permission blocks must grant `actions: read` alongside `contents: read`,
