@@ -316,7 +316,9 @@ which can be broader than access to private code-scanning alerts. Enable this on
 when that access is appropriate. The opt-in works with either value of `upload-sarif`.
 Repeated calls in one run must use distinct prefixes to avoid artifact collisions.
 
-`code-security-scan-self-test.yml` calls the workflow serially for the C# finding,
+`ci.yml` calls `code-security-scan-self-test.yml` on every push to `main` and on every pull
+request that changes more than documentation, and its `CI required` check covers the result.
+The self-test calls the workflow serially for the C# finding,
 clean C#, TypeScript finding, and Trivy secret fail/pass fixtures. It explicitly
 opts in to raw artifacts and checks job outcomes, report health, finding presence,
 and categories. The verifier also runs the reusable workflow's exact Trivy gate

@@ -12,6 +12,8 @@
 # fails instead when a scanner wrote no report or TFLint reported an error:
 # the ways the scan has failed silently before.
 #
+# ci.yml calls this workflow for every pull request and push to main, unless its
+# scope job finds that a pull request changes documentation only.
 # release-verify.yml calls this workflow for every published release, so each
 # release tag has a run of its own that records the versions it installs.
 # ============================================================================
@@ -19,34 +21,8 @@
 name: Reusable Scan Self-Test
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/reusable-scan.yml"
-      - ".github/workflows/reusable-scan-self-test.yml"
-      - "configs/**"
-      - "tests/fixtures/terraform-valid/**"
-      - "tests/fixtures/checkov-consumer-inputs/**"
-      - "scripts/checkov-consumer-options.py"
-      - "scripts/scan_policy.py"
-      - "scripts/aggregate_scan.py"
-      - "scripts/scan.py"
-      - "tests/fixtures/checkov-inline-trust/**"
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/reusable-scan.yml"
-      - ".github/workflows/reusable-scan-self-test.yml"
-      - "configs/**"
-      - "tests/fixtures/terraform-valid/**"
-      - "tests/fixtures/checkov-consumer-inputs/**"
-      - "scripts/checkov-consumer-options.py"
-      - "scripts/scan_policy.py"
-      - "scripts/aggregate_scan.py"
-      - "scripts/scan.py"
-      - "tests/fixtures/checkov-inline-trust/**"
   workflow_dispatch:
-  # Called by release-verify.yml on each release tag.
+  # Called by ci.yml, and by release-verify.yml on each release tag.
   workflow_call:
 
 permissions:
