@@ -80,6 +80,19 @@ commit message set to the pull request title:
 - A squash-merged release PR leaves `chore(main): release X.Y.Z (#N)` as the head of
   `main`, and the release tag points to that commit.
 
+### The `CI required` check
+
+`CI required` is the last job of `ci.yml` and the aggregate of all its other jobs, so one
+required status check covers them all, `Static analysis`, `Integration shell suites` and both
+reusable-workflow self-tests included. It fails on a failed, cancelled, missing or
+unexpected job. A skipped job fails it too, unless it is a self-test that `CI scope`
+reported as not applicable because the pull request changes documentation only. The job
+summary lists every result.
+
+The self-tests run inside `ci.yml` rather than behind `paths:` filters, because a required
+check whose workflow is filtered out never reports and leaves the pull request pending.
+`release-verify.yml` still runs the scan self-test separately on each release tag.
+
 ### The release GitHub App
 
 `release.yml` writes with an installation token of the organization's release GitHub
@@ -152,8 +165,8 @@ Never move, delete or re-create a published tag: consumers pin the commit it poi
 - **Back to manual releases (rollback):** first save the `extra-files` list from
   `release-please-config.json`; the manual steps below need it. Then delete `release.yml`, `release-verify.yml`,
   `release-please-config.json`, `.release-please-manifest.json` and
-  `tests/python/test_release_config.py` (it reads those files), and remove the
-  `workflow_call` trigger from `reusable-scan-self-test.yml`. In `.github/pin-freshness.json`,
+  `tests/python/test_release_config.py` (it reads those files). Keep the `workflow_call`
+  trigger in `reusable-scan-self-test.yml`: `ci.yml` calls it too. In `.github/pin-freshness.json`,
   remove the `release-schema` entry and the `.github/workflows/release.yml` location, or
   `tests/python/test_pin_freshness.py` fails on the missing files. Then cut releases by hand
   again, as up to `v2.1.0`: add the `CHANGELOG.md` entry, set the new version in

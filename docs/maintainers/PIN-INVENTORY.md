@@ -139,7 +139,9 @@ version to refresh:
 
 | Local workflow reference | Caller | Update / lane |
 |---|---|---|
-| `./.github/workflows/reusable-scan-self-test.yml` | [`.github/workflows/release-verify.yml`](../../.github/workflows/release-verify.yml) | Hand: change repository code; Maintainer for workflow changes. |
+| `./.github/workflows/code-security-scan-self-test.yml` | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | Hand: change repository code; Maintainer for workflow changes. |
+| `./.github/workflows/code-security-scan.yml` | [`.github/workflows/code-security-scan-self-test.yml`](../../.github/workflows/code-security-scan-self-test.yml) | Hand: change repository code; Maintainer for workflow changes. |
+| `./.github/workflows/reusable-scan-self-test.yml` | [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), [`.github/workflows/release-verify.yml`](../../.github/workflows/release-verify.yml) | Hand: change repository code; Maintainer for workflow changes. |
 | `./.github/workflows/reusable-scan.yml` | [`.github/workflows/reusable-scan-self-test.yml`](../../.github/workflows/reusable-scan-self-test.yml) | Hand: change repository code; Maintainer for workflow changes. |
 
 The commented, inactive `azure/login` example in
