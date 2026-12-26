@@ -283,8 +283,8 @@ These checks need CI services or additional local prerequisites:
   The existing scanner matrix and Python hook tests cover those scanners.
 - `ci.yml` jobs `reusable-scan-self-test` and `code-security-scan-self-test` call the two
   self-test workflows below, one after the other, on every push to `main` and every pull
-  request. They are skipped only when the `CI scope` job finds that every changed file is on
-  the documentation allowlist in `.github/scripts/ci_scope.py`. Neither workflow has a
+  request. They are skipped only on a pull request, and only when the `CI scope` job finds that
+  every changed file is on the documentation allowlist in `.github/scripts/ci_scope.py`. Neither workflow has a
   pull-request or push trigger of its own; a maintainer can also start either by hand.
 - `CI required` is the aggregate check. It runs last, and it fails unless every other job in
   `ci.yml` succeeded or is a self-test that `CI scope` reported as not applicable. When you
