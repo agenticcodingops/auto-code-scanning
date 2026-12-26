@@ -126,13 +126,13 @@ def run_gate(tmp_path, monkeypatch):
                         encoding="utf-8")
     monkeypatch.setattr(mutate_gate, "BASELINE", baseline)
     monkeypatch.setattr(mutate_gate, "TARGETS", {"one": {"module": "one"}, "two": {"module": "two"}})
-    monkeypatch.setattr(mutate_gate, "prepare", lambda work, target: (work / "target").write_text(target["module"]))
+    monkeypatch.setattr(mutate_gate, "prepare", lambda work, target: (work / "target").write_text(target["module"], encoding="utf-8"))
 
     def run(codes, run_exit=0, show_exit=0, write_meta=True):
         def mutmut(work, *arguments):
             if arguments[0] == "show":
                 return SimpleNamespace(returncode=show_exit, stdout="@@ -1 +1 @@\n-x\n+y\n", stderr="")
-            module = (work / "target").read_text()
+            module = (work / "target").read_text(encoding="utf-8")
             meta = work / "mutants" / "src" / f"{module}.py.meta"
             meta.parent.mkdir(parents=True, exist_ok=True)
             if write_meta:
