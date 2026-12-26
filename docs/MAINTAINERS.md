@@ -205,6 +205,11 @@ Every version pin in the repository, and how pin updates arrive, is listed in
 [the pin inventory](maintainers/PIN-INVENTORY.md) and
 [pin freshness](PIN-FRESHNESS.md).
 
+## Mutation tests
+
+A weekly workflow checks that the tests notice changes to the two gate scripts. How to run it,
+the recorded scores and the survivors it accepts: [Mutation testing](maintainers/MUTATION-TESTING.md).
+
 ## Codex tasks
 
 Maintainers can hand a coding task to OpenAI Codex on a GitHub-hosted runner with the `Codex task`
