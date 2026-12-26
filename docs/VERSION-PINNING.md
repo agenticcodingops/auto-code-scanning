@@ -429,8 +429,9 @@ To bump a scanner, change it in one release:
    `npm view snyk dist-tags.latest` reports, and update the
    table. `tests/python/test_workflow_pins.py` fails if the version is not exact.
 
-`.github/workflows/reusable-scan-self-test.yml` runs the scan on any change to it or
-to `configs/`, and fails if a scanner wrote no report or TFLint reported an error.
+`.github/workflows/reusable-scan-self-test.yml` runs the scan, and fails if a scanner wrote
+no report or TFLint reported an error. `ci.yml` calls it on every push to `main` and on every
+pull request that changes more than documentation, and the `CI required` check fails with it.
 
 `scan-config.yaml` carries no tool versions. The local hooks run whichever version
 of each tool is on `PATH`, except ESLint and Prettier: by default they run only the external
