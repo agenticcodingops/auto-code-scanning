@@ -646,14 +646,6 @@ class SummaryTests(GuardTestCase):
                      "Merge base: " + HEAD + "\n"):
             self.refused(first + rest)
 
-    def test_a_summary_may_not_carry_the_mark_of_the_job(self):
-        # Only the last step adds the mark. A review that wrote it itself would count before the job had checked it.
-        for text in (CHECKED_SUMMARY, CHECKED_SUMMARY + "\n", HEADER + MARK + "\n\nNo issues found.\n",
-                     CHECKED_SUMMARY.replace("\n" + MARK, "\r\n" + MARK + "\r")):
-            code, why = self.post(text)
-            self.assertEqual(code, 2, repr(text))
-            self.assertIn("may not contain `" + MARK + "`", why)
-
     def test_a_link_at_the_summary_path_is_refused(self):
         ws = make_workspace()
         path = os.path.join(ws, ".review-summary.md")
@@ -691,9 +683,10 @@ class SummaryTests(GuardTestCase):
         self.assertEqual(self.verdict(BASH, {"command": "echo toolu_1 >> " + self.agent_log}), "block")
 
 
-# Stands in for gh in the job's own steps. Reads answer from files, through the real jq where the step passes a filter;
-# a PATCH is written down, with its body when that comes on stdin, and ends with the status the test chose; anything else
-# is an error.
+# Stands in for gh in the job's own steps. Reads answer from files, through the real jq where the step passes a filter.
+# A PATCH or a POST of a comment is written down and changes comments.json, so a test sees what the pull request holds
+# afterwards; a new comment is by the job token. A call that contains the text in the file `fail` fails; anything else is
+# an error.
 GH_STUB = r"""#!/usr/bin/env bash
 filter=.
 raw=
@@ -701,12 +694,24 @@ for ((i = 1; i <= $#; i++)); do
   if [ "${!i}" = --jq ]; then j=$((i + 1)); filter="${!j}"; fi
   if [ "${!i}" = "Accept: application/vnd.github.diff" ]; then raw=1; fi
 done
+if [ "$1 $2" = "api -X" ]; then printf '%s\n' "$3 $4" >> "$FAKE/calls"; fi
+fail=$(cat "$FAKE/fail")
+if [ -n "$fail" ] && [[ "$*" == *"$fail"* ]]; then echo "HTTP 500" >&2; exit 1; fi
 case "$*" in
-  *"-X PATCH"*"--input -") printf '%s\n' "$*" >> "$FAKE/calls"; cat > "$FAKE/patched"; exit "$(cat "$FAKE/patch-exit")" ;;
-  *"-X PATCH"*) printf '%s\n' "$*" >> "$FAKE/calls"; exit "$(cat "$FAKE/patch-exit")" ;;
-  *"/comments?per_page=100"*) exec jq -r "$filter" "$FAKE/comments.json" ;;
-  "api repos/o/r/issues/comments/"*) id="${2##*/}"
-    exec jq -c --argjson id "$id" ".[] | select(.id == \$id) | $filter" "$FAKE/comments.json" ;;
+  "api -X PATCH repos/o/r/issues/comments/"*" -f body="* | "api -X POST repos/o/r/issues/48/comments -f body="*)
+    if [ "$#" = 6 ]; then
+      if [ "$3" = POST ]; then
+        id=0
+        change='. + [{id: ((map(.id) | max // 0) + 1), user: {type: "Bot", login: "github-actions[bot]"}, body: $body}]'
+      else
+        id="${4##*/}"
+        change='if any(.id == $id) then map(if .id == $id then .body = $body else . end) else error("HTTP 404") end'
+      fi
+      jq --argjson id "$id" --arg body "${6#body=}" "$change" "$FAKE/comments.json" > "$FAKE/new.json" || exit 1
+      mv "$FAKE/new.json" "$FAKE/comments.json"
+      exit 0
+    fi ;;
+  "api --paginate repos/o/r/issues/48/comments?per_page=100 "*) exec jq -r "$filter" "$FAKE/comments.json" ;;
   *"/compare/"*) printf '%s\n' "$*" >> "$FAKE/compared"
     if [ -n "$raw" ]; then exec cat "$FAKE/diff"; else exec jq -r "$filter" "$FAKE/compare.json"; fi ;;
   "api repos/o/r/pulls/48 "*) exec jq -r "$filter" "$FAKE/pull.json" ;;
@@ -719,9 +724,22 @@ HEAD_STEP = "Find the head to review"
 DIFF_STEP = "Save the diff of the checked-out commit"
 CHECK_STEP = "Check that a full review was posted"
 FULL_SUMMARY = HEADER + "\nNo issues found."
-# The line the last step adds to a summary it has checked.
-MARK = "Job check: passed"
-CHECKED_SUMMARY = FULL_SUMMARY + "\n\n" + MARK
+OTHER_HEAD, OTHER_BASE = "c3" * 20, "e5" * 20
+# The fixed sentence of the record. test_both_steps_use_the_same_sentence compares it with both steps.
+RECORD = ("Note from the review job, not a review: the job has checked the run behind the summary comment named below, "
+          "so a re-run does not review this commit again.")
+APP, JOB = ("claude[bot]", "Bot"), ("github-actions[bot]", "Bot")
+POSTED = "POST repos/o/r/issues/48/comments\n"
+
+
+def patched(*ids):
+    """The calls that replace the text of these comments."""
+    return "".join("PATCH repos/o/r/issues/comments/" + str(n) + "\n" for n in ids)
+
+
+def record(*ids, head=HEAD):
+    """The comment the last step writes when it has checked these summaries of this head."""
+    return RECORD + "\n\nCommit: " + head + "\nSummary comments: " + " ".join(map(str, ids))
 
 
 class JobStepTestCase(unittest.TestCase):
@@ -740,7 +758,7 @@ class JobStepTestCase(unittest.TestCase):
         (self.fake / "bin" / "gh").write_text(GH_STUB, encoding="utf-8")
         (self.fake / "bin" / "gh").chmod(0o755)
         self.put("calls", "")
-        self.put("patch-exit", "0")
+        self.put("fail", "")
         self.put("output", "")
         self.comments()
 
@@ -751,15 +769,28 @@ class JobStepTestCase(unittest.TestCase):
         return (self.fake / name).read_text(encoding="utf-8")
 
     def comments(self, *bodies, login="claude[bot]", kind="Bot"):
-        self.put("comments.json", [{"id": n, "user": {"type": kind, "login": login}, "body": body} for n, body in enumerate(bodies, 1)])
+        """The comments of the pull request, numbered from 1. A body is by the review app unless it comes as
+        ((login, type), body)."""
+        pairs = [((login, kind), body) if isinstance(body, str) else body for body in bodies]
+        self.put("comments.json", [{"id": n, "user": {"login": user[0], "type": user[1]}, "body": body}
+                                   for n, (user, body) in enumerate(pairs, 1)])
+
+    def bodies(self):
+        return [comment["body"] for comment in json.loads(self.get("comments.json"))]
 
     def run_step(self, name, **env):
         done = subprocess.run(
             ["bash", "-e", "-c", step_run_block(name)], capture_output=True, text=True, timeout=60, check=False,
             env={**os.environ, "PATH": str(self.fake / "bin") + os.pathsep + os.environ["PATH"], "FAKE": str(self.fake),
-                 "GITHUB_OUTPUT": str(self.fake / "output"), "PR": PR, "REPO": REPO, "MARK": MARK, **env})
+                 "GITHUB_OUTPUT": str(self.fake / "output"), "PR": PR, "REPO": REPO, "RECORD": RECORD, **env})
         self.assertNotIn("unexpected gh call", done.stderr)
         return done
+
+    def assert_not_a_pass(self, body):
+        """The text of a replaced summary: no reader can take it for a review, by its first line or by its verdict."""
+        self.assertTrue(body.startswith("No full review of " + HEAD + ": this is not a pass."), body)
+        self.assertNotIn("Reviewed head", body)
+        self.assertNotIn("No issues found", body)
 
     def outputs(self):
         return dict(line.split("=", 1) for line in self.get("output").splitlines())
@@ -768,6 +799,7 @@ class JobStepTestCase(unittest.TestCase):
 class HeadStepTests(JobStepTestCase):
     def find(self, state="open", draft=False, head=HEAD, merge_base=MERGE_BASE):
         self.put("output", "")
+        self.put("calls", "")
         self.put("pull.json", {"head": {"sha": head}, "base": {"sha": "d4" * 20}, "state": state, "draft": draft})
         self.put("compare.json", {"merge_base_commit": {"sha": merge_base}})
         return self.run_step(HEAD_STEP)
@@ -777,6 +809,20 @@ class HeadStepTests(JobStepTestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.outputs()["review"], "false")
         self.assertIn("::notice title=Review skipped::This run did not review " + HEAD + ": " + reason, done.stdout)
+        self.assertEqual(self.get("calls"), "")
+
+    def replaced(self, *ids):
+        """The head is reviewed. Before that, the step replaces the text of these comments and touches no other."""
+        before = self.bodies()
+        done = self.find()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.outputs()["review"], "true", before)
+        self.assertEqual(self.get("calls"), patched(*ids), before)
+        for number, (old, new) in enumerate(zip(before, self.bodies(), strict=True), 1):
+            if number in ids:
+                self.assert_not_a_pass(new)
+            else:
+                self.assertEqual(new, old)
 
     def test_a_new_head_is_reviewed(self):
         done = self.find()
@@ -790,48 +836,97 @@ class HeadStepTests(JobStepTestCase):
         self.skipped("the pull request is not open", state="closed")
 
     def test_a_head_that_has_its_review_is_skipped(self):
-        for body in (CHECKED_SUMMARY, CHECKED_SUMMARY.replace("\n", "\r\n")):
-            for bodies in (("hello", body), (body, FULL_SUMMARY), (FULL_SUMMARY, body)):
-                self.comments(*bodies)
+        for end in ("\n", "\r\n"):
+            body, note = FULL_SUMMARY.replace("\n", end), (JOB, record(2).replace("\n", end))
+            for comments in (("hello", body, note), (note, body), (FULL_SUMMARY.replace(HEAD, OTHER_HEAD), body, note),
+                             ("hello", body, (JOB, record(1, head=OTHER_HEAD)), note), ("hello", body, (JOB, record(7)), note)):
+                self.comments(*comments)
                 self.skipped("this head already has its review")
-        self.assertEqual(self.get("calls"), "")
 
     def test_a_summary_that_no_job_has_checked_is_replaced_and_the_head_is_reviewed(self):
-        # What a run leaves behind when it is cancelled between the summary and the last step.
-        for body in (FULL_SUMMARY, FULL_SUMMARY.replace("\n", "\r\n"), CHECKED_SUMMARY + " not", CHECKED_SUMMARY + "\nmore"):
-            self.put("calls", "")
-            self.comments("hello", body, body)
-            done = self.find()
-            self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertEqual(self.outputs()["review"], "true", repr(body))
-            calls = self.get("calls").splitlines()
-            self.assertEqual(len(calls), 2, calls)
-            for number, call in zip(("2", "3"), calls):
-                self.assertTrue(call.startswith("api -X PATCH repos/o/r/issues/comments/" + number + " -f body=No full review of " + HEAD), call)
+        # What a run leaves behind when it is cancelled between the summary and the last step. A summary of a run from
+        # before the record is one too, and so is a summary that quotes a record.
+        for body in (FULL_SUMMARY, FULL_SUMMARY.replace("\n", "\r\n"), FULL_SUMMARY + "\n\nJob check: passed", FULL_SUMMARY + "\n\n" + record(2)):
+            self.comments("hello", body, body, (("someone", "User"), body))
+            self.replaced(2, 3)
+
+    def test_a_record_by_another_author_does_not_count(self):
+        for author in (("github-actions[bot]", "User"), ("someone", "User"), ("someone[bot]", "Bot"), APP):
+            self.comments(FULL_SUMMARY, (author, record(1)))
+            self.replaced(1)
+
+    def test_a_record_of_another_head_does_not_count(self):
+        for head in (OTHER_HEAD, HEAD[:39], HEAD + "a", HEAD.upper(), ""):
+            self.comments(FULL_SUMMARY, (JOB, record(1, head=head)))
+            self.replaced(1)
+
+    def test_a_record_of_another_summary_does_not_count(self):
+        # Also when the other number only contains this one.
+        for ids in ((7,), (11,), (21, 12), (10,)):
+            self.comments(FULL_SUMMARY, (JOB, record(*ids)))
+            self.replaced(1)
+
+    def test_a_record_of_a_deleted_summary_does_not_count(self):
+        self.comments("hello", (JOB, record(7)))
+        self.replaced()
+
+    def test_only_the_whole_text_of_a_record_counts(self):
+        # Another workflow can post text from the pull request under the same name.
+        good = record(1)
+        for text in ("report\n" + good, " " + good, good + "\n", good + "\nmore", good + " x", good + "\n\n" + good,
+                     good.replace("\n\n", "\nmore\n"), good.replace("\n\n", "\n"), good.replace(RECORD, "A note"),
+                     good.replace(RECORD + "\n\n", ""), good.replace("comments: 1", "comments: "),
+                     good.replace("comments: 1", "comments: * 1 *"), good.replace("Summary comments: ", ""), "1"):
+            self.comments(FULL_SUMMARY, (JOB, text))
+            self.replaced(1)
+
+    def test_every_summary_of_the_head_needs_a_record(self):
+        for notes in ([(JOB, record(1, 2))], [(JOB, record(1)), (JOB, record(2))]):
+            self.comments(FULL_SUMMARY, FULL_SUMMARY, *notes)
+            self.skipped("this head already has its review")
+        # The recorded one passed the check, so it is not edited.
+        for checked, other in ((1, 2), (2, 1)):
+            self.comments(FULL_SUMMARY, FULL_SUMMARY, (JOB, record(checked)))
+            self.replaced(other)
+
+    def test_a_summary_of_this_head_with_another_merge_base_is_replaced(self):
+        # A merge check may count it by its first line alone, and it is no review of this diff, recorded or not.
+        for text in (FULL_SUMMARY.replace(MERGE_BASE, OTHER_BASE), FULL_SUMMARY.replace("Merge base: ", ""),
+                     "Reviewed head: " + HEAD):
+            self.comments(text)
+            self.replaced(1)
+            self.comments(text, FULL_SUMMARY, (JOB, record(1, 2)))
+            self.replaced(1)
 
     def test_an_unchecked_summary_that_cannot_be_replaced_fails_the_job(self):
         # Left in place, it would pass for the summary of the run that follows.
-        self.comments(FULL_SUMMARY)
-        self.put("patch-exit", "1")
+        self.comments("hello", FULL_SUMMARY)
+        self.put("fail", "PATCH")
         done = self.find()
         self.assertEqual((done.returncode, self.get("output")), (1, ""))
-        self.assertIn("::error title=Delete this comment::Comment 1 ", done.stdout)
+        self.assertIn("::error title=Delete this comment::Comment 2 ", done.stdout)
+
+    def test_a_failed_read_fails_the_job(self):
+        self.comments(FULL_SUMMARY, (JOB, record(1)))
+        # The last two are the read of the summaries alone and the read of the record alone.
+        for call in ("/pulls/", "/compare/", "Reviewed head", "Summary comments"):
+            self.put("fail", call)
+            self.assertNotEqual(self.find().returncode, 0, call)
+            self.assertEqual((self.get("output"), self.get("calls")), ("", ""), call)
 
     def test_only_a_review_of_this_head_by_the_app_counts(self):
         cases = [
-            ((CHECKED_SUMMARY.replace(HEAD, "c3" * 20),), {}),
-            ((CHECKED_SUMMARY.replace(HEAD, HEAD[:7]),), {}),
-            ((CHECKED_SUMMARY.replace(MERGE_BASE, "c3" * 20),), {}),
-            (("## Review\n" + CHECKED_SUMMARY,), {}),
+            ((FULL_SUMMARY.replace(HEAD, OTHER_HEAD),), {}),
+            ((FULL_SUMMARY.replace(HEAD, HEAD[:7]),), {}),
+            ((FULL_SUMMARY.replace(HEAD, HEAD + " and more"),), {}),
+            (("## Review\n" + FULL_SUMMARY,), {}),
             (("No full review of " + HEAD + ": this is not a pass.",), {}),
-            ((CHECKED_SUMMARY,), {"login": "someone"}),
-            ((CHECKED_SUMMARY,), {"kind": "User"}),
+            ((FULL_SUMMARY,), {"login": "someone"}),
+            ((FULL_SUMMARY,), {"kind": "User"}),
         ]
         for bodies, author in cases:
-            self.comments(*bodies, **author)
-            self.assertEqual(self.find().returncode, 0)
-            self.assertEqual(self.outputs()["review"], "true", (bodies, author))
-            self.assertEqual(self.get("calls"), "", "a comment that is not a summary of this head must be left alone")
+            self.comments(*bodies, (JOB, record(1)), **author)
+            self.replaced()
 
     def test_a_value_that_is_not_a_full_sha_fails_the_job(self):
         for shas in ({"head": HEAD[:7]}, {"head": ""}, {"merge_base": None}, {"merge_base": MERGE_BASE[:7]}):
@@ -912,40 +1007,108 @@ class FullReviewCheckTests(JobStepTestCase):
                              CHANGES_WORKFLOW=changes_workflow, RESULT_FILE="" if log is None else str(self.fake / "result.json"))
         return done.returncode, done.stdout, self.get("calls")
 
-    def assert_withdrawn(self, log, counts):
-        """The job fails, says why, and replaces the false summary, and only that comment."""
+    def assert_withdrawn(self, log, counts, **options):
+        """The job fails, says why, replaces the false summary, and only that comment, and writes no record."""
         self.comments("hello", FULL_SUMMARY)
-        code, output, calls = self.check(log)
-        self.assertEqual(code, 1, output)
+        code, output, calls = self.check(log, **options)
+        self.assertEqual((code, calls), (1, patched(2)), output)
         self.assertIn("::error title=No full review::No full review of " + HEAD, output)
         self.assertIn("Review agents started: " + counts, output)
-        self.assertRegex(calls, r"\Aapi -X PATCH repos/o/r/issues/comments/2 -f body=No full review of " + HEAD + r": this is not a pass\. .*\n\Z")
+        first, text = self.bodies()
+        self.assertEqual(first, "hello")
+        self.assert_not_a_pass(text)
 
-    def test_a_correct_review_passes(self):
+    def test_a_correct_review_is_recorded_and_its_summary_is_not_edited(self):
         for name in ("Agent", "Task"):
             for agents in (4, 7):
-                self.comments("hello", FULL_SUMMARY)
-                # The summary is marked as checked, and its text, the first two lines included, stays as it was.
-                self.assertEqual(self.check(run_log(agents, name=name))[::2],
-                                 (0, "api -X PATCH repos/o/r/issues/comments/2 --input -\n"))
-                self.assertEqual(json.loads(self.get("patched")), {"body": CHECKED_SUMMARY})
+                for text in (FULL_SUMMARY, FULL_SUMMARY.replace("\n", "\r\n"), HEADER + '\n"quotes" \\n $(id) `id`'):
+                    self.comments("hello", text, (("someone", "User"), text))
+                    code, output, calls = self.check(run_log(agents, name=name))
+                    self.assertEqual((code, calls), (0, POSTED), output)
+                    self.assertEqual(self.bodies(), ["hello", text, text, record(2)])
 
     def test_the_next_run_accepts_what_this_step_leaves(self):
-        # The two steps together: a checked summary makes the next run skip the head.
-        self.comments(FULL_SUMMARY)
-        self.assertEqual(self.check(run_log(4))[0], 0)
-        self.comments(json.loads(self.get("patched"))["body"])
+        # The two steps together: a recorded summary makes the next run skip the head, a withdrawn one does not.
         self.put("pull.json", {"head": {"sha": HEAD}, "base": {"sha": "d4" * 20}, "state": "open", "draft": False})
         self.put("compare.json", {"merge_base_commit": {"sha": MERGE_BASE}})
-        self.assertEqual(self.run_step(HEAD_STEP).returncode, 0)
-        self.assertEqual(self.outputs()["review"], "false")
+        for conclusion, code, review in (("success", 0, "false"), ("failure", 1, "true")):
+            self.comments(FULL_SUMMARY)
+            self.assertEqual(self.check(run_log(4), conclusion=conclusion)[0], code)
+            self.put("calls", "")
+            self.put("output", "")
+            self.assertEqual(self.run_step(HEAD_STEP).returncode, 0)
+            self.assertEqual((self.outputs()["review"], self.get("calls")), (review, ""))
 
-    def test_a_summary_that_cannot_be_marked_fails_the_job(self):
+    def test_the_record_does_not_read_as_a_review(self):
         self.comments(FULL_SUMMARY)
-        self.put("patch-exit", "1")
-        code, output, _ = self.check(run_log(4))
-        self.assertEqual(code, 1)
-        self.assertIn("::error title=Review not marked::The review of " + HEAD, output)
+        self.assertEqual(self.check(run_log(4))[0], 0)
+        for line in self.bodies()[1].splitlines():
+            self.assertNotRegex(line, r"(?i)reviewed head|merge base|issues? found|found \d|no issues|\bpass|approved|lgtm|clean")
+
+    def test_a_review_of_a_new_head_updates_the_record(self):
+        old = FULL_SUMMARY.replace(HEAD, OTHER_HEAD)
+        # Another comment by the job token and a user's copy of the record are left alone.
+        others = [(("someone", "User"), record(2)), (JOB, "report\n" + RECORD)]
+        for end in ("\n", "\r\n"):
+            self.comments(*others, old, (JOB, record(3, head=OTHER_HEAD).replace("\n", end)), FULL_SUMMARY)
+            code, output, calls = self.check(run_log(4))
+            self.assertEqual((code, calls), (0, patched(4)), output)
+            self.assertEqual(self.bodies(), [others[0][1], others[1][1], old, record(5), FULL_SUMMARY])
+
+    def test_only_the_first_of_two_records_is_updated(self):
+        # There should be one. A second one may not turn every complete review red.
+        old = record(9, head=OTHER_HEAD)
+        self.comments((JOB, old), FULL_SUMMARY, (JOB, old))
+        self.assertEqual(self.check(run_log(4))[::2], (0, patched(1)))
+        self.assertEqual(self.bodies(), [record(2), FULL_SUMMARY, old])
+
+    def test_a_record_by_another_author_is_not_updated(self):
+        for author in (("github-actions[bot]", "User"), ("someone[bot]", "Bot")):
+            self.comments((author, record(2)), FULL_SUMMARY)
+            self.assertEqual(self.check(run_log(4))[::2], (0, POSTED), author)
+
+    def test_two_summaries_of_one_head_are_both_recorded(self):
+        # One that names another merge base is not a review of this diff, so the record leaves it out.
+        self.comments(FULL_SUMMARY, FULL_SUMMARY.replace(MERGE_BASE, OTHER_BASE), FULL_SUMMARY)
+        self.assertEqual(self.check(run_log(4))[::2], (0, POSTED))
+        self.assertEqual(self.bodies()[3], record(1, 3))
+
+    def test_a_record_that_cannot_be_written_fails_the_job(self):
+        old = (JOB, record(9, head=OTHER_HEAD))
+        # The last one is the read that looks for the record: without an answer the job may not guess that there is none.
+        for call, comments, named, calls in (("POST", [FULL_SUMMARY], "none yet", POSTED), ("PATCH", [FULL_SUMMARY, old], "2", patched(2)),
+                                             ("== env.RECORD)", [FULL_SUMMARY, old], "unknown", "")):
+            self.comments(*comments)
+            self.put("fail", call)
+            before = self.bodies()
+            code, output, made = self.check(run_log(4))
+            self.assertEqual((code, made, self.bodies()), (1, calls, before), call)
+            self.assertIn("::error title=Review not recorded::The review of " + HEAD + " in comment 1 is complete", output)
+            self.assertIn("(record comment: " + named, output)
+
+    def test_a_failed_read_of_the_summaries_fails_the_job(self):
+        self.comments(FULL_SUMMARY)
+        self.put("fail", "Reviewed head")
+        for options in ({}, {"conclusion": "", "changes_workflow": "true"}):
+            code, output, calls = self.check(run_log(4) if not options else None, **options)
+            self.assertEqual((code, calls), (1, ""))
+            self.assertIn("::error title=Review not checked::", output)
+
+    def test_a_run_that_did_not_end_in_success_fails_and_its_summary_is_replaced(self):
+        # With a summary there, a change of the workflow is no excuse.
+        for changes in ("true", "false"):
+            for conclusion in ("failure", "cancelled", "skipped", "Success", ""):
+                self.assert_withdrawn(run_log(4), "4, finished: 4", conclusion=conclusion, changes_workflow=changes)
+            self.assert_withdrawn(None, "0, finished: 0", conclusion="", changes_workflow=changes)
+            # The action's step can still fail after the model has ended, for example while it posts inline comments.
+            self.assert_withdrawn(run_log(4), "4, finished: 4", outcome="failure", changes_workflow=changes)
+
+    def test_a_failed_run_leaves_no_summary_of_the_head(self):
+        # Whatever the second line says: a merge check may count a summary by its first line alone.
+        self.comments(FULL_SUMMARY, FULL_SUMMARY.replace(MERGE_BASE, OTHER_BASE), "Reviewed head: " + HEAD, FULL_SUMMARY.replace(HEAD, OTHER_HEAD))
+        self.assertEqual(self.check(run_log(4), conclusion="failure")[::2], (1, patched(1, 2, 3)))
+        for text in self.bodies()[:3]:
+            self.assert_not_a_pass(text)
 
     def test_a_run_with_no_agents_fails(self):
         self.assert_withdrawn(run_log(0), "0, finished: 0")
@@ -974,18 +1137,26 @@ class FullReviewCheckTests(JobStepTestCase):
             (("No issues found.",), {}),
             ((FULL_SUMMARY.replace(HEAD, "c3" * 20),), {}),
             ((FULL_SUMMARY.replace(HEAD, HEAD[:7]),), {}),
-            ((FULL_SUMMARY.replace("Merge base: ", ""),), {}),
+            ((FULL_SUMMARY.replace(HEAD, HEAD + " and more"),), {}),
             ((FULL_SUMMARY,), {"login": "someone[bot]"}),
+            ((FULL_SUMMARY,), {"kind": "User"}),
         ]
         for bodies, author in cases:
             self.comments(*bodies, **author)
             code, output, calls = self.check(run_log(4))
             self.assertEqual((code, calls), (1, ""), bodies)
             self.assertIn("posted no summary that names this head", output)
+        # The first line is right and the second is not: still no review of this diff, and the text may not stay.
+        for text in (FULL_SUMMARY.replace("Merge base: ", ""), FULL_SUMMARY.replace(MERGE_BASE, OTHER_BASE)):
+            self.comments(text)
+            code, output, calls = self.check(run_log(4))
+            self.assertEqual((code, calls), (1, patched(1)))
+            self.assertIn("posted no summary that names this head", output)
+            self.assert_not_a_pass(self.bodies()[0])
 
     def test_a_false_summary_that_cannot_be_replaced_is_reported(self):
         self.comments(FULL_SUMMARY, FULL_SUMMARY)
-        self.put("patch-exit", "1")
+        self.put("fail", "PATCH")
         code, output, calls = self.check(run_log(0))
         self.assertEqual((code, calls.count("PATCH")), (1, 2))
         for number in ("1", "2"):
@@ -995,12 +1166,21 @@ class FullReviewCheckTests(JobStepTestCase):
         code, output, calls = self.check(None, conclusion="", changes_workflow="true")
         self.assertEqual((code, calls), (0, ""))
         self.assertIn("::warning title=Not reviewed::No review of " + HEAD, output)
+        self.assertIn("The action did not run, or it ended with an error", output)
         code, output, _ = self.check(None, conclusion="")
         self.assertEqual(code, 1)
-        self.assertIn("the action did not run", output)
+        self.assertIn("The action did not run, or it ended with an error", output)
+        code, output, _ = self.check(None, outcome="failure", conclusion="")
+        self.assertEqual(code, 1)
+        self.assertIn("it did not run or it ended with an error", output)
         # A review that ran, or that failed, gets no exception.
         self.assertEqual(self.check(run_log(0), changes_workflow="true")[0], 1)
         self.assertEqual(self.check(None, outcome="failure", conclusion="", changes_workflow="true")[0], 1)
+        # A conclusion or a result file alone shows that the action ran.
+        for log, conclusion in ((None, "failure"), (None, "success"), (run_log(4), "")):
+            code, output, calls = self.check(log, conclusion=conclusion, changes_workflow="true")
+            self.assertEqual((code, calls), (1, ""), (conclusion, output))
+            self.assertIn("::error title=No full review::", output)
 
 
 class ReviewedHeadWiringTests(unittest.TestCase):
@@ -1029,7 +1209,7 @@ class ReviewedHeadWiringTests(unittest.TestCase):
     def test_only_a_skipped_head_leaves_out_the_review_and_its_check(self):
         self.assertEqual(self.condition_of("Run Claude Code Review"), ["steps.head.outputs.review == 'true'"])
         # The check runs after a failed review too: a summary can be out by then.
-        self.assertEqual(self.condition_of(CHECK_STEP), ["${{ !cancelled() && steps.head.outputs.review == 'true' }}"])
+        self.assertEqual(self.condition_of(CHECK_STEP), ["${{ always() && steps.head.outputs.review == 'true' }}"])
         for name in (HEAD_STEP, DIFF_STEP):
             self.assertEqual(self.condition_of(name), [])
         self.assertNotRegex(TEXT, r"(?m)^\s+continue-on-error:")
@@ -1045,11 +1225,16 @@ class ReviewedHeadWiringTests(unittest.TestCase):
         guard = re.search(r"const MIN_AGENTS = (\d+);", extract_guard(TEXT)).group(1)
         self.assertEqual(re.findall(r'"\$started" -ge (\d+)', step_run_block(CHECK_STEP)), [guard])
 
-    def test_the_steps_the_guard_and_the_prompt_use_the_same_mark(self):
+    def test_both_steps_use_the_same_sentence(self):
         for name in (HEAD_STEP, CHECK_STEP):
-            self.assertEqual(json.loads(self.env_of(name)["MARK"]), MARK, name)
-        self.assertEqual(re.findall(r'const MARK = "(.+)";', extract_guard(TEXT)), [MARK])
-        self.assertIn("if it contains `" + MARK + "`", step_text("Run Claude Code Review"))
+            self.assertEqual(json.loads(self.env_of(name)["RECORD"]), RECORD, name)
+
+    def test_the_count_of_finished_agents_comes_from_the_result_file(self):
+        # Not from the guard's log or the checkout: the action writes this file after the model has ended.
+        script = step_run_block(CHECK_STEP)
+        self.assertRegex(script, r"(?s)\ncounts=\$\(jq -r '[^']*' \"\$RESULT_FILE\"\) \|\| counts=\"0 0\"\n")
+        self.assertEqual(re.findall(r"finished=(.+)", script), ["${counts#* }"])
+        self.assertNotIn("RUNNER_TEMP", script)
 
     def test_the_prompt_asks_for_the_commit_of_an_inline_comment(self):
         self.assertIn("always pass commit_id with exactly the value ${{ steps.head.outputs.sha }};", step_text("Run Claude Code Review"))
