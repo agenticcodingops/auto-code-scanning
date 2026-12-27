@@ -11,8 +11,12 @@ every command the guard accepts must run as exactly one `gh` call with the argum
 predicts. Two earlier versions failed that property (a backslash inside double quotes, and an unquoted `#`
 that hid an opening quote), and a regex over shell text is easy to get wrong the same way again.
 
+The other scripts of the job are tested the same way, with a stand-in for `gh`: the step that finds the head to
+review, the step that saves its diff, and the last step, which fails the job when no full review was posted.
+
 Standard library only, so it runs under pytest and under `python -m unittest discover`.
 """
+import atexit
 import json
 import os
 import random
@@ -40,7 +44,22 @@ WORKFLOW = _find_workflow()
 TEXT = WORKFLOW.read_text(encoding="utf-8").replace("\r\n", "\n")
 IS_LINUX = sys.platform.startswith("linux")
 
-PR, REPO, WS = "48", "o/r", "/ws"
+# The commit under review and its merge base, as the workflow passes them to the guard.
+HEAD, MERGE_BASE = "a1" * 20, "b2" * 20
+HEADER = "Reviewed head: " + HEAD + "\nMerge base: " + MERGE_BASE + "\n"
+
+
+def make_workspace(text=HEADER + "\nNo issues found.\n"):
+    """A real directory for a review's workspace, holding a summary the guard accepts."""
+    ws = os.path.realpath(tempfile.mkdtemp(prefix="review-ws-"))
+    atexit.register(shutil.rmtree, ws, True)
+    with open(os.path.join(ws, ".review-summary.md"), "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    return Path(ws).as_posix()
+
+
+# The guard reads the summary before it allows a comment, so the workspace of the tables below is a real directory.
+PR, REPO, WS = "48", "o/r", make_workspace()
 SUMMARY = WS + "/.review-summary.md"
 BS = chr(92)  # a backslash, built here so no editor or shell layer can halve it
 
@@ -124,7 +143,8 @@ DATA_ONLY_STEP = "Remove links and agent configuration from the checkout"
 # What the hook runs. The pull request number, repository and workspace are the ones of the run being reviewed.
 EXPECTED_HOOK_COMMAND = (
     "node '${{ runner.temp }}/review-comment-guard.js' ${{ github.event.pull_request.number }} "
-    "${{ github.repository }} '${{ github.workspace }}' || exit 2"
+    "${{ github.repository }} '${{ github.workspace }}' "
+    "${{ steps.head.outputs.sha }} ${{ steps.head.outputs.merge_base }} || exit 2"
 )
 
 
@@ -161,15 +181,23 @@ class GuardTestCase(unittest.TestCase):
         cls.guard = os.path.join(runner_temp, name)
         if not os.path.isfile(cls.guard):
             raise AssertionError("the guard-writing step did not create the file the hook invokes: " + name)
+        cls.agent_log = os.path.join(runner_temp, "review-agents.log")
+        cls.set_agents(4)
+
+    @classmethod
+    def set_agents(cls, count):
+        """Start from a run whose main model has started this many review agents."""
+        with open(cls.agent_log, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("".join("toolu_" + str(n) + "\n" for n in range(count)))
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    def run_guard(self, tool, tool_input, context=(PR, REPO, WS), env=None):
-        event = json.dumps({"tool_name": tool, "tool_input": tool_input})
+    def run_guard(self, tool, tool_input, context=(PR, REPO, WS), env=None, **fields):
+        event = json.dumps({"tool_name": tool, "tool_input": tool_input, **fields})
         done = subprocess.run(
-            ["node", self.guard, *context], input=event, capture_output=True, text=True, timeout=30, check=False,
+            ["node", self.guard, *context, HEAD, MERGE_BASE], input=event, capture_output=True, text=True, timeout=30, check=False,
             env=None if env is None else {**os.environ, **env},
         )
         return done.returncode, done.stderr
@@ -488,8 +516,8 @@ class GuardDecisionTests(GuardTestCase):
         # The cases above all use one pull request, repository and workspace, which cannot show that the guard
         # really uses the arguments it is started with (a guard with them written in would pass). Two contexts
         # that must each refuse the other's comment commands and summary file can.
-        first = ("48", "o/r", "/ws")
-        second = ("49", "other/repo", "/other/ws")
+        first = ("48", "o/r", WS)
+        second = ("49", "other/repo", make_workspace())
 
         def comments(pr, repo, ws):
             body = ws + "/.review-summary.md"
@@ -528,17 +556,24 @@ class GuardDecisionTests(GuardTestCase):
         self.assertEqual(self.verdict(BASH, {}), "block")
 
     def test_unreadable_input_is_blocked(self):
-        done = subprocess.run(["node", self.guard, PR, REPO, WS], input="not json", capture_output=True, text=True, check=False)
+        done = subprocess.run(["node", self.guard, PR, REPO, WS, HEAD, MERGE_BASE], input="not json", capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2)
+        self.assertIn("could not be read", done.stderr)
 
     def test_missing_arguments_are_blocked(self):
         done = subprocess.run(["node", self.guard], input="{}", capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2)
+        # An output of the head step that is empty or not a full SHA stops every tool call, not only the comment.
+        event = json.dumps({"tool_name": "TodoWrite", "tool_input": {}})
+        for shas in ([], [HEAD], [HEAD, ""], [HEAD[:7], MERGE_BASE], [HEAD, MERGE_BASE[:7]], [HEAD.upper(), MERGE_BASE]):
+            done = subprocess.run(["node", self.guard, PR, REPO, WS, *shas], input=event, capture_output=True, text=True, check=False)
+            self.assertEqual(done.returncode, 2, shas)
+            self.assertIn("without its arguments", done.stderr)
 
     def test_a_stalled_input_is_blocked_by_the_watchdog(self):
         # stdin is held open and never written to, so only the watchdog can end the process (at 10 seconds).
         # communicate() would close stdin and the guard would stop on the empty input instead.
-        process = subprocess.Popen(["node", self.guard, PR, REPO, WS], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        process = subprocess.Popen(["node", self.guard, PR, REPO, WS, HEAD, MERGE_BASE], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             process.wait(timeout=25)
         except subprocess.TimeoutExpired:
@@ -551,6 +586,398 @@ class GuardDecisionTests(GuardTestCase):
         process.stderr.close()
         self.assertEqual(process.returncode, 2)
         self.assertIn("timed out", err)
+
+
+class SummaryTests(GuardTestCase):
+    """The comment command passes only when the summary names the commit the workflow checked out, in full, and the main
+    model has started the review agents."""
+
+    def post(self, text, agents=4):
+        self.set_agents(agents)
+        ws = make_workspace() if text is None else make_workspace(text)
+        if text is None:
+            os.remove(os.path.join(ws, ".review-summary.md"))
+        body = ws + "/.review-summary.md"
+        results = {self.run_guard(BASH, {"command": command}, (PR, REPO, ws)) for command in (
+            "gh pr comment 48 --repo o/r --body-file " + body,
+            "gh pr comment 48 --body-file " + body,
+            "gh pr comment https://github.com/o/r/pull/48 --body-file " + body,
+        )}
+        self.assertEqual(len(results), 1, "the three comment forms must follow the same rule")
+        return results.pop()
+
+    def refused(self, text):
+        code, why = self.post(text)
+        self.assertEqual(code, 2, repr(text))
+        self.assertIn("`Reviewed head: " + HEAD + "` and `Merge base: " + MERGE_BASE + "`", why)
+
+    def test_a_correct_summary_is_allowed(self):
+        self.assertEqual(self.post(HEADER + "\nNo issues found.\n"), (0, ""))
+
+    def test_a_summary_without_the_first_line_is_refused(self):
+        for text in ("", "No issues found.\n", "## Review of PR 48 (commit " + HEAD + ")\n\nNo issues found.\n",
+                     "\n" + HEADER, "# " + HEADER, " " + HEADER, "\ufeff" + HEADER, "Review\n" + HEADER, None):
+            self.refused(text)
+
+    def test_a_summary_with_a_wrong_sha_is_refused(self):
+        for head in ("c3" * 20, MERGE_BASE, HEAD.upper()):
+            self.refused(HEADER.replace(HEAD, head))
+
+    def test_a_summary_with_a_short_or_padded_sha_is_refused(self):
+        for head in (HEAD[:7], HEAD[:12], HEAD[:39], HEAD + "a", HEAD + " ", "`" + HEAD + "`", HEAD + "\r", ""):
+            self.refused(HEADER.replace(HEAD, head))
+
+    def test_a_summary_must_name_the_merge_base(self):
+        first = "Reviewed head: " + HEAD + "\n"
+        for rest in ("", "\nNo issues found.\n", "\nMerge base: " + MERGE_BASE + "\n", "Merge base: " + MERGE_BASE[:7] + "\n",
+                     "Merge base: " + HEAD + "\n"):
+            self.refused(first + rest)
+
+    def test_a_link_at_the_summary_path_is_refused(self):
+        ws = make_workspace()
+        path = os.path.join(ws, ".review-summary.md")
+        os.rename(path, os.path.join(ws, "elsewhere"))
+        try:
+            os.symlink(os.path.join(ws, "elsewhere"), path)
+        except (OSError, NotImplementedError):
+            self.skipTest("this machine cannot create symbolic links")
+        self.set_agents(4)
+        self.assertEqual(self.verdict(BASH, {"command": "gh pr comment 48 --body-file " + ws + "/.review-summary.md"}, (PR, REPO, ws)), "block")
+
+    def test_a_summary_without_its_review_agents_is_refused(self):
+        for agents in (0, 3):
+            code, why = self.post(HEADER + "\nNo issues found.\n", agents)
+            self.assertEqual(code, 2)
+            self.assertIn(str(agents) + " review agents were started, and it needs 4", why)
+        os.remove(self.agent_log)
+        self.assertEqual(self.verdict(BASH, {"command": "gh pr comment 48 --body-file " + SUMMARY}), "block")
+
+    def test_the_guard_counts_each_agent_the_main_model_started(self):
+        comment = {"command": "gh pr comment 48 --body-file " + SUMMARY}
+        self.set_agents(3)
+        # none of these is a new agent of the main model
+        for tool, fields in (("Agent", {"tool_use_id": "toolu_x", "agent_id": "nested"}), ("Agent", {"tool_use_id": "toolu_0"}),
+                             ("Agent", {}), ("TaskCreate", {"tool_use_id": "toolu_y"}), ("Read", {"tool_use_id": "toolu_z"})):
+            self.run_guard(tool, {"file_path": "a"} if tool == "Read" else {}, **fields)
+            self.assertEqual(self.verdict(BASH, comment), "block", (tool, fields))
+        for tool in ("Agent", "Task"):
+            self.set_agents(3)
+            self.assertEqual(self.run_guard(tool, {}, tool_use_id="toolu_new")[0], 0)
+            self.assertEqual(self.verdict(BASH, comment), "allow", tool)
+
+    def test_the_review_cannot_write_the_agent_log(self):
+        self.assertEqual(self.verdict("Write", {"file_path": self.agent_log}), "block")
+        self.assertEqual(self.verdict(BASH, {"command": "echo toolu_1 >> " + self.agent_log}), "block")
+
+
+# Stands in for gh in the job's own steps. Reads answer from files, through the real jq where the step passes a filter;
+# a PATCH is written down and ends with the status the test chose; anything else is an error.
+GH_STUB = r"""#!/usr/bin/env bash
+filter=.
+raw=
+for ((i = 1; i <= $#; i++)); do
+  if [ "${!i}" = --jq ]; then j=$((i + 1)); filter="${!j}"; fi
+  if [ "${!i}" = "Accept: application/vnd.github.diff" ]; then raw=1; fi
+done
+case "$*" in
+  *"-X PATCH"*) printf '%s\n' "$*" >> "$FAKE/calls"; exit "$(cat "$FAKE/patch-exit")" ;;
+  *"/comments?per_page=100"*) exec jq -r "$filter" "$FAKE/comments.json" ;;
+  *"/compare/"*) printf '%s\n' "$*" >> "$FAKE/compared"
+    if [ -n "$raw" ]; then exec cat "$FAKE/diff"; else exec jq -r "$filter" "$FAKE/compare.json"; fi ;;
+  "api repos/o/r/pulls/48 "*) exec jq -r "$filter" "$FAKE/pull.json" ;;
+esac
+echo "unexpected gh call: $*" >&2
+exit 64
+"""
+
+HEAD_STEP = "Find the head to review"
+DIFF_STEP = "Save the diff of the checked-out commit"
+CHECK_STEP = "Check that a full review was posted"
+FULL_SUMMARY = HEADER + "\nNo issues found."
+
+
+class JobStepTestCase(unittest.TestCase):
+    """Runs a step's own script the way the runner does, with GH_STUB first on PATH."""
+
+    def setUp(self):
+        missing = [tool for tool in ("bash", "jq", "git") if shutil.which(tool) is None]
+        if missing or os.name == "nt":
+            if IS_LINUX:
+                raise AssertionError("the job's steps need " + ", ".join(missing))
+            self.skipTest("needs a POSIX system with bash, jq and git")
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.fake = Path(os.path.realpath(temporary.name))
+        (self.fake / "bin").mkdir()
+        (self.fake / "bin" / "gh").write_text(GH_STUB, encoding="utf-8")
+        (self.fake / "bin" / "gh").chmod(0o755)
+        self.put("calls", "")
+        self.put("patch-exit", "0")
+        self.put("output", "")
+        self.comments()
+
+    def put(self, name, value):
+        (self.fake / name).write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
+
+    def get(self, name):
+        return (self.fake / name).read_text(encoding="utf-8")
+
+    def comments(self, *bodies, login="claude[bot]", kind="Bot"):
+        self.put("comments.json", [{"id": n, "user": {"type": kind, "login": login}, "body": body} for n, body in enumerate(bodies, 1)])
+
+    def run_step(self, name, **env):
+        done = subprocess.run(
+            ["bash", "-e", "-c", step_run_block(name)], capture_output=True, text=True, timeout=60, check=False,
+            env={**os.environ, "PATH": str(self.fake / "bin") + os.pathsep + os.environ["PATH"], "FAKE": str(self.fake),
+                 "GITHUB_OUTPUT": str(self.fake / "output"), "PR": PR, "REPO": REPO, **env})
+        self.assertNotIn("unexpected gh call", done.stderr)
+        return done
+
+    def outputs(self):
+        return dict(line.split("=", 1) for line in self.get("output").splitlines())
+
+
+class HeadStepTests(JobStepTestCase):
+    def find(self, state="open", draft=False, head=HEAD, merge_base=MERGE_BASE):
+        self.put("output", "")
+        self.put("pull.json", {"head": {"sha": head}, "base": {"sha": "d4" * 20}, "state": state, "draft": draft})
+        self.put("compare.json", {"merge_base_commit": {"sha": merge_base}})
+        return self.run_step(HEAD_STEP)
+
+    def skipped(self, reason, **pull):
+        done = self.find(**pull)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.outputs()["review"], "false")
+        self.assertIn("::notice title=Review skipped::This run did not review " + HEAD + ": " + reason, done.stdout)
+
+    def test_a_new_head_is_reviewed(self):
+        done = self.find()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.outputs(), {"sha": HEAD, "merge_base": MERGE_BASE, "review": "true"})
+        self.assertNotIn("skipped", done.stdout)
+        self.assertIn("repos/o/r/compare/" + "d4" * 20 + "..." + HEAD, self.get("compared"))
+
+    def test_a_draft_or_closed_pull_request_is_skipped(self):
+        self.skipped("the pull request is a draft", draft=True)
+        self.skipped("the pull request is not open", state="closed")
+
+    def test_a_head_that_has_its_review_is_skipped(self):
+        for body in (FULL_SUMMARY, FULL_SUMMARY.replace("\n", "\r\n")):
+            self.comments("hello", body)
+            self.skipped("this head already has its review")
+
+    def test_only_a_review_of_this_head_by_the_app_counts(self):
+        cases = [
+            ((FULL_SUMMARY.replace(HEAD, "c3" * 20),), {}),
+            ((FULL_SUMMARY.replace(HEAD, HEAD[:7]),), {}),
+            ((FULL_SUMMARY.replace(MERGE_BASE, "c3" * 20),), {}),
+            (("## Review\n" + FULL_SUMMARY,), {}),
+            (("No full review of " + HEAD + ": this is not a pass.",), {}),
+            ((FULL_SUMMARY,), {"login": "someone"}),
+            ((FULL_SUMMARY,), {"kind": "User"}),
+        ]
+        for bodies, author in cases:
+            self.comments(*bodies, **author)
+            self.assertEqual(self.find().returncode, 0)
+            self.assertEqual(self.outputs()["review"], "true", (bodies, author))
+
+    def test_a_value_that_is_not_a_full_sha_fails_the_job(self):
+        for shas in ({"head": HEAD[:7]}, {"head": ""}, {"merge_base": None}, {"merge_base": MERGE_BASE[:7]}):
+            self.assertEqual(self.find(**shas).returncode, 1, shas)
+            self.assertEqual(self.get("output"), "")
+
+
+class DiffStepTests(JobStepTestCase):
+    def setUp(self):
+        super().setUp()
+        self.ws = self.fake / "ws"
+        self.ws.mkdir()
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        for command in (["init", "-q"], [*identity, "commit", "-q", "--allow-empty", "-m", "head"]):
+            subprocess.run(["git", "-C", str(self.ws), *command], check=True, capture_output=True)
+        self.head = subprocess.run(["git", "-C", str(self.ws), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+    def save(self, changed="README.md", sha=None):
+        # The second line is text inside a changed file, not a changed file.
+        path = ".github/workflows/claude-code-review.yml"
+        self.put("diff", "diff --git a/" + changed + " b/" + changed + "\n+diff --git a/" + path + " b/" + path + "\n")
+        self.put("output", "")
+        return self.run_step(DIFF_STEP, SHA=sha or self.head, MERGE_BASE=MERGE_BASE, GITHUB_WORKSPACE=str(self.ws))
+
+    def test_the_diff_of_the_checked_out_commit_is_saved(self):
+        outside = self.fake / "outside"
+        outside.write_text("keep", encoding="utf-8")
+        (self.ws / ".review.diff").symlink_to(outside)
+        done = self.save()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse((self.ws / ".review.diff").is_symlink(), "a link the pull request planted must be removed")
+        self.assertEqual(outside.read_text(encoding="utf-8"), "keep")
+        self.assertEqual((self.ws / ".review.diff").read_text(encoding="utf-8"), self.get("diff"))
+        self.assertIn("repos/o/r/compare/" + MERGE_BASE + "..." + self.head, self.get("compared"))
+        self.assertEqual(self.outputs(), {"changes_workflow": "false"})
+
+    def test_a_change_of_the_review_workflow_is_noted(self):
+        path = ".github/workflows/claude-code-review.yml"
+        self.assertEqual(self.save(path).returncode, 0)
+        self.assertEqual(self.outputs(), {"changes_workflow": "true"})
+        # Git does not quote a space, so this name puts the workflow's path into the line of another file.
+        self.assertEqual(self.save(path + " b/x").returncode, 0)
+        self.assertEqual(self.outputs(), {"changes_workflow": "false"})
+
+    def test_a_checkout_of_another_commit_fails_the_job(self):
+        done = self.save(sha=HEAD)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("not the head under review, " + HEAD, done.stdout)
+        self.assertFalse((self.ws / ".review.diff").exists())
+
+
+def run_log(started, finished=None, name="Agent", parent=None, unfinished=None):
+    """A result file as the action writes it: `started` agent calls, of which the first `finished` have a good result.
+    The others have the message content `unfinished`, or no result at all."""
+    log = [{"type": "system", "subtype": "init"}]
+    for n in range(started):
+        log.append({"type": "assistant", "parent_tool_use_id": parent, "message": {"content": [
+            {"type": "text", "text": "next"}, {"type": "tool_use", "id": "toolu_" + str(n), "name": name, "input": {}}]}})
+    for n in range(started):
+        result = {"tool_use_result": {"status": "completed"}} if finished is None or n < finished else unfinished
+        if result is None:
+            continue
+        block = {"type": "tool_result", "tool_use_id": "toolu_" + str(n), "content": [{"type": "text", "text": "x"}],
+                 "is_error": result.get("is_error", False)}
+        log.append({"type": "user", "parent_tool_use_id": parent, "message": {"role": "user", "content": [block]},
+                    **{k: v for k, v in result.items() if k != "is_error"}})
+    return log + [{"type": "user", "parent_tool_use_id": None, "message": {"role": "user", "content": "plain text"}},
+                  {"type": "result", "subtype": "success", "is_error": False}]
+
+
+class FullReviewCheckTests(JobStepTestCase):
+    def check(self, log, outcome="success", conclusion="success", changes_workflow="false"):
+        """Run the last step. Returns its exit status, its output and the calls that change something."""
+        self.put("calls", "")
+        if log is not None:
+            self.put("result.json", log)
+        done = self.run_step(CHECK_STEP, SHA=HEAD, MERGE_BASE=MERGE_BASE, OUTCOME=outcome, CONCLUSION=conclusion,
+                             CHANGES_WORKFLOW=changes_workflow, RESULT_FILE="" if log is None else str(self.fake / "result.json"))
+        return done.returncode, done.stdout, self.get("calls")
+
+    def assert_withdrawn(self, log, counts):
+        """The job fails, says why, and replaces the false summary, and only that comment."""
+        self.comments("hello", FULL_SUMMARY)
+        code, output, calls = self.check(log)
+        self.assertEqual(code, 1, output)
+        self.assertIn("::error title=No full review::No full review of " + HEAD, output)
+        self.assertIn("Review agents started: " + counts, output)
+        self.assertRegex(calls, r"\Aapi -X PATCH repos/o/r/issues/comments/2 -f body=No full review of " + HEAD + r": this is not a pass\. .*\n\Z")
+
+    def test_a_correct_review_passes(self):
+        for name in ("Agent", "Task"):
+            for agents in (4, 7):
+                self.comments("hello", FULL_SUMMARY)
+                self.assertEqual(self.check(run_log(agents, name=name))[::2], (0, ""))
+
+    def test_a_run_with_no_agents_fails(self):
+        self.assert_withdrawn(run_log(0), "0, finished: 0")
+        self.assert_withdrawn(run_log(3), "3, finished: 3")
+        # other tools, and agents that an agent started, are not review agents
+        self.assert_withdrawn(run_log(7, name="Read"), "0, finished: 0")
+        self.assert_withdrawn(run_log(7, parent="toolu_9"), "0, finished: 0")
+
+    def test_a_run_that_posted_nothing_and_started_no_agents_fails(self):
+        self.assertEqual(self.check(run_log(0))[::2], (1, ""))
+
+    def test_a_run_whose_agents_did_not_all_finish_fails(self):
+        # no result, an error, and the notice of a start in the background
+        for unfinished in (None, {"is_error": True, "tool_use_result": "Error: the agent failed"},
+                           {"tool_use_result": {"status": "async_launched"}}):
+            self.assert_withdrawn(run_log(4, 3, unfinished=unfinished), "4, finished: 3")
+            self.assert_withdrawn(run_log(6, 5, unfinished=unfinished), "6, finished: 5")
+
+    def test_a_result_file_that_cannot_be_read_counts_as_no_agents(self):
+        for log in (None, "not json", "", {"type": "result"}, []):
+            self.assert_withdrawn(log, "0, finished: 0")
+
+    def test_a_full_run_without_a_summary_of_this_head_fails(self):
+        cases = [
+            ((), {}),
+            (("No issues found.",), {}),
+            ((FULL_SUMMARY.replace(HEAD, "c3" * 20),), {}),
+            ((FULL_SUMMARY.replace(HEAD, HEAD[:7]),), {}),
+            ((FULL_SUMMARY.replace("Merge base: ", ""),), {}),
+            ((FULL_SUMMARY,), {"login": "someone[bot]"}),
+        ]
+        for bodies, author in cases:
+            self.comments(*bodies, **author)
+            code, output, calls = self.check(run_log(4))
+            self.assertEqual((code, calls), (1, ""), bodies)
+            self.assertIn("posted no summary that names this head", output)
+
+    def test_a_false_summary_that_cannot_be_replaced_is_reported(self):
+        self.comments(FULL_SUMMARY, FULL_SUMMARY)
+        self.put("patch-exit", "1")
+        code, output, calls = self.check(run_log(0))
+        self.assertEqual((code, calls.count("PATCH")), (1, 2))
+        for number in ("1", "2"):
+            self.assertIn("::error title=Delete this comment::Comment " + number + " is not a review", output)
+
+    def test_an_action_that_did_not_run_passes_only_when_the_pull_request_changes_the_workflow(self):
+        code, output, calls = self.check(None, conclusion="", changes_workflow="true")
+        self.assertEqual((code, calls), (0, ""))
+        self.assertIn("::warning title=Not reviewed::No review of " + HEAD, output)
+        code, output, _ = self.check(None, conclusion="")
+        self.assertEqual(code, 1)
+        self.assertIn("the action did not run", output)
+        # A review that ran, or that failed, gets no exception.
+        self.assertEqual(self.check(run_log(0), changes_workflow="true")[0], 1)
+        self.assertEqual(self.check(None, outcome="failure", conclusion="", changes_workflow="true")[0], 1)
+
+
+class ReviewedHeadWiringTests(unittest.TestCase):
+    """The scripts above are only as good as the values the workflow gives them."""
+
+    def env_of(self, name):
+        return dict(re.findall(r"(?m)^          ([A-Z_]+): (.+)$", step_text(name)))
+
+    def condition_of(self, name):
+        return re.findall(r"(?m)^        if: (.+)$", step_text(name))
+
+    def test_the_job_checks_out_the_head_it_names(self):
+        self.assertIn("\n          ref: ${{ steps.head.outputs.sha }}\n", step_text("Checkout repository"))
+        for name in (DIFF_STEP, CHECK_STEP):
+            env = self.env_of(name)
+            self.assertEqual(env["SHA"], "${{ steps.head.outputs.sha }}")
+            self.assertEqual(env["MERGE_BASE"], "${{ steps.head.outputs.merge_base }}")
+
+    def test_the_steps_run_in_order(self):
+        names = [HEAD_STEP, "Checkout repository", DATA_ONLY_STEP, DIFF_STEP, "Write the review comment guard",
+                 "Run Claude Code Review", CHECK_STEP]
+        order = [TEXT.index("- name: " + name + "\n") for name in names]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn("\n      - name:", TEXT[order[-1]:], "the check must be the last step")
+
+    def test_only_a_skipped_head_leaves_out_the_review_and_its_check(self):
+        self.assertEqual(self.condition_of("Run Claude Code Review"), ["steps.head.outputs.review == 'true'"])
+        # The check runs after a failed review too: a summary can be out by then.
+        self.assertEqual(self.condition_of(CHECK_STEP), ["${{ !cancelled() && steps.head.outputs.review == 'true' }}"])
+        for name in (HEAD_STEP, DIFF_STEP):
+            self.assertEqual(self.condition_of(name), [])
+        self.assertNotRegex(TEXT, r"(?m)^\s+continue-on-error:")
+
+    def test_the_check_reads_the_run_of_the_review_step(self):
+        env = self.env_of(CHECK_STEP)
+        self.assertEqual(env["RESULT_FILE"], "${{ steps.claude-review.outputs.execution_file }}")
+        self.assertEqual(env["CONCLUSION"], "${{ steps.claude-review.outputs.conclusion }}")
+        self.assertEqual(env["OUTCOME"], "${{ steps.claude-review.outcome }}")
+        self.assertEqual(env["CHANGES_WORKFLOW"], "${{ steps.diff.outputs.changes_workflow }}")
+
+    def test_the_guard_and_the_check_use_the_same_number_of_agents(self):
+        guard = re.search(r"const MIN_AGENTS = (\d+);", extract_guard(TEXT)).group(1)
+        self.assertEqual(re.findall(r'"\$started" -ge (\d+)', step_run_block(CHECK_STEP)), [guard])
+
+    def test_the_job_has_no_new_permission(self):
+        block = re.search(r"(?m)^    permissions:\n((?:      .+\n)+)", TEXT).group(1)
+        self.assertEqual(re.findall(r"(?m)^      ([a-z-]+): (\w+)", block),
+                         [("contents", "read"), ("pull-requests", "write"), ("issues", "read"), ("id-token", "write")])
+        self.assertEqual(review_block("additional_permissions").strip(), "contents: read")
 
 
 class ReadPathTests(GuardTestCase):

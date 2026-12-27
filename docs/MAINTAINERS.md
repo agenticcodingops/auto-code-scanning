@@ -96,6 +96,44 @@ The self-tests run inside `ci.yml` rather than behind `paths:` filters, because 
 check whose workflow is filtered out never reports and leaves the pull request pending.
 `release-verify.yml` still runs the scan self-test separately on each release tag.
 
+### The Claude review
+
+`claude-code-review.yml` (job `claude-review`) reviews each head commit of a pull request once and posts one
+summary comment. The comment starts with these two lines, each SHA in full, 40 characters:
+
+```text
+Reviewed head: <SHA of the pull request's head>
+Merge base: <SHA of its merge base with the base branch>
+```
+
+Merge tooling can read the first line to tell which commit was reviewed. The model does not choose these values: the
+workflow reads the live head, checks out that commit, and gives both SHAs to the guard, a hook that sees
+every tool call of the review. The guard refuses the comment command while the summary does not start
+with exactly these lines. A push during a review does not change what is reviewed; its own run reviews the new head.
+
+The review starts at least four review agents, one each for correctness, security, regressions and test coverage.
+After the run, the step *Check that a full review was posted* counts the agents in the run's own result
+file. The job fails with the error *No full review* in two cases:
+
+- **The agents did not do their work:** fewer than four were started, or one that was started did not finish. The
+  guard already refuses a summary before four agents have started. If a summary was posted all the same, the step
+  replaces its text with the reason, so it no longer counts as a review.
+- **The summary is missing:** the agents finished, but no comment by the review app names this head and its merge base.
+
+In both cases, re-run the job. If the log says *Delete this comment*, the false summary could not be
+replaced: delete it by hand first, or the re-run skips the head.
+
+A green check is not always a review. These runs stay green, say why in an annotation, and post nothing:
+
+- *Review skipped*: the pull request is a draft or closed, or this head already has its review. Marking a draft
+  ready starts a review.
+- *Not reviewed*: the pull request changes `claude-code-review.yml` itself. The action does not run then, so use
+  another reviewer.
+
+The job is skipped as a whole for a pull request that a bot opened, and for a push by a bot. The step that saves the diff
+fails when GitHub cannot serve it, for example because it is too large. `tests/python/test_review_comment_guard.py` tests
+the guard and these steps.
+
 ### The release GitHub App
 
 `release.yml` writes with an installation token of the organization's release GitHub
