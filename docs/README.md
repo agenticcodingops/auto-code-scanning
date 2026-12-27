@@ -26,7 +26,7 @@ to day-to-day operation and reference. Each part builds on the one before it.
   installed repository blocks and reports what it should.
 - [Terraform module adoption](TERRAFORM-MODULE-ADOPTION.md): extra steps for a
   repository that publishes a Terraform module.
-- [Examples](../examples/): small working repositories to copy from.
+- [Examples](../examples/): reference files to compare with your own setup.
 
 ## 3. Scanning application code and other clouds
 

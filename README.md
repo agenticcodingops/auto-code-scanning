@@ -4,15 +4,121 @@
 [![Latest release](https://img.shields.io/github/v/release/agenticcodingops/auto-code-scanning?sort=semver)](https://github.com/agenticcodingops/auto-code-scanning/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/github/license/agenticcodingops/auto-code-scanning)](LICENSE)
 
-auto-code-scanning adds security and quality scanning to your repositories from one
-place. It checks Terraform and other infrastructure as code (IaC), C#/.NET,
-TypeScript/JavaScript and SQL with open-source scanners such as Trivy, Checkov, TFLint,
-Gitleaks and Semgrep. Local Git hooks check code before it leaves a developer's machine,
-and GitHub Actions runs the main security scans again on pull requests. One file,
-`scan-config.yaml`, holds each project's settings. The aim is to catch problems early, including
-in code written by AI coding agents, without each repository building its own setup.
+**Ready-made security checks for Terraform, C# and TypeScript repositories.** Add one
+workflow file, and GitHub Actions scans each pull request with open-source tools: Trivy,
+Checkov and TFLint for Terraform, Semgrep for C# and TypeScript, and a Trivy secret scan
+with both. You can also add local Git hooks, which check SQL too, to stop a problem before
+the code leaves your machine. The pull request scan treats code written by people and by
+AI coding agents the same.
 
-> Pin to a released tag (currently `v3.1.7`) or a commit SHA, **never `@main`**. <!-- x-release-please-version -->
+**[Start here: add one file](#start-here-add-one-file)** ·
+[What it does not cover](#what-it-does-not-cover) ·
+[All the guides](docs/README.md)
+
+<p align="center">
+  <img src="docs/images/checkpoints.svg" width="620" alt="Four checkpoints from top to bottom. On your machine, after local setup: when Claude Code edits a file, it is checked for secrets and against C# and TypeScript rules, and the finding goes back to Claude Code. At git commit: secrets, critical Terraform issues, C#, TypeScript and SQL, and a finding blocks the commit. At git push: Checkov, TFLint and a .NET build, and a finding blocks the push. On GitHub, after you add one file, marked Start here: a pull request is scanned for Terraform, C#, TypeScript and secrets, and a blocking finding fails the check. You decide: make the check required, and a failed check stops the merge.">
+</p>
+
+## Start here: add one file
+
+**For Terraform**, save this as `.github/workflows/terraform-scan.yml`. Set
+`cloud-provider` to `aws`, `azure` or `gcp`. Then open a pull request that adds the file.
+There is nothing to install, and the scan needs no repository secret and no other setup
+file.
+
+```yaml
+name: Terraform Security Scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  terraform-scan:
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
+    with:
+      cloud-provider: aws
+```
+
+<details>
+<summary><b>For C# or TypeScript</b>, use this file instead, or add it as well</summary>
+
+Save it as `.github/workflows/code-security-scan.yml`, and keep only the languages you
+use. Keep the two scans in separate files with different names: two calls from one
+workflow can cancel each other.
+
+```yaml
+name: Code Security Scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  code-scan:
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@v3.1.7 # x-release-please-version
+    with:
+      languages: csharp,typescript
+```
+
+By default this scan reports only the Semgrep rules marked `ERROR`, plus CRITICAL and HIGH
+secrets. It posts no pull request comment: read the findings in the job log or in GitHub
+code scanning.
+
+</details>
+
+The Terraform scan writes its result as a comment on the pull request:
+
+<p align="center">
+  <img src="docs/images/pull-request-comment.png" width="496" alt="A pull request comment by the github-actions bot, headed Security Scan Results. Critical 0, high 0, medium 20, low 0. Tools: Trivy, Checkov, tflint. Suppressions applied: 0. Baseline filtered: 0. A closed list named Top findings. Last line: Scan gate passed.">
+</p>
+
+<p align="center"><sub>A real comment from <a href="https://github.com/agenticcodingops/azure-wordpress/pull/230#issuecomment-8075360694">a pull request in azure-wordpress</a>, 25 December 2026. That repository also has other setup files.<br>Medium and low findings are listed but do not fail the check. A critical or high finding does.</sub></p>
+
+### Before you rely on it
+
+- **Old findings count too.** The scan covers files already in the repository, not only
+  your change, so the first run can fail. To look first, add `fail-on-findings: false`
+  under `with:`, and remove it later. A Terraform scan that cannot finish still fails.
+- **A failed check does not stop a merge by itself.** Make the checks
+  [required in branch protection](docs/consumer-repo-setup-guide.md#branch-protection).
+- **Private repository without GitHub code scanning?** Add `upload-sarif: false` under
+  `with:`. The scan and its pass or fail result still work.
+- **Never use `@main`.** Use a release tag (currently `v3.1.7`), and then <!-- x-release-please-version -->
+  [pin the commit](#pin-a-version).
+
+## What it does not cover
+
+- The hosted scans check **Terraform, C# and TypeScript**. SQL is checked only by a local
+  hook. Code in any other programming language gets only the secret scan.
+- Checkov skips every path that contains `examples` or `tests`. Trivy and TFLint still
+  read those files.
+- A pass means that no scanner reported a blocking finding. It does not prove that the
+  code is safe.
+
+## Where to go next
+
+| I want to | Read |
+| --- | --- |
+| Block bad commits and pushes on my machine | [Quick start](docs/QUICK-START-5MIN.md), after the [prerequisites](docs/PREREQUISITES.md) |
+| See the files a finished setup adds | [Examples](examples/) |
+| Change what the scans check or block | [Reusable workflows](docs/REUSABLE-WORKFLOWS.md) |
+| Approve an exception for a finding | [Suppression governance](docs/SUPPRESSION-GOVERNANCE.md) |
+| Fix a blocked commit or a failed scan | [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Read everything in order | [Documentation index](docs/README.md) |
 
 ## What it enforces
 
@@ -36,68 +142,9 @@ Checks run at four enforcement points:
 Local hooks give fast feedback; CI is the backstop. A clean local run does not replace
 the hosted checks.
 
-```mermaid
-flowchart LR
-    dev["Developer / AI agent"]
-    cfg[["scan-config.yaml"]]
-
-    dev --> commit["git commit"]
-    dev --> aiedit["AI edits a file"]
-    commit --> push["git push"]
-    push --> pr["Pull request"]
-
-    commit ==> PC["1 pre-commit hooks"]
-    push   ==> PP["2 pre-push hooks"]
-    aiedit ==> IS["3 in-session agent hooks"]
-    pr     ==> CI["4 CI reusable workflows"]
-
-    CI --> FL["Layer B fix loop<br/>opt-in, label-gated"]
-
-    cfg -.configures.-> PC
-    cfg -.configures.-> PP
-    cfg -.configures.-> IS
-    cfg -.configures.-> CI
-    cfg -.configures.-> FL
-```
-
-## Get started
-
-1. **[Quick start (5 minutes)](docs/QUICK-START-5MIN.md):** the shortest path to a
-   first scanned commit.
-2. **[Prerequisites](docs/PREREQUISITES.md):** the tools to install on Windows, macOS
-   or Linux.
-3. **[Getting started](docs/SETUP-GUIDE.md):** the full setup guide: choosing a tier,
-   Terraform and application repositories, CI permissions, hooks, first scans,
-   exceptions and upgrades.
-4. **[Examples](examples/):** small working repositories to copy from.
-
-### Choose a tier
-
-| Tier | Hooks with `--hooks-runner pre-commit` | Fix loop |
-| --- | --- | --- |
-| **starter** | Trivy secrets, file hygiene, `terraform fmt` | off |
-| **standard** (recommended) | adds Gitleaks, CRITICAL IaC, TFLint, `terraform validate` | off |
-| **strict** | adds full IaC, strict Checkov, suppression validation | on in `scan-config.yaml`; still needs setup with `--enable-fix-loop`, secrets and a trigger |
-
-Lefthook, the default runner, installs the same hooks, application-code hooks
-included, for every tier. A tier does not change CI thresholds. See
-[tier selection](docs/SETUP-GUIDE.md#2-choose-a-tier-and-runner) and the
-[tier upgrade guide](docs/TIER-UPGRADE-GUIDE.md).
-
-### Pin a version
-
-Pinning is a two-step story:
-
-1. The shipped templates pin the current release **tag**:
-   for example `uses: …/reusable-scan.yml@v3.1.7` in a caller workflow and <!-- x-release-please-version -->
-   `rev: v3.1.7` in a pre-commit configuration. <!-- x-release-please-version -->
-2. After setup, replace each tag with the full 40-character **commit SHA** that tag
-   points to, and pass the same SHA as `scanning-repo-ref` (or `scanning_repo_ref` for
-   the fix loop). A SHA cannot be moved; a tag could be.
-
-[VERSION-PINNING](docs/VERSION-PINNING.md) shows how to find the SHA and how to upgrade.
-Only exact version tags such as `v3.1.7` are published. There is no floating major tag <!-- x-release-please-version -->
-such as `v3`, so `@v3` does not resolve.
+A full setup keeps each project's settings in one file, `scan-config.yaml`: languages,
+build commands, exceptions and the fix loop. [How it works, with
+diagrams](docs/site/how-it-works.md) shows both layers in detail.
 
 ## How it works
 
@@ -111,6 +158,26 @@ detects the operating system and runs the right implementation (`.ps1` on Window
 exact commits being pushed. Setup errors and incomplete scans block rather than pass.
 See the [hook reference](docs/HOOK-REFERENCE.md) and its
 [exit-code contract](docs/HOOK-REFERENCE.md#exit-code-contract).
+
+To install the hooks, follow the [quick start](docs/QUICK-START-5MIN.md) or the full
+[setup guide](docs/SETUP-GUIDE.md).
+
+> **Commit your changes before you run setup.** It replaces `lefthook.yml`, `hooks/`,
+> `schemas/`, shared `scripts/` and scanner policy files without asking. It also replaces
+> the two workflow files above if you saved them under those names.
+
+#### Choose a tier
+
+| Tier | Hooks with `--hooks-runner pre-commit` | Fix loop |
+| --- | --- | --- |
+| **starter** | Trivy secrets, file hygiene, `terraform fmt` | off |
+| **standard** (recommended) | adds Gitleaks, CRITICAL IaC, TFLint, `terraform validate` | off |
+| **strict** | adds full IaC, strict Checkov, suppression validation | on in `scan-config.yaml`; still needs setup with `--enable-fix-loop`, secrets and a trigger |
+
+Lefthook, the default runner, installs the same hooks, application-code hooks
+included, for every tier. A tier does not change CI thresholds. See
+[tier selection](docs/SETUP-GUIDE.md#2-choose-a-tier-and-runner) and the
+[tier upgrade guide](docs/TIER-UPGRADE-GUIDE.md).
 
 ### CI workflows
 
@@ -153,13 +220,28 @@ release. To upgrade, move every pin together and copy the files again. Scanner r
 and first-run caches can still need network access. When you upgrade across releases,
 read [consumer migration](docs/CONSUMER-MIGRATION.md) and the [changelog](CHANGELOG.md).
 
-## Documentation
+## Pin a version
 
-The [documentation index](docs/README.md) lists every guide in reading order, from
-the overview to day-to-day operation and reference. What changed in each release is in
-the [changelog](CHANGELOG.md).
+Pinning is a two-step story:
+
+1. The files above and the shipped templates pin the current release **tag**:
+   for example `uses: …/reusable-scan.yml@v3.1.7` in a caller workflow and <!-- x-release-please-version -->
+   `rev: v3.1.7` in a pre-commit configuration. <!-- x-release-please-version -->
+2. After setup, replace each tag with the full 40-character **commit SHA** that tag
+   points to, and pass the same SHA as `scanning-repo-ref` (or `scanning_repo_ref` for
+   the fix loop). A SHA cannot be moved; a tag could be. In the Terraform file above, add
+   `scanning-repo-ref: <the same SHA>` under `with:`. The C# and TypeScript file has no
+   such input.
+
+[VERSION-PINNING](docs/VERSION-PINNING.md) shows how to find the SHA and how to upgrade.
+What changed in each release is in the [changelog](CHANGELOG.md).
+Only exact version tags such as `v3.1.7` are published. There is no floating major tag <!-- x-release-please-version -->
+such as `v3`, so `@v3` does not resolve.
 
 ## Repository structure
+
+<details>
+<summary>Show the folders</summary>
 
 ```text
 auto-code-scanning/
@@ -175,6 +257,8 @@ auto-code-scanning/
 ├── docs/                           # documentation (start with docs/README.md)
 └── archive/                        # historical material, not maintained
 ```
+
+</details>
 
 ## Contributing, security and license
 
