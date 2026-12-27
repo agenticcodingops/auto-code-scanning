@@ -6,7 +6,7 @@ to day-to-day operation and reference. Each part builds on the one before it.
 ## 1. What it is and how it works
 
 - [Project overview](../README.md): what the platform does, its two layers and four
-  enforcement points, and where to start.
+  checkpoints, and where to start.
 - [Architecture](ARCHITECTURE.md): how the hooks, reusable workflows, templates and
   configuration fit together, with diagrams.
 - [Security model](SECURITY-MODEL.md): the threats the platform defends against,
@@ -26,7 +26,7 @@ to day-to-day operation and reference. Each part builds on the one before it.
   installed repository blocks and reports what it should.
 - [Terraform module adoption](TERRAFORM-MODULE-ADOPTION.md): extra steps for a
   repository that publishes a Terraform module.
-- [Examples](../examples/): small working repositories to copy from.
+- [Examples](../examples/): reference files to compare with your own setup.
 
 ## 3. Scanning application code and other clouds
 
