@@ -4,27 +4,29 @@
 [![Latest release](https://img.shields.io/github/v/release/agenticcodingops/auto-code-scanning?sort=semver)](https://github.com/agenticcodingops/auto-code-scanning/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/github/license/agenticcodingops/auto-code-scanning)](LICENSE)
 
-**Ready-made security checks for Terraform, C# and TypeScript repositories.** Add one
-workflow file, and GitHub Actions scans each pull request with open-source tools: Trivy,
-Checkov and TFLint for Terraform, Semgrep for C# and TypeScript, and a Trivy secret scan
-with both. You can also add local Git hooks, which check SQL too, to stop a problem before
-the code leaves your machine. The pull request scan treats code written by people and by
-AI coding agents the same.
+**Ready-made security checks for Terraform, C# and TypeScript/JavaScript repositories.**
+Add the one workflow file that fits your code, and GitHub Actions scans each pull request
+with open-source tools: Trivy, Checkov and TFLint for Terraform, Semgrep for C# and
+TypeScript/JavaScript, and a Trivy secret scan with both. You can also add local Git
+hooks, which check SQL too, to stop a problem before the code leaves your machine.
 
 **[Start here: add one file](#start-here-add-one-file)** ·
 [What it does not cover](#what-it-does-not-cover) ·
 [All the guides](docs/README.md)
 
 <p align="center">
-  <img src="docs/images/checkpoints.svg" width="620" alt="Four checkpoints from top to bottom. On your machine, after local setup: when Claude Code edits a file, it is checked for secrets and against C# and TypeScript rules, and the finding goes back to Claude Code. At git commit: secrets, critical Terraform issues, C#, TypeScript and SQL, and a finding blocks the commit. At git push: Checkov, TFLint and a .NET build, and a finding blocks the push. On GitHub, after you add one file, marked Start here: a pull request is scanned for Terraform, C#, TypeScript and secrets, and a blocking finding fails the check. You decide: make the check required, and a failed check stops the merge.">
+  <img src="docs/images/checkpoints.svg" width="520" alt="Four checkpoints from top to bottom. On your machine, optional and set up later: when Claude Code edits a file, it is checked for secrets and against C# and TypeScript rules, and Claude Code gets the finding. At git commit: secrets, critical Terraform issues, C#, TypeScript and SQL, and a finding blocks the commit. At git push: Terraform with Checkov and TFLint, and a .NET build, and a finding blocks the push. On GitHub, after you add one file, marked Start here: a pull request is scanned for Terraform, or for C# and TypeScript, with a secret scan in both cases, and a blocking finding fails the check. You decide: make the check required, and a failed check stops the merge.">
 </p>
 
 ## Start here: add one file
 
+Pick the file for your code: **Terraform** is shown first, and **C# or
+TypeScript/JavaScript** opens just below it.
+
 **For Terraform**, save this as `.github/workflows/terraform-scan.yml`. Set
 `cloud-provider` to `aws`, `azure` or `gcp`. Then open a pull request that adds the file.
 There is nothing to install, and the scan needs no repository secret and no other setup
-file.
+file. You can delete the comment after the version number.
 
 ```yaml
 name: Terraform Security Scan
@@ -48,10 +50,10 @@ jobs:
 ```
 
 <details>
-<summary><b>For C# or TypeScript</b>, use this file instead, or add it as well</summary>
+<summary><b>For C# or TypeScript/JavaScript</b>, use this file instead, or add it as well</summary>
 
 Save it as `.github/workflows/code-security-scan.yml`, and keep only the languages you
-use. Keep the two scans in separate files with different names: two calls from one
+use (`typescript` also covers JavaScript). Keep the two scans in separate files with different names: two calls from one
 workflow can cancel each other.
 
 ```yaml
@@ -80,19 +82,26 @@ code scanning.
 
 </details>
 
-The Terraform scan writes its result as a comment on the pull request:
+The Terraform scan writes its result as a comment on the pull request. A critical or high
+finding fails the check; medium and low findings do not. By default Trivy reports only
+critical and high, and the comment lists up to 20 findings.
 
 <p align="center">
-  <img src="docs/images/pull-request-comment.png" width="496" alt="A pull request comment by the github-actions bot, headed Security Scan Results. Critical 0, high 0, medium 20, low 0. Tools: Trivy, Checkov, tflint. Suppressions applied: 0. Baseline filtered: 0. A closed list named Top findings. Last line: Scan gate passed.">
+  <img src="docs/images/pull-request-comment.png" width="520" alt="The top of a pull request comment by the github-actions bot, headed Security Scan Results. Critical 0, high 0, medium 20, low 0. Tools: Trivy, Checkov, tflint. Suppressions applied: 0. Baseline filtered: 0. Below, the opened Top findings list, with a File and a Rule column. Its first five rows: main.tf, outputs.tf and variables.tf, each with terraform_standard_module_structure; versions.tf with terraform_required_version; modules/database/main.tf with azurerm_resources_missing_prevent_destroy. The picture ends there.">
 </p>
 
-<p align="center"><sub>A real comment from <a href="https://github.com/agenticcodingops/azure-wordpress/pull/230#issuecomment-8075360694">a pull request in azure-wordpress</a>, 25 December 2026. That repository also has other setup files.<br>Medium and low findings are listed but do not fail the check. A critical or high finding does.</sub></p>
+A real comment from [a pull request in
+azure-wordpress](https://github.com/agenticcodingops/azure-wordpress/pull/230#issuecomment-8075360694),
+25 December 2026, cropped: the list has more rows and columns. That repository uses a
+fuller setup, but the comment has the same format.
 
 ### Before you rely on it
 
 - **Old findings count too.** The scan covers files already in the repository, not only
   your change, so the first run can fail. To look first, add `fail-on-findings: false`
   under `with:`, and remove it later. A Terraform scan that cannot finish still fails.
+  In the C# and TypeScript file, this setting also removes the findings from the job log,
+  so use it there only if you can read them in GitHub code scanning.
 - **A failed check does not stop a merge by itself.** Make the checks
   [required in branch protection](docs/consumer-repo-setup-guide.md#branch-protection).
 - **Private repository without GitHub code scanning?** Add `upload-sarif: false` under
@@ -102,10 +111,15 @@ The Terraform scan writes its result as a comment on the pull request:
 
 ## What it does not cover
 
-- The hosted scans check **Terraform, C# and TypeScript**. SQL is checked only by a local
-  hook. Code in any other programming language gets only the secret scan.
-- Checkov skips every path that contains `examples` or `tests`. Trivy and TFLint still
-  read those files.
+- The hosted scans check **Terraform, C# and TypeScript/JavaScript**. The Terraform scan
+  also checks other infrastructure files that Trivy recognises, such as Dockerfiles and
+  Kubernetes manifests. SQL is checked only by a local hook. Code in any other
+  programming language gets only the secret scan.
+- **Test and example folders get fewer checks.** Checkov skips every path that contains
+  `examples` or `tests`, and Semgrep skips folders named `test` or `tests` by default.
+  Trivy's Terraform checks and TFLint still read those files.
+- **The secret scan has gaps.** Trivy skips most test and example paths, and Markdown
+  files, so a secret there can go unreported.
 - A pass means that no scanner reported a blocking finding. It does not prove that the
   code is safe.
 
@@ -130,20 +144,20 @@ The platform has two layers:
   an AI agent proposes a minimal fix. Separate jobs build it without secrets and check
   it before anything is pushed.
 
-Checks run at four enforcement points:
+The same four checkpoints as in the picture, in more detail:
 
-| # | Enforcement point | When it runs | What it does |
-| --- | --- | --- | --- |
-| 1 | **pre-commit hooks** | every `git commit` | Scans the staged changes. Findings and incomplete scans block the commit by default. |
-| 2 | **pre-push hooks** | every `git push` | Runs deeper checks (for example Checkov, TFLint, a .NET build) on the exact commits being pushed. |
-| 3 | **in-session agent hooks** | each file an AI agent edits | Claude Code hooks from `templates/claude/` scan the edit so the agent can fix it before it says it is done. |
-| 4 | **CI reusable workflows** | pull requests, and pushes to `main` | The authoritative check: uploads SARIF reports to code scanning, comments on the PR (Terraform only) and fails the check on blocking findings. |
+| Checkpoint | What it does |
+| --- | --- |
+| **Claude Code edits a file** (in-session hooks) | Hooks from `templates/claude/` scan the edit, so that the agent can fix it before it says it is done. |
+| **`git commit`** (pre-commit hooks) | Scans the staged changes. Findings and incomplete scans block the commit by default. |
+| **`git push`** (pre-push hooks) | Runs deeper checks (for example Checkov, TFLint, a .NET build) on the exact commits being pushed. |
+| **Pull request**, and each push to `main` (CI reusable workflows) | The authoritative check: uploads SARIF reports to code scanning, comments on the PR (Terraform only) and fails the check on blocking findings. |
 
 Local hooks give fast feedback; CI is the backstop. A clean local run does not replace
-the hosted checks.
+the hosted checks. CI treats code written by people and by AI coding agents the same.
 
 A full setup keeps each project's settings in one file, `scan-config.yaml`: languages,
-build commands, exceptions and the fix loop. [How it works, with
+build settings, the path of the exceptions file and the fix loop. [How it works, with
 diagrams](docs/site/how-it-works.md) shows both layers in detail.
 
 ## How it works
