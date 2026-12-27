@@ -159,8 +159,8 @@ After the run, the step *Check that a full review was posted* counts the agents 
 file.
 
 **Inline comments** are posted during the review (`classify_inline_comments: "false"`). By default the action would hold them
-and post them after the review, where one that GitHub refuses is only logged. Now the model sees the refusal, posts the comment
-again, and, if that fails too, writes the finding in the summary. Nothing checks that it did.
+and post them after the review, where one that GitHub refuses is only logged. Now the model sees the refusal. It is told to post
+the comment once more and, if that fails too, to write the finding in the summary. Nothing checks that it does.
 
 **What the check does not prove.** The job counts the agents that were started and that finished. It does not prove which
 topic each one covered: four agents that all looked at correctness would pass. It also does not prove that an agent read
