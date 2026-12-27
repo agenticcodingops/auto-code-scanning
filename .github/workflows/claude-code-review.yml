@@ -206,8 +206,7 @@ jobs:
       # claude[bot], and only a comment by github-actions[bot] counts as the record.
       #
       # An inline comment must name the head under review in commit_id. Without it the action uses the pull request's
-      # live head, both when it posts at once and when it posts a buffered comment after the run, so after a push a
-      # finding would land on code that nobody reviewed.
+      # live head, so after a push a finding would land on code that nobody reviewed.
       - name: Write the review comment guard
         run: |
           cat > "$RUNNER_TEMP/review-comment-guard.js" <<'GUARD'
@@ -524,6 +523,9 @@ jobs:
         uses: anthropics/claude-code-action@8cf3482550831fb35a4fc3fbf7ca139cf8028b4c  # v1.0.233
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Post each inline comment at once, so the model sees it when GitHub refuses one. By default the action holds them
+          # and posts them after the run, where a refused comment is only logged.
+          classify_inline_comments: "false"
           # The review's sub-agents must run in the foreground. When the plugin starts one
           # in the background, the main agent ends its turn to wait for it, and that ends
           # the run: green, nothing posted. This repository's #12 showed it (issue #9, run
@@ -588,6 +590,8 @@ jobs:
             Read saved tool output with the Read tool, never with shell commands.
             Post inline comments only with the mcp__github_inline_comment__create_inline_comment tool, never with gh api,
             and always pass commit_id with exactly the value ${{ steps.head.outputs.sha }}; a call without it is refused.
+            When GitHub refuses a comment, correct its path or line and post it once more; if that fails too, write the whole
+            finding in the summary comment.
             To post the summary comment, first write the body to ${{ github.workspace }}/.review-summary.md with the Write tool,
             then run exactly `gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file ${{ github.workspace }}/.review-summary.md`,
             with no other flags and no other file;
@@ -631,7 +635,7 @@ jobs:
       # not an error and not the notice of a background start. The job fails when
       # - fewer than four review agents were started (the number in the guard),
       # - an agent that was started did not finish,
-      # - the review action did not end with the conclusion `success`, or its step failed: findings may be missing, or
+      # - the review action did not end with the conclusion `success`, or its step failed: the review may be incomplete, or
       # - the review app posted no summary that names this head and this merge base.
       # Every summary of this head is then replaced by the reason, also one that names another merge base. If it stayed,
       # a merge check could count it as a review.

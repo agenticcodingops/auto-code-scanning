@@ -145,9 +145,10 @@ Limits of the record:
 
 - A merge check may count a summary by its first line alone. An issues line only decides whether the review is clean. So
   between the summary and the last step a summary can count that no job has checked. The last step also runs after a
-  cancel and then replaces the summary of a review that did not finish. Only a run that is stopped by force, or that loses
-  its runner, can leave one behind. The merge check should also ask for a green `claude-review` job on that head. To
-  clear such a summary, re-run the job.
+  cancel and then replaces the summary of a review that did not finish. Only a run that is stopped by force or loses its
+  runner, or one that cannot replace the text, can leave one behind. The merge check should also ask for a green
+  `claude-review` job on that head. To clear such a summary, re-run the job. If the job named the comment in *Delete this
+  comment*, delete it by hand first.
 - Every workflow of the repository that can write to pull requests posts as `github-actions[bot]`. Someone who can change
   a workflow on a branch can post an exact copy of the record. That can make the job skip a head that has a summary by
   `claude[bot]`, and a skipped job is green, so a merge check that asks for a green job does not notice it. It cannot
@@ -156,6 +157,10 @@ Limits of the record:
 The review starts at least four review agents, one each for correctness, security, regressions and test coverage.
 After the run, the step *Check that a full review was posted* counts the agents in the run's own result
 file.
+
+**Inline comments** are posted during the review (`classify_inline_comments: "false"`). By default the action would hold them
+and post them after the review, where one that GitHub refuses is only logged. Now the model sees the refusal, posts the comment
+again, and, if that fails too, writes the finding in the summary. Nothing checks that it did.
 
 **What the check does not prove.** The job counts the agents that were started and that finished. It does not prove which
 topic each one covered: four agents that all looked at correctness would pass. It also does not prove that an agent read
@@ -166,7 +171,7 @@ The job fails with the error *No full review* in these cases:
 
 - **The agents did not do their work:** fewer than four were started, or one that was started did not finish. The
   guard already refuses a summary before four agents have started.
-- **The review action did not end well:** its conclusion is not `success`, or its step failed. Findings may be missing.
+- **The review action did not end well:** its conclusion is not `success`, or its step failed. The review may be incomplete.
   With no conclusion at all, the action did not run, or it ended with an error: read the log of the step *Run Claude Code
   Review*. If the workflow validation failed, update the branch from the default branch, because a re-run uses the old
   file again.

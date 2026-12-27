@@ -233,6 +233,11 @@ class WorkflowWiringTests(unittest.TestCase):
         # version, and a tool added later would not be on any list. The guard blocks what it does not know.
         self.assertEqual(self.hook_entry()["matcher"], "*")
 
+    def test_inline_comments_are_posted_during_the_run(self):
+        # By default the action holds them and posts them after the run, where a comment that GitHub refuses is only logged.
+        self.assertEqual(re.findall(r"(?m)^ +classify_inline_comments: (\S+)", TEXT), ['"false"'])
+        self.assertRegex(TEXT, r"if that fails too, write the whole\s+finding in the summary comment")
+
     def test_the_matcher_and_the_guard_command_are_on_the_same_entry(self):
         entry = self.hook_entry()
         self.assertEqual(set(entry), {"matcher", "hooks"})
