@@ -151,6 +151,9 @@ A green check is not always a review. These runs stay green, say why in an annot
 - *Not reviewed*: the pull request changes `claude-code-review.yml` itself. The action does not run then, so use
   another reviewer.
 
+A review that someone requests by mentioning Claude in a comment comes from `claude.yml`, not from this workflow. It has none
+of the lines above and no job checks it, so merge tooling that looks for them does not count it.
+
 The job is skipped as a whole for a pull request that a bot opened, and for a push by a bot. The step that saves the diff
 fails when GitHub cannot serve it, for example because it is too large. `tests/python/test_review_comment_guard.py` tests
 the guard and these steps.
