@@ -88,6 +88,16 @@ def test_a_run_with_every_file_excluded_is_not_called_a_pass(run, hook, language
     assert 'nothing was scanned' in output and 'PASS' not in output
 
 
+def test_a_control_character_in_an_excluded_name_is_replaced_and_other_letters_are_kept(run):
+    names = ['gen/a\u0085b\u009bc.cs', 'gen/\u00c0\u00e9\u4e00.cs']
+    result, output, scanned = run('semgrep-csharp', names, exclude('csharp', 'gen/**'))
+    assert (result.returncode, scanned) == (0, None), output
+    assert 'NOT SCANNED: gen/a?b?c.cs ' in output
+    assert '\u0085' not in output and '\u009b' not in output
+    if 'pwsh' not in str(result.args[0]).lower():  # pwsh writes the console code page on Windows
+        assert f'NOT SCANNED: {names[1]} ' in output
+
+
 def test_a_finding_beside_an_excluded_file_blocks(run):
     result, output, scanned = run('semgrep-csharp', ['gen/a.cs', 'b.cs'], exclude('csharp', 'gen/*'),
                                   {'results': [FINDING], 'errors': []})

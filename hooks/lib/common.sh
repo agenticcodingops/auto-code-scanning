@@ -445,6 +445,14 @@ get_staged_files() {
     rm -f -- "$listing"
 }
 
+# Print a file name with every control character shown as `?`. In UTF-8 the characters U+0080 to U+009F are
+# the byte C2 and one byte from 80 to 9F; replacing that byte alone would damage ordinary names.
+printable_name() {
+    local LC_ALL=C name="$1"
+    name="${name//[[:cntrl:]]/?}"
+    printf '%s' "${name//$'\xc2'[$'\x80'-$'\x9f']/?}"
+}
+
 # Print the staged files Semgrep must scan: get_staged_files without the files that
 # languages.<name>.semgrep_hook_exclude names. Each excluded file is logged, and
 # SEMGREP_EXCLUDED holds their number.
@@ -465,7 +473,7 @@ get_semgrep_staged_files() {
         if [[ "$positions" == *" $index "* ]]; then
             SEMGREP_EXCLUDED=$((SEMGREP_EXCLUDED + 1))
             # stdout carries the selected paths.
-            hook_log "NOT SCANNED: ${path//[[:cntrl:]]/?} (excluded by languages.${language}.semgrep_hook_exclude)" >&2
+            hook_log "NOT SCANNED: $(printable_name "$path") (excluded by languages.${language}.semgrep_hook_exclude)" >&2
         else
             printf '%s\0' "$path"
         fi
