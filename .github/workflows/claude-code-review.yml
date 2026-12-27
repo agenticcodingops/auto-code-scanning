@@ -50,7 +50,8 @@ jobs:
       #   that ended before the check, for example because it was cancelled, or names another merge base. Runs of one
       #   pull request do not overlap, so no run is still working on it. Its text is replaced, because a merge check
       #   may count a summary by its first line alone, and so that this run's own check cannot take it for its own
-      #   summary. The head is then reviewed again. If a text cannot be replaced, the job fails and names the comment.
+      #   summary. A recorded summary beside it is replaced too, for the same reasons. The head is then reviewed again.
+      #   If a text cannot be replaced, the job fails and names the comment.
       # - A closed pull request, a draft (marking it ready starts a run) and a head already reviewed are skipped:
       #   the job stays green, says why, and posts nothing.
       # Each SHA must be 40 hex characters before anything uses it. A failed read fails the job.
@@ -78,16 +79,20 @@ jobs:
             skip="the pull request is a draft"
           else
             # Each summary of this head as id:true, or as id:false when its second line is not this merge base.
+            # shellcheck disable=SC2016 # $lines is a jq variable.
             named=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[] | select(.user.type == "Bot" and .user.login == "claude[bot]") | (.body | split("\n") | map(rtrimstr("\r"))) as $lines | select($lines[0] == "Reviewed head: " + env.SHA) | "\(.id):\($lines[1] == "Merge base: " + env.MERGE_BASE)"')
             # The ids in the record of this head. \A and \z, because ^ and $ can match at a line break.
+            # shellcheck disable=SC2016 # $start is a jq variable.
             checked=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '(env.RECORD + "\n\nCommit: " + env.SHA + "\nSummary comments: ") as $start | .[] | select(.user.type == "Bot" and .user.login == "github-actions[bot]") | .body | gsub("\r\n"; "\n") | select(startswith($start)) | ltrimstr($start) | select(test("\\A[0-9]+( [0-9]+)*\\z"))')
             if [ -n "$named" ]; then skip="this head already has its review"; fi
             for summary in $named; do
+              if ! [[ "$summary" == *:true && " ${checked//$'\n'/ } " == *" ${summary%:*} "* ]]; then skip=""; fi
+            done
+            if [ -n "$skip" ]; then named=""; fi
+            for summary in $named; do
               id=${summary%:*}
-              if [[ "$summary" == *:true && " ${checked//$'\n'/ } " == *" $id "* ]]; then continue; fi
-              skip=""
-              if ! gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="No full review of $SHA: this is not a pass. The job has no record that it checked this summary for the current merge base, so the text was removed and the head is reviewed again." > /dev/null; then
-                echo "::error title=Delete this comment::Comment $id is a summary that the job has no record of checking, and it could not be replaced. Delete it by hand, then re-run this job."
+              if ! gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="No full review of $SHA: this is not a pass. The job has no record that it checked every summary of this head for the current merge base, so their texts were removed and the head is reviewed again." > /dev/null; then
+                echo "::error title=Delete this comment::Comment $id is a summary that must go before the head is reviewed again, and it could not be replaced. Delete it by hand, then re-run this job."
                 exit 1
               fi
             done
@@ -657,6 +662,7 @@ jobs:
         run: |
           set -euo pipefail
           # Each summary of this head as id:true, or as id:false when its second line is not this merge base.
+          # shellcheck disable=SC2016 # $lines is a jq variable.
           if ! named=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[] | select(.user.type == "Bot" and .user.login == "claude[bot]") | (.body | split("\n") | map(rtrimstr("\r"))) as $lines | select($lines[0] == "Reviewed head: " + env.SHA) | "\(.id):\($lines[1] == "Merge base: " + env.MERGE_BASE)"'); then
             echo "::error title=Review not checked::The comments of this pull request could not be read, so a summary of $SHA may be there that no job has checked: it is not a pass. Re-run this job to review the head again."
             exit 1

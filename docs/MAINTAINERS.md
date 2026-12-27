@@ -131,13 +131,13 @@ by hand either. The job replaces the text of a summary that passed the check onl
 - **No record covers it:** the pull request went back to an earlier commit and the record names the newer one, or the
   record could not be written or was deleted.
 - **It is for another diff:** the pull request now has another merge base.
-- **A later review of the same head failed:** another summary of this head did not count, so the job reviewed the head
-  again, and that review was not complete.
+- **Another summary of the same head does not count:** the job then replaces all of them before it reviews the head
+  again, so an old summary never stands in for the new review.
 
 A later run skips the head only when every summary by `claude[bot]` that names it also names the current merge base and
-is in the record. The record counts only if its author is right, its whole text matches and it names this head. Any other
-summary of this head is replaced by a text that says it is not a pass, and the head is reviewed again. Such a summary
-comes, for example, from a run that was stopped by force before the check, from a time when the pull request had another base
+is in the record. The record counts only if its author is right, its whole text matches and it names this head. Otherwise
+the text of every summary of this head is replaced by one that says it is not a pass, and the head is reviewed again. A
+summary that does not count comes, for example, from a run that was stopped by force before the check, from a time when the pull request had another base
 branch, or from before the record was added. If a pull request goes back to an earlier commit, the record names the newer
 one, so the earlier commit is reviewed again too.
 
@@ -150,7 +150,8 @@ Limits of the record:
   clear such a summary, re-run the job.
 - Every workflow of the repository that can write to pull requests posts as `github-actions[bot]`. Someone who can change
   a workflow on a branch can post an exact copy of the record. That can make the job skip a head that has a summary by
-  `claude[bot]`; it cannot create a review.
+  `claude[bot]`, and a skipped job is green, so a merge check that asks for a green job does not notice it. It cannot
+  create a review. Protect this with review of workflow changes and with who may push.
 
 The review starts at least four review agents, one each for correctness, security, regressions and test coverage.
 After the run, the step *Check that a full review was posted* counts the agents in the run's own result
@@ -174,7 +175,7 @@ The job fails with the error *No full review* in these cases:
 The step then replaces the text of every summary of this head with the reason, so none of them counts as a review, and
 writes no record. Re-run the job to try again. These errors need more than that, or mean something else:
 
-- *Delete this comment*: a summary that is not a checked review could not be replaced. Delete the comment that the error
+- *Delete this comment*: a summary that must not count any more could not be replaced. Delete the comment that the error
   names by hand, then re-run the job.
 - *Review not recorded*: the review in the named comment was complete, but the record could not be written. Re-run the
   job, which reviews the head again.

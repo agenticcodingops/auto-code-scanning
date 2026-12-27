@@ -884,10 +884,10 @@ class HeadStepTests(JobStepTestCase):
         for notes in ([(JOB, record(1, 2))], [(JOB, record(1)), (JOB, record(2))]):
             self.comments(FULL_SUMMARY, FULL_SUMMARY, *notes)
             self.skipped("this head already has its review")
-        # The recorded one passed the check, so it is not edited.
-        for checked, other in ((1, 2), (2, 1)):
+        # The recorded one goes too: the last step could take it for the summary of the new review, also when that posted none.
+        for checked in (1, 2):
             self.comments(FULL_SUMMARY, FULL_SUMMARY, (JOB, record(checked)))
-            self.replaced(other)
+            self.replaced(1, 2)
 
     def test_a_summary_of_this_head_with_another_merge_base_is_replaced(self):
         # A merge check may count it by its first line alone, and it is no review of this diff, recorded or not.
@@ -896,7 +896,7 @@ class HeadStepTests(JobStepTestCase):
             self.comments(text)
             self.replaced(1)
             self.comments(text, FULL_SUMMARY, (JOB, record(1, 2)))
-            self.replaced(1)
+            self.replaced(1, 2)
 
     def test_an_unchecked_summary_that_cannot_be_replaced_fails_the_job(self):
         # Left in place, it would pass for the summary of the run that follows.
