@@ -113,43 +113,85 @@ with exactly these lines. It also refuses an inline comment whose `commit_id` is
 otherwise put the comment on the newest commit. A push during a review does not change which commit is checked out and
 named; its own run reviews the new head.
 
-After a full review, the last step of the job adds this line to the end of the summary:
+**The record.** The summary is posted before the job has checked the run. After a full review, the last step writes down
+which summaries it has checked, in a comment of its own by the job token (`github-actions[bot]`, type Bot). There is one
+such comment per pull request, and later runs update it:
 
 ```text
-Job check: passed
+Note from the review job, not a review: the job has checked the run behind the summary comment named below, so a re-run does not review this commit again.
+
+Commit: <SHA of the reviewed head>
+Summary comments: <comment ids, with a space between them>
 ```
 
-The summary is posted before the job has checked the run, so a summary without that line is not a finished review,
-even if its first two lines are correct. The review itself may not write the line. A later run skips the head only when the
-line is there. If a run is cancelled before the check, the summary stays without it until the next run for that head
-replaces its text and reviews the head again: re-run the job.
+The job does not edit a summary to show that it passed the check. GitHub would show `github-actions[bot]` as its editor,
+and a merge check that refuses a review edited by another account would refuse every good review (#230). Do not edit one
+by hand either. The job replaces the text of a summary that passed the check only when that summary no longer counts:
+
+- **No record covers it:** the pull request went back to an earlier commit and the record names the newer one, or the
+  record could not be written or was deleted.
+- **It is for another diff:** the pull request now has another merge base.
+- **Another summary of the same head does not count:** the job then replaces all of them before it reviews the head
+  again, so an old summary never stands in for the new review.
+
+A later run skips the head only when every summary by `claude[bot]` that names it also names the current merge base and
+is in the record. The record counts only if its author is right, its whole text matches and it names this head. Otherwise
+the text of every summary of this head is replaced by one that says it is not a pass, and the head is reviewed again. A
+summary that does not count comes, for example, from a run that was stopped by force before the check, from a time when the pull request had another base
+branch, or from before the record was added. If a pull request goes back to an earlier commit, the record names the newer
+one, so the earlier commit is reviewed again too.
+
+Limits of the record:
+
+- A merge check may count a summary by its first line alone. An issues line only decides whether the review is clean. So
+  between the summary and the last step a summary can count that no job has checked. The last step also runs after a
+  cancel and then replaces the summary of a review that did not finish. Only a run that is stopped by force or loses its
+  runner, or one that cannot replace the text, can leave one behind. The merge check should also ask for a green
+  `claude-review` job on that head. To clear such a summary, re-run the job. If the job named the comment in *Delete this
+  comment*, delete it by hand first.
+- Every workflow of the repository that can write to pull requests posts as `github-actions[bot]`. Someone who can change
+  a workflow on a branch can post an exact copy of the record. That can make the job skip a head that has a summary by
+  `claude[bot]`, and a skipped job is green, so a merge check that asks for a green job does not notice it. It cannot
+  create a review. Protect this with review of workflow changes and with who may push.
 
 The review starts at least four review agents, one each for correctness, security, regressions and test coverage.
 After the run, the step *Check that a full review was posted* counts the agents in the run's own result
 file.
+
+**Inline comments** are posted during the review (`classify_inline_comments: "false"`). By default the action would hold them
+and post them after the review, where one that GitHub refuses is only logged. Now the model sees the refusal. It is told to post
+the comment once more and, if that fails too, to write the finding in the summary. Nothing checks that it does.
 
 **What the check does not prove.** The job counts the agents that were started and that finished. It does not prove which
 topic each one covered: four agents that all looked at correctness would pass. It also does not prove that an agent read
 the saved diff of the named commit. The prompt asks for that, but `gh pr diff`, which shows the live head, stays allowed,
 so after a push during the review an agent can have read newer code.
 
-The job fails with the error *No full review* in two cases:
+The job fails with the error *No full review* in these cases:
 
 - **The agents did not do their work:** fewer than four were started, or one that was started did not finish. The
-  guard already refuses a summary before four agents have started. If a summary was posted all the same, the step
-  replaces its text with the reason, so it no longer counts as a review.
-- **The summary is missing:** the agents finished, but no comment by the review app names this head and its merge base.
+  guard already refuses a summary before four agents have started.
+- **The review action did not end well:** its conclusion is not `success`, or its step failed. The review may be incomplete.
+  With no conclusion at all, the action did not run, or it ended with an error: read the log of the step *Run Claude Code
+  Review*. If the workflow validation failed, update the branch from the default branch, because a re-run uses the old
+  file again.
+- **The summary is missing:** the review ended well, but no comment by the review app names this head and its merge base.
 
-In both cases, re-run the job. If the log says *Delete this comment*, a summary that is not a review could not be
-replaced: delete it by hand first. *Review not marked* means that the review was complete but the line above could not be
-added: re-run the job, which reviews the head again.
+The step then replaces the text of every summary of this head with the reason, so none of them counts as a review, and
+writes no record. Re-run the job to try again. These errors need more than that, or mean something else:
+
+- *Delete this comment*: a summary that must not count any more could not be replaced. Delete the comment that the error
+  names by hand, then re-run the job.
+- *Review not recorded*: the review in the named comment was complete, but the record could not be written. Re-run the
+  job, which reviews the head again.
+- *Review not checked*: the comments of the pull request could not be read. Re-run the job.
 
 A green check is not always a review. These runs stay green, say why in an annotation, and post nothing:
 
 - *Review skipped*: the pull request is a draft or closed, or this head already has its checked review. Marking a draft
   ready starts a review.
 - *Not reviewed*: the pull request changes `claude-code-review.yml` itself. The action does not run then, so use
-  another reviewer.
+  another reviewer. If a summary of this head is there all the same, the job replaces it and fails.
 
 A review that someone requests by mentioning Claude in a comment comes from `claude.yml`, not from this workflow. It has none
 of the lines above and no job checks it, so merge tooling that looks for them does not count it.
