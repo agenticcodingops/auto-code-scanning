@@ -128,7 +128,9 @@ Design notes:
 - **Incomplete scans block.** Missing tools and infrastructure failures block by
   default. `SCAN_ALLOW_TOOL_ERRORS=1` is a limited local compatibility setting;
   snapshot setup, unsafe paths, invalid policy and malformed reports still block.
-  CI scanner/report health is mandatory even in report-only runs.
+  CI scanner/report health is mandatory even in report-only runs. One exception: the local
+  Semgrep hooks only warn for some parse and matching errors
+  ([Semgrep warnings](HOOK-REFERENCE.md#semgrep-warnings)).
 - **Staged-file discovery is NUL-safe.** Changed files are enumerated with `git … -z` and read
   into arrays (`mapfile -d ''` / NUL split), so paths with spaces or newlines are never merged
   or skipped. (Capturing `-z` output into a plain `$(...)` scalar silently drops the NUL

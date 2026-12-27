@@ -148,6 +148,10 @@ Point the Semgrep hooks at your own ruleset (a file or registry pack) via
 deterministic local rule (`tests/fixtures/semgrep-rules/planted.yaml`) so CI doesn't depend on
 volatile remote-pack contents — and you can do the same for org-specific rules.
 
+To keep generated files out of the local Semgrep hooks, set
+`languages.<name>.semgrep_hook_exclude` in `scan-config.yaml`: see
+[excluding staged files](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep).
+
 ## 6. Verify
 
 ```bash

@@ -173,6 +173,10 @@ and access-denied conflicts. Persistent publication failures block and preserve 
 existing report; staging files are cleaned. Fresh path-safety failures stop immediately
 and are never retried. This is a shared last-writer-wins report, not an aggregate.
 
+The Semgrep hooks' pass report records neither Semgrep warnings nor excluded files, so
+`total_findings: 0` there does not mean that every staged file was fully scanned; only the
+console output says so.
+
 Push scanners export their reports from the isolated snapshot to this location in
 the consumer repository before snapshot cleanup, including on scan failure. Earlier
 reports are cleared before a new transaction, object or scanner attempt; if that
@@ -328,8 +332,74 @@ and tells setup verification what to check.
 - **Ruleset**: `p/csharp` (registry pack). Override via `SEMGREP_RULESET_CSHARP`
 - **Flags**: `--config <ruleset>`, `--metrics off`, `--json`, `--output <report>`. Any finding blocks
 - **Windows**: runs natively (no WSL) with `PYTHONUTF8=1` and `SEMGREP_SEND_METRICS=off`
-- **Exit codes**: `0` -> pass; findings or incomplete reports -> exit 1.
-  Tool errors block by default; the shared local opt-in applies.
+- **Exit codes**: `0` -> pass; findings or incomplete reports -> exit 1, except for the
+  [Semgrep warnings](#semgrep-warnings). Tool errors block by default; the shared local opt-in applies.
+- **Scanner warnings**: see [Semgrep warnings](#semgrep-warnings)
+- **Exclusions**: see [excluding staged files](#excluding-staged-files-from-semgrep)
+
+##### Semgrep warnings
+
+Both Semgrep hooks read the `errors` list of Semgrep's report. `PartialParsing`,
+`Syntax error` and `Internal matching error` entries that name a file are warnings: the hook
+names the file and the rule, and the pass message says that the scan may be partial or missing.
+Such a file may be only partly scanned, or not at all: one syntax error can hide every finding
+in it. Semgrep often reports a parse error without a rule; the hook then prints
+`rule: not given by Semgrep`.
+
+These errors blocked the commit in earlier releases. To block them again, pass `--strict`
+to the hook; in `.pre-commit-config.yaml`:
+
+```yaml
+      - id: semgrep-csharp
+        args: [--strict]
+```
+
+This has two limits. Semgrep then stops with a tool error, so the hook reports only that
+error: no finding, file or rule. And `SCAN_ALLOW_TOOL_ERRORS=1` turns the block off, also
+for a file that has findings.
+
+Everything else still blocks: any finding, also beside a warning; any other error entry,
+such as `Timeout`, or one that names no file; an unreadable or missing report; and exit
+code `1` without a finding. When Semgrep itself exits with `2` or higher, the commit stops,
+even if its report holds only warnings, unless `SCAN_ALLOW_TOOL_ERRORS=1` is set.
+
+##### Excluding staged files from Semgrep
+
+Use this for generated files, for example EF Core migrations on which a ruleset times out:
+
+```yaml
+languages:
+  csharp:
+    enabled: true
+    semgrep_hook_exclude:
+      - "**/Migrations/*.Designer.cs"
+      - "**/*ModelSnapshot.cs"
+```
+
+`languages.csharp` applies to `semgrep-csharp`, and `languages.typescript` to
+`semgrep-typescript` (JavaScript included). Without the key, every staged file is scanned.
+
+| Pattern part | Meaning |
+|---|---|
+| `*` | Any characters inside one file or directory name, also none |
+| `**` | As a whole path part: any number of directories, also none. At the end: everything below |
+| Anything else | Itself. Letter case matters, and `?`, `[` and `{` are not special |
+
+- A pattern must match the whole path from the repository root, with `/` separators on
+  every system. `*.g.cs` matches only in the root; use `**/*.g.cs` for every directory.
+- A directory name alone excludes nothing: write `generated/**`.
+- One name may hold at most three `*`, because more can make matching take minutes. A
+  pattern with more blocks the hook, which names it.
+- An empty pattern, a leading `!` or `/`, a trailing `/`, a backslash, a `.` or `..` part and
+  `**` inside a name are refused, and the hook blocks before it scans.
+- Each excluded file is printed as `NOT SCANNED: <file>`. If every staged file is excluded,
+  the hook reports `SKIPPED`, not `PASS`.
+- The hook reads the staged or committed `scan-config.yaml`; an unstaged edit has no effect.
+  So one commit can add a file and exclude it: review a change to this list like code.
+
+`.semgrepignore` does not affect these hooks. Semgrep skips it for files passed by name, and
+many repositories already have one, so honouring it here would silently stop scanning files.
+Hosted scans do not read `semgrep_hook_exclude`; use `.semgrepignore` there.
 
 #### dotnet-format
 
@@ -371,6 +441,8 @@ and tells setup verification what to check.
 - **Ruleset**: `p/typescript`. Override via `SEMGREP_RULESET_TYPESCRIPT`
 - **Flags**: `--config <ruleset>`, `--metrics off`, `--json`, `--output <report>`. Any finding blocks
 - **Windows**: native, `PYTHONUTF8=1`, metrics off (same as `semgrep-csharp`)
+- **Warnings and exclusions**: same as `semgrep-csharp`: see [Semgrep warnings](#semgrep-warnings)
+  and [excluding staged files](#excluding-staged-files-from-semgrep)
 
 #### eslint
 
