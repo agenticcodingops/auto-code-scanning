@@ -318,6 +318,8 @@
     {
       "id": "pytest",
       "locations": [
+        {"file": ".github/requirements/mutation.in", "pattern": "(?<![\\w-])pytest==(?P<value>\\d+(?:\\.\\d+)*)"},
+        {"file": ".github/requirements/mutation.txt", "pattern": "(?<![\\w-])pytest==(?P<value>\\d+(?:\\.\\d+)*)"},
         {
           "file": ".github/workflows/ci.yml",
           "pattern": "(?i:(?<![\\w-])pytest==)(?P<value>\\d+(?:\\.\\d+)*)"
@@ -388,6 +390,8 @@
     {
       "id": "pyyaml",
       "locations": [
+        {"file": ".github/requirements/mutation.in", "pattern": "(?i)(?<![\\w-])pyyaml==(?P<value>\\d+(?:\\.\\d+)*)"},
+        {"file": ".github/requirements/mutation.txt", "pattern": "(?i)(?<![\\w-])pyyaml==(?P<value>\\d+(?:\\.\\d+)*)"},
         {
           "file": ".github/workflows/autonomous-fix.yml",
           "pattern": "(?i:(?<![\\w-])PyYAML==)(?P<value>\\d+(?:\\.\\d+)*)"
@@ -446,6 +450,8 @@
     {
       "id": "jsonschema",
       "locations": [
+        {"file": ".github/requirements/mutation.in", "pattern": "(?<![\\w-])jsonschema==(?P<value>\\d+(?:\\.\\d+)*)"},
+        {"file": ".github/requirements/mutation.txt", "pattern": "(?<![\\w-])jsonschema==(?P<value>\\d+(?:\\.\\d+)*)"},
         {
           "file": ".github/workflows/copilot-setup-steps.yml",
           "pattern": "(?i:(?<![\\w-])jsonschema==)(?P<value>\\d+(?:\\.\\d+)*)"
@@ -518,6 +524,24 @@
         "package": "pre-commit"
       },
       "precondition": "Install pre-commit in an environment separate from Checkov: its virtualenv dependency can require a newer `packaging` package than Checkov accepts."
+    },
+    {
+      "id": "mutmut",
+      "locations": [
+        {
+          "file": ".github/requirements/mutation.in",
+          "pattern": "(?<![\\w-])mutmut==(?P<value>\\d+(?:\\.\\d+)*)"
+        },
+        {
+          "file": ".github/requirements/mutation.txt",
+          "pattern": "(?<![\\w-])mutmut==(?P<value>\\d+(?:\\.\\d+)*)"
+        }
+      ],
+      "source": {
+        "type": "pypi",
+        "package": "mutmut"
+      },
+      "precondition": "Regenerate .github/requirements/mutation.txt with its hashes and record the mutation scores again (docs/maintainers/MUTATION-TESTING.md)."
     },
     {
       "id": "pip",

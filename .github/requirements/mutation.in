@@ -1,0 +1,5 @@
+# Inputs for mutation.txt, the hash-locked install of .github/workflows/mutation-tests.yml.
+mutmut==3.10.0
+pytest==9.2.0
+PyYAML==6.0.3
+jsonschema==4.26.0
