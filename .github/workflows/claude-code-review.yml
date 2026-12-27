@@ -38,7 +38,11 @@ jobs:
       #   reviews the newest commit. The merge base comes from the compare API: base...head is what the pull
       #   request shows.
       # - A head is reviewed once. A summary by the review app (type Bot, login claude[bot], so a user's comment
-      #   cannot match) whose first two lines name this head and this merge base is that review.
+      #   cannot match) whose first two lines name this head and this merge base is that review, if its last line
+      #   is the mark that the last step of the job adds after it has checked the run.
+      # - A summary of this head without the mark comes from a run that ended before that check, for example because
+      #   it was cancelled. Runs of one pull request do not overlap, so no run is still working on it. Its text is
+      #   replaced, so that this run's own check cannot take it for its own summary, and the head is reviewed again.
       # - A closed pull request, a draft (marking it ready starts a run) and a head already reviewed are skipped:
       #   the job stays green, says why, and posts nothing.
       # Each SHA must be 40 hex characters before anything uses it. A failed read fails the job.
@@ -48,6 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          MARK: "Job check: passed"
         run: |
           set -euo pipefail
           facts=$(gh api "repos/$REPO/pulls/$PR" --jq '[.head.sha, .base.sha, .state, (.draft | tostring)] | join(" ")')
@@ -64,8 +69,17 @@ jobs:
           elif [ "$draft" != false ]; then
             skip="the pull request is a draft"
           else
-            found=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[] | select(.user.type == "Bot" and .user.login == "claude[bot]") | select((.body | split("\n")[0:2] | map(rtrimstr("\r"))) == ["Reviewed head: " + env.SHA, "Merge base: " + env.MERGE_BASE]) | .id')
-            if [ -n "$found" ]; then skip="this head already has its review"; fi
+            found=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[] | select(.user.type == "Bot" and .user.login == "claude[bot]") | select((.body | split("\n")[0:2] | map(rtrimstr("\r"))) == ["Reviewed head: " + env.SHA, "Merge base: " + env.MERGE_BASE]) | "\(.id) \((.body | split("\n") | last | rtrimstr("\r")) == env.MARK)"')
+            if grep -q ' true$' <<< "$found"; then
+              skip="this head already has its review"
+            else
+              for id in ${found// false/}; do
+                if ! gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="No full review of $SHA: this is not a pass. The run that posted this summary ended before the job had checked it." > /dev/null; then
+                  echo "::error title=Delete this comment::Comment $id is a summary that no job has checked, and it could not be replaced. Delete it by hand, then re-run this job."
+                  exit 1
+                fi
+              done
+            fi
           fi
           if [ -n "$skip" ]; then
             review=false
@@ -171,7 +185,12 @@ jobs:
       # hook, so the model cannot name another commit, a short SHA or none. And the main model must have started
       # the four review agents the prompt asks for: the guard notes each one in review-agents.log, next to itself,
       # where the review cannot write. An agent that another agent started does not count. The guard cannot see
-      # whether they finished; the last step of the job reads that from the run's own result file.
+      # whether they finished; the last step of the job reads that from the run's own result file. That step then
+      # marks the summary as checked, so the guard refuses a summary that already holds the mark.
+      #
+      # An inline comment must name the head under review in commit_id. Without it the action uses the pull request's
+      # live head, both when it posts at once and when it posts a buffered comment after the run, so after a push a
+      # finding would land on code that nobody reviewed.
       - name: Write the review comment guard
         run: |
           cat > "$RUNNER_TEMP/review-comment-guard.js" <<'GUARD'
@@ -218,6 +237,8 @@ jobs:
           // uses the same number.
           const MIN_AGENTS = 4;
           const AGENT_LOG = path.join(__dirname, "review-agents.log");
+          // The line that the last step of the job adds to a summary it has checked. The first step looks for it.
+          const MARK = "Job check: passed";
 
           // How many different agents the main model has started.
           function startedAgents() {
@@ -395,7 +416,11 @@ jobs:
             } catch (e) {
               // No summary to read: the lines stay empty, and the comment is refused below.
             }
-            if (lines[0] === want[0] && lines[1] === want[1]) return null;
+            if (lines[0] === want[0] && lines[1] === want[1]) {
+              if (!lines.join("\n").includes(MARK)) return null;
+              return "the summary in " + file + " may not contain `" + MARK + "`: only the job adds that, after it has checked " +
+                "the run. Write the file again without it and post it.";
+            }
             return "the summary in " + file + " must start with exactly these two lines, with nothing before them: `" + want[0] +
               "` and `" + want[1] + "`. Write the file again and post it.";
           }
@@ -413,7 +438,11 @@ jobs:
               return PLUGIN_COMMANDS.includes(input.skill) ? null : "the review may not run the " + String(input.skill) + " skill.";
             }
             if (Object.prototype.hasOwnProperty.call(READ_TOOLS, tool)) return decideRead(tool, input, ctx);
-            if (NO_IO.includes(tool) || tool === INLINE) return null;
+            if (NO_IO.includes(tool)) return null;
+            if (tool === INLINE) {
+              return input.commit_id === ctx.head ? null : "an inline comment must name the commit under review: pass commit_id " +
+                "with exactly the value `" + ctx.head + "`, and post it again.";
+            }
             if (!SHELL_TOOLS.includes(tool)) return "the review may not use the " + tool + " tool.";
 
             const command = input.command;
@@ -542,11 +571,12 @@ jobs:
             post exactly one summary comment, after any inline comments, whether or not there are findings.
             Its first line is exactly `Reviewed head: ${{ steps.head.outputs.sha }}` and its second line exactly
             `Merge base: ${{ steps.head.outputs.merge_base }}`, with nothing before them; then an empty line and the summary.
-            The comment is refused without these two lines.
+            The comment is refused without these two lines, and if it contains `Job check: passed`, which only the job adds.
             POSTING RULES (follow exactly):
             the full head commit SHA is the one above; never read it with gh.
             Read saved tool output with the Read tool, never with shell commands.
-            Post inline comments only with the mcp__github_inline_comment__create_inline_comment tool, never with gh api.
+            Post inline comments only with the mcp__github_inline_comment__create_inline_comment tool, never with gh api,
+            and always pass commit_id with exactly the value ${{ steps.head.outputs.sha }}; a call without it is refused.
             To post the summary comment, first write the body to ${{ github.workspace }}/.review-summary.md with the Write tool,
             then run exactly `gh pr comment ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --body-file ${{ github.workspace }}/.review-summary.md`,
             with no other flags and no other file;
@@ -592,7 +622,10 @@ jobs:
       # - an agent that was started did not finish, or
       # - the review app posted no summary that names this head and this merge base.
       # A summary that got out without a full review is then replaced by the reason. If it stayed, it would count as
-      # a review, and a re-run would skip this head. This step posts no comment of its own.
+      # a review. This step posts no comment of its own.
+      # After a full review the step adds the mark to the end of the summary, as its last act. Only a summary with the
+      # mark makes a later run skip this head, so a run that is cancelled before this point leaves nothing that counts.
+      # The edit needs no more than the job's pull-requests: write. If it fails, the job fails, and a re-run reviews again.
       # One case is green with a warning. The action ends without an error, a conclusion or a result file when this
       # workflow file is not the same as on the default branch. A pull request that changes the file can never get
       # this review, so red would only block it. No comment is posted, so nothing claims a review.
@@ -609,6 +642,7 @@ jobs:
           OUTCOME: ${{ steps.claude-review.outcome }}
           CONCLUSION: ${{ steps.claude-review.outputs.conclusion }}
           RESULT_FILE: ${{ steps.claude-review.outputs.execution_file }}
+          MARK: "Job check: passed"
         run: |
           set -euo pipefail
           if [ "$OUTCOME" = success ] && [ -z "$CONCLUSION" ] && [ -z "$RESULT_FILE" ]; then
@@ -634,7 +668,16 @@ jobs:
           found=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[] | select(.user.type == "Bot" and .user.login == "claude[bot]") | select((.body | split("\n")[0:2] | map(rtrimstr("\r"))) == ["Reviewed head: " + env.SHA, "Merge base: " + env.MERGE_BASE]) | .id')
           echo "Head $SHA; review agents started: $started, finished: $finished; summary comments: ${found:-none}"
           if [ "$started" -ge 4 ] && [ "$finished" -eq "$started" ]; then
-            if [ -n "$found" ]; then exit 0; fi
+            if [ -n "$found" ]; then
+              for id in $found; do
+                if ! gh api "repos/$REPO/issues/comments/$id" --jq '{body: (.body + "\n\n" + env.MARK)}' |
+                  gh api -X PATCH "repos/$REPO/issues/comments/$id" --input - > /dev/null; then
+                  echo "::error title=Review not marked::The review of $SHA is complete, but comment $id could not be marked as checked, so it does not count. Re-run this job to review the head again."
+                  exit 1
+                fi
+              done
+              exit 0
+            fi
             echo "::error title=No full review::The review of $SHA posted no summary that names this head and its merge base. Re-run this job to try again."
             exit 1
           fi
@@ -642,6 +685,6 @@ jobs:
           echo "::error title=No full review::$why Re-run this job to try again."
           for id in $found; do
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$why" > /dev/null ||
-              echo "::error title=Delete this comment::Comment $id is not a review, and it could not be replaced. Delete it by hand: while it is there, a re-run skips $SHA."
+              echo "::error title=Delete this comment::Comment $id is not a review, and it could not be replaced. Delete it by hand: until then it looks like a review of $SHA."
           done
           exit 1
