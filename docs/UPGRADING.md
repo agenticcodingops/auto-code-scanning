@@ -183,6 +183,4 @@ After the merge, everyone who uses the hooks repeats step 2 on their own compute
 Revert the pull request. Then move your copy of the platform and the scanners back: repeat step 2 with
 the old tag. With pre-commit, also run `python hooks/pre-push.py --install-pre-commit`.
 
-## Next step
-
-[Test your set-up](TESTING-GUIDE-CONSUMING-REPO.md) again, to see that the hooks still block.
+**Last check:** [test your set-up](TESTING-GUIDE-CONSUMING-REPO.md) again, to see that the hooks still block. Then the upgrade is complete.

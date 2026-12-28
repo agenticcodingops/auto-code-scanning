@@ -147,6 +147,7 @@ fi
   Checkov finding as if it were new.
 - Older releases can leave out the last line and the fingerprint. Then a line in the two files is only a possible difference. Compare the
   fields that both reports have, and check unclear lines by hand. Do not accept or dismiss a finding only because the format changed.
+- Do not add `-u` to `sort`. Two different findings can give the same line, and `sort -u` would remove one of them.
 - Keep `LC_ALL=C` on every `sort` and `comm`. If you made `before.tsv` without it, sort it again with
   `LC_ALL=C sort -o before.tsv before.tsv`. If `comm` prints "not in sorted order", do not use its output.
 
