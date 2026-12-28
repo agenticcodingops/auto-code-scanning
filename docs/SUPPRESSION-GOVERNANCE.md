@@ -4,7 +4,8 @@ A **suppression** (also called an exception) is a reviewed decision to accept on
 specific scanner finding instead of fixing it. A **baseline** records the findings that
 already existed when scanning was adopted, so that only new findings block. Both live
 in the repository and are reviewed like code. This page sets out how they are approved,
-what the registry file looks like, and how to migrate older registries.
+what the registry file looks like, and how to migrate older registries. To deal with one
+finding step by step, use [handle a false positive](FALSE-POSITIVES.md).
 
 ## Approval lifecycle
 
@@ -19,6 +20,8 @@ The complete field contract and a schema 2.0 example are in
 Run `python scripts/validate-suppressions.py <registry-path> --ci` before committing a
 registry change, with the path set in `suppressions.file`. Without a path the script
 checks `.scan-suppressions.yaml`, and it exits 0 when the file does not exist.
+If your repository has only the CI workflows, it does not have that script: run it from
+[a temporary copy of the platform](FALSE-POSITIVES.md#3-check-the-file).
 Local hooks and CI use the same validator; neither can authenticate an
 approver identity, so protected-base review remains the authorization boundary.
 
@@ -63,7 +66,9 @@ floor. A lower declared severity cannot approve a HIGH/CRITICAL occurrence
 without an approver. `file_pattern` and `ticket` are optional.
 
 Trivy entries accept IaC `AVD-*` rule IDs and built-in lowercase secret rule IDs
-such as `aws-access-key-id`; both require the same exact fingerprint. Null tool
+such as `aws-access-key-id`; both require the same exact fingerprint. Trivy 0.76.2 reports
+Terraform rules without `AVD-` (`AWS-0107`), and those entries are rejected: record
+[such a finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings). Null tool
 sections are empty registries. The standalone validator supports `--warning-days`
 and the PowerShell wrapper preserves its `WarningDays` parameter.
 
@@ -134,7 +139,8 @@ invalidates approval. Each entry applies to one occurrence; additional copies
 remain active. A missing source file or location cannot match an exact exception.
 `file_pattern`, when supplied, further restricts the match.
 
-Generate current fingerprints with
+Take fingerprints from the hosted scan's result, which needs
+[no local scripts](FALSE-POSITIVES.md#1-get-the-findings-fingerprint), or generate them with
 `python scripts/scan.py --skip-baseline --skip-suppressions --format json`, review
 the occurrences and their justification, and copy the approved fingerprints into
 the registry. Regenerate baselines with `scripts/create-baseline.ps1 -Force`;

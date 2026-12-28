@@ -14,6 +14,8 @@ SQLFluff read the working tree. Common security hooks include:
 | **trivy-iac-critical** | Terraform misconfigurations | CRITICAL severity |
 | **trivy-secrets** | Hardcoded secrets, API keys | Any secret found |
 | **gitleaks** | Leaked credentials (patterns) | Any match found |
+| **semgrep-csharp**, **semgrep-typescript** | C#, and TypeScript or JavaScript | Any finding |
+| **eslint** | TypeScript and JavaScript, with your team's rules | What your ESLint configuration treats as an error |
 
 If all hooks pass, your commit goes through. If a finding is detected, the commit is blocked and you'll see details like:
 
@@ -90,50 +92,41 @@ git commit -m "fix: restrict security group egress to VPC CIDR"
 
 ## Option 2: Suppress the Finding
 
-First check `suppressions.file` in `scan-config.yaml`. The examples below use its
-default, `.scan-suppressions.yaml`; if customized, create, validate and commit that
-configured path instead. A registry at an unused default path has no scan effect.
+Follow [handle a false positive](FALSE-POSITIVES.md). It has the steps for each scanner.
 
-The registry applies to the Terraform CI gate and to `scripts/scan.py`. The local Git hooks
-do not read it when they scan, so an entry does not unblock a commit or push. For a reviewed
-false positive in a local hook, use that scanner's own file in `.scanning/configs/`:
-`.trivyignore` for Trivy IaC, `.gitleaks.toml` for Gitleaks, or `skip-check` in
-`.checkov.yaml` for Checkov. These can hide more than one occurrence, so keep them narrow.
-
-For a reviewed false positive or accepted risk, create a schema-2.0 occurrence
-entry in `.scan-suppressions.yaml`, using the fingerprint emitted by the current
-scan. It binds the tool, rule, path, resource, lines and source-content hash.
-Broad file globs do not approve new occurrences. HIGH/CRITICAL entries need
-security approval, and expiry is capped at 180 days. Follow
-[suppression governance](SUPPRESSION-GOVERNANCE.md) for the complete format.
-
-Validate and commit the reviewed registry:
-
-```bash
-python scripts/validate-suppressions.py .scan-suppressions.yaml --ci
-git add .scan-suppressions.yaml
-git commit -m "chore: record reviewed occurrence exceptions"
-```
+The local hooks and the pull request check keep separate exceptions. The registry,
+`.scan-suppressions.yaml` or the path that `suppressions.file` in `scan-config.yaml` names, applies
+to the Terraform CI gate and to `scripts/scan.py`. The hooks do
+not read it when they scan, so an entry there does not unblock a commit or push. The format and
+the approval rules are in [suppression governance](SUPPRESSION-GOVERNANCE.md).
 
 ## Option 3: Skip Specific Hooks (Temporary)
 
-For the alternative pre-commit runner, `SKIP` bypasses named hooks for one command.
-Use only under your team's reviewed exception process; CI still enforces scanning.
-These commands use Bash syntax. With Lefthook, `LEFTHOOK=0 git commit ...` skips all
-its hooks for one command (see the header of `lefthook.yml`).
+Use this only under your team's reviewed exception process. CI still scans the pull request.
+The commands use Bash syntax and apply to one command: the next commit runs all hooks again.
+
+With **Lefthook**, the default runner, name the commands to skip. The names are in
+`lefthook.yml`, under `pre-commit`:
 
 ```bash
 # Skip one hook
-SKIP=trivy-iac-critical git commit -m "wip: work in progress"
+LEFTHOOK_EXCLUDE=trivy-iac git commit -m "wip: work in progress"
 
-# Skip multiple hooks
-SKIP=trivy-iac-critical,terraform_validate git commit -m "wip: terraform changes"
+# Skip several hooks
+LEFTHOOK_EXCLUDE=semgrep-typescript,eslint git commit -m "wip: typescript changes"
 
-# Skip only our security hooks (keep formatting hooks)
-SKIP=trivy-iac-critical,trivy-secrets,gitleaks git commit -m "wip: will fix findings later"
+# Skip all hooks
+LEFTHOOK=0 git commit -m "wip: work in progress"
 ```
 
-**Important:** `SKIP` only applies to the current command. The next commit will run all hooks normally.
+All push checks are one Lefthook command, `scan-push-objects`, so they can only be skipped
+together: `LEFTHOOK=0 git push`.
+
+With **pre-commit**, use `SKIP` and the hook IDs in the [table below](#common-hook-ids-for-skip):
+
+```bash
+SKIP=trivy-iac-critical,terraform_validate git commit -m "wip: terraform changes"
+```
 
 ## Option 4: Emergency Bypass (All Hooks)
 
@@ -159,33 +152,45 @@ See [baselines](SETUP-GUIDE.md#9-suppressions-and-baselines).
 
 | I want to... | Command |
 | ------------ | ------- |
-| See what hooks are installed | Inspect `lefthook.yml` or `.pre-commit-config.yaml` |
-| Run hooks manually | `lefthook run pre-commit --all-files` or `pre-commit run --all-files` |
-| Run a specific hook | `pre-commit run trivy-iac-critical --all-files` |
-| Run with verbose output | `SCAN_VERBOSE=1 pre-commit run --all-files` |
-| Skip a specific hook | `SKIP=hook-id git commit -m "message"` |
+| See what hooks are installed | Read `lefthook.yml`, or `.pre-commit-config.yaml` with pre-commit |
+| Run all commit hooks on all files | `lefthook run pre-commit --all-files`, or `pre-commit run --all-files` |
+| Run one hook on all files | `lefthook run pre-commit --all-files --command semgrep-typescript`, or `pre-commit run trivy-iac-critical --all-files` |
+| See more output | `SCAN_VERBOSE=1 git commit -m "message"` |
+| Skip one hook | `LEFTHOOK_EXCLUDE=<name> git commit -m "message"`, or `SKIP=<hook-id> git commit -m "message"` |
 | Skip all hooks | `git commit --no-verify -m "message"` |
 | View last scan results | `cat .scanning/last-scan.json` |
 | Validate suppressions | `python scripts/validate-suppressions.py .scan-suppressions.yaml --ci` |
-| Clear pre-commit cache | `pre-commit clean` |
+| Clear the pre-commit cache | `pre-commit clean` |
 | Upgrade installed hooks | Follow [the coordinated upgrade](SETUP-GUIDE.md#10-upgrade-between-releases) |
 
 ## Common Hook IDs for SKIP
 
-| Hook ID | Scanner | Stage |
-| ------- | ------- | ----- |
-| `trivy-iac-critical` | Trivy IaC (CRITICAL only) | pre-commit |
-| `trivy-secrets` | Trivy secrets | pre-commit |
-| `gitleaks` | Gitleaks secrets | pre-commit |
-| `trivy-iac-full` | Trivy IaC (all severities) | pre-push |
-| `checkov` | Checkov policies | pre-push |
-| `checkov-strict` | Checkov CRITICAL+HIGH | pre-push |
-| `tflint` | TFLint linting | pre-push |
-| `snyk-iac` | Snyk IaC (optional) | pre-push |
-| `validate-suppressions` | Suppression file | pre-commit |
-| `trailing-whitespace` | Whitespace fixer | pre-commit |
-| `terraform_fmt` | Terraform format | pre-commit |
-| `terraform_validate` | Terraform validate | pre-commit |
+`LEFTHOOK_EXCLUDE` takes the Lefthook name, and `SKIP` takes the hook ID. A hook with no Lefthook
+name is not in the shipped `lefthook.yml`. Every hook is described in the
+[hook reference](HOOK-REFERENCE.md).
+
+| Hook ID | Lefthook name | What it runs | Stage |
+| ------- | ------------- | ------------ | ----- |
+| `trivy-secrets` | `secret-scan` | Trivy secrets | commit |
+| `gitleaks` | `gitleaks` | Gitleaks secrets | commit |
+| `trivy-iac-critical` | `trivy-iac` | Trivy IaC (CRITICAL only) | commit |
+| `semgrep-csharp` | `semgrep-csharp` | Semgrep for C# | commit |
+| `semgrep-typescript` | `semgrep-typescript` | Semgrep for TypeScript and JavaScript | commit |
+| `dotnet-format` | `dotnet-format` | .NET formatting check | commit |
+| `eslint` | `eslint` | ESLint | commit |
+| `prettier` | `prettier` | Prettier | commit |
+| `sqlfluff` | `sqlfluff` | SQLFluff | commit |
+| `validate-scan-config` | `validate-scan-config` | Checks `scan-config.yaml` | commit |
+| `validate-suppressions` | None | Checks the suppression file | commit |
+| `trailing-whitespace` | None | Whitespace fixer | commit |
+| `terraform_fmt` | None | Terraform format | commit |
+| `terraform_validate` | None | Terraform validate | commit |
+| `checkov` | `scan-push-objects` | Checkov policies | push |
+| `tflint` | `scan-push-objects` | TFLint | push |
+| `dotnet-build` | `scan-push-objects` | .NET build with analyzers | push |
+| `trivy-iac-full` | None | Trivy IaC (all severities) | push |
+| `checkov-strict` | None | Checkov CRITICAL and HIGH | push |
+| `snyk-iac` | None | Snyk IaC (optional) | push |
 
 ## Understanding the Scan Scope
 
@@ -379,6 +384,7 @@ that actually adds them.
 
 - [TROUBLESHOOTING.md](TROUBLESHOOTING.md) -- Common issues and fixes
 - [HOOK-REFERENCE.md](HOOK-REFERENCE.md) -- Detailed hook documentation
+- [FALSE-POSITIVES.md](FALSE-POSITIVES.md) -- What to do when a finding is wrong
 - [SUPPRESSION-GOVERNANCE.md](SUPPRESSION-GOVERNANCE.md) -- Full suppression process
 - [SEVERITY-MAPPING.md](SEVERITY-MAPPING.md) -- How severities map across tools
 - [Getting started](SETUP-GUIDE.md) -- Canonical installation path
