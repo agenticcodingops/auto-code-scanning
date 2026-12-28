@@ -18,8 +18,8 @@ for one does not unblock the other.
 | C#, TypeScript or JavaScript | [Skip the file](#c-typescript-and-javascript-in-the-pull-request-check) | [Add a comment](#c-typescript-and-javascript-on-your-computer) |
 | A secret | [Allow the file](#secrets) | [Allow the file](#secrets) |
 
-**The pull request check reads exceptions from the base branch**, usually `main`, and not from
-your pull request, so an exception is reviewed before it counts. The order is always the same:
+**The pull request check reads exceptions from the base branch**, usually `main`, so an exception
+takes effect only after it is merged. The order is always the same:
 
 1. Put the exception in a pull request of its own, get it reviewed and merge it.
 2. Update your blocked branch from the base branch. That starts a new check. Running the old
@@ -256,7 +256,7 @@ there, see [the section above](#c-typescript-and-javascript-in-the-pull-request-
 
 To skip generated files, use
 [`semgrep_hook_exclude`](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep) in
-`scan-config.yaml` (since 3.2.0).
+`scan-config.yaml`. It works from version 3.2.0. With v3.1.7 or older it has no effect.
 
 ## Next step
 
