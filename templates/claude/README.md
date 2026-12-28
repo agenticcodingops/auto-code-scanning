@@ -1,55 +1,100 @@
-# Claude Code in-session bundle (`templates/claude/`)
+# Check edits in Claude Code
 
-This is the **friction-free core** of the platform: a thin, per-repo Claude Code
-layer that scans the agent's edits *inside the session* and self-corrects before
-anything is committed.
+These hooks scan each file that Claude Code edits. If they find a problem, Claude Code sees it in the same session and can correct it
+before you commit.
 
-`setup-scan-fix` copies these into a consumer repo as:
+You need Claude Code, and a repository where set-up has run: see
+[Scan on your own computer](../../docs/QUICK-START-5MIN.md). The hooks use Trivy, and Semgrep for C#, TypeScript and
+JavaScript. If a tool is not installed, its scan is skipped.
 
-```
+The hooks are an early check. They do not replace the checks when you commit, when you push and on the pull request.
+
+## What set-up adds
+
+```text
 .claude/
-├── settings.json              # wires PostToolUse + Stop hooks
-└── hooks/
-    ├── posttooluse-scan.ps1   # per-file scan after each Write/Edit (exit 2 -> self-correct)
-    ├── posttooluse-scan.sh    # bash twin
-    ├── stop-scan.ps1          # final gate before "done" (guarded by stop_hook_active)
-    └── stop-scan.sh           # bash twin
+  settings.json              which hooks run, and when
+  hooks/
+    posttooluse-scan.ps1     scans one file after each edit
+    posttooluse-scan.sh      the same, for Bash
+    stop-scan.ps1            scans once before Claude Code finishes
+    stop-scan.sh             the same, for Bash
 ```
 
-## How it works
+On Windows, `settings.json` uses `pwsh` (PowerShell 7). On macOS and Linux, set-up installs `settings.unix.json` under this name, which
+uses `bash`.
 
-| Hook | Fires | What it does | Exit code |
-|------|-------|--------------|-----------|
-| **PostToolUse** | after `Write\|Edit\|MultiEdit` | scans ONLY the edited file by language (`p/csharp`, `p/typescript`) + a secret check | `2` = surface findings (or a failed scan) to Claude for in-session fixing; `0` = nothing found, or the scan was skipped because its tool is not installed or a skip variable is set |
-| **Stop** | when Claude tries to finish | runs the shared `scan-and-fix` (default `secrets`) as a final gate; guarded by `stop_hook_active` so it blocks at most once | `2` = block "done", list findings; `0` = allow |
+The hooks call the shared scripts in `scripts/` and `hooks/`. Commit all these files to your repository. `.claude/` is on the list of paths
+that the [fix loop](../../docs/FIX-LOOP.md) must never change.
 
-**Heavy logic stays in versioned shared scripts** (`scripts/scan-and-fix.{ps1,sh}` +
-`hooks/`); these copied files are deliberately thin so a consumer can read them at a glance.
+## 1. Check your settings file
 
-## Cross-platform
+If you already had a `.claude/settings.json`, set-up left it as it was, and the hooks do not run yet. Open
+[settings.json](settings.json) for Windows, or [settings.unix.json](settings.unix.json) for macOS and Linux, and copy its entries under `hooks` into your file.
 
-Setup installs the variant for your system as `.claude/settings.json`: `settings.json`
-(uses `pwsh`, PowerShell 7) on Windows, and `settings.unix.json` (uses `bash`) on macOS and
-Linux. It leaves an existing `.claude/settings.json` unchanged. If you kept your own file or
-copied the bundle by hand, check that its commands use a shell you have, e.g.:
+Check that the commands use a shell that you have. For Bash, a command looks like this:
 
 ```json
 "command": "bash .claude/hooks/posttooluse-scan.sh"
 ```
 
-## Escape hatches (for noisy local environments)
+## 2. Check that it works
 
-- `CC_SKIP_SEMGREP_HOOK=1` — skip the per-file Semgrep scan
-- `CC_SKIP_SECRET_HOOK=1` — skip the per-file secret scan
-- `CC_STOP_SCAN_TYPE=secrets|semgrep|terraform|all` — choose the Stop gate scan (default `secrets`)
-- `SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT` — override the ruleset (custom rules)
+Start a new Claude Code session in your repository, and ask it to write this file as `src/hook-check.js`:
 
-On Windows, `CC_STOP_SCAN_TYPE=all` and `scan-and-fix.ps1 -ScanType all` skip C#
-unless `languages.csharp.enabled: true` is set in `scan-config.yaml` or the working
-tree contains a `.sln`, `.slnx` or `.csproj` file. Detection excludes `.git`, `bin`,
-`obj` and `node_modules`. Explicit `languages.csharp.enabled: false` always skips
-C#, even with project files present. When C# is in use, a missing solution or
-`dotnet`, a build that cannot start, or a failed build makes the scan fail.
+```javascript
+function run(req, res) {
+  eval(req.query.code);
+}
+module.exports = run;
+```
 
-> Keep `.claude/settings.json` and `.claude/hooks/` in the **consumer** repo. They are
-> in `fix_loop.gated_paths`, so the autonomous fix-loop can never modify them.
+The hook reports findings of Semgrep, and Claude Code sees them. Delete the file afterwards.
+
+You can also run the hook yourself. Create the file, and then use Bash:
+
+```bash
+echo '{"tool_input":{"file_path":"src/hook-check.js"}}' | bash .claude/hooks/posttooluse-scan.sh
+echo $?
+```
+
+It prints the findings, and the last line is `2`. If you see `0`, a tool is missing or one of the `CC_SKIP_` settings is on.
+
+## What each hook does
+<a id="how-it-works"></a>
+
+After each edit (`PostToolUse`, for `Write`, `Edit` and `MultiEdit`), the first hook scans only the edited file. It looks for secrets in
+every file, and runs Semgrep with `p/csharp` on `.cs` files and `p/typescript` on `.ts`, `.tsx`, `.js` and `.jsx` files. For a secret, it gives the rule and the place, not
+the value.
+
+Before Claude Code finishes (`Stop`), the second hook runs `scripts/scan-and-fix` over your working files. By default it looks for
+secrets. If it finds something, it writes `.claude/scan-findings.json` and Claude Code continues to work. It stops Claude Code at most once, so there
+is no endless loop.
+
+| Hook | Exit code 2 | Exit code 0 |
+|---|---|---|
+| After each edit | There are findings, or the scan failed. Claude Code sees the text | Nothing was found, the tool is not installed, or a setting skips the scan |
+| Before Claude Code finishes | There are findings, or the scan failed. Claude Code continues | Nothing was found, the hook already stopped it once, or `scan-and-fix` is missing |
+
+## Settings
+
+Set these as environment variables before you start Claude Code:
+
+| Variable | What it does |
+|---|---|
+| `CC_SKIP_SEMGREP_HOOK=1` | Skips Semgrep after an edit |
+| `CC_SKIP_SECRET_HOOK=1` | Skips the secret scan after an edit |
+| `CC_STOP_SCAN_TYPE` | What the last scan looks for: `secrets` (the default), `semgrep`, `terraform` or `all` |
+| `SEMGREP_RULESET_CSHARP`, `SEMGREP_RULESET_TYPESCRIPT` | Your own Semgrep rules |
+
+They change only the hooks for Claude Code. The `SEMGREP_RULESET_` settings also change the local Semgrep hooks.
+
+On Windows, `CC_STOP_SCAN_TYPE=all` and `scan-and-fix.ps1 -ScanType all` also check C#, but only if
+`languages.csharp.enabled` is `true` in `scan-config.yaml`, or if there is a `.sln`, `.slnx` or `.csproj` file. They do not look in `.git`,
+`bin`, `obj` and `node_modules`. With `languages.csharp.enabled: false`, they always skip C#. When they check C#, the scan fails if the
+solution or `dotnet` is missing, or if the build cannot start or fails.
+
+## Next step
+
+[Use the checks with a coding agent](../../docs/AI-AGENT-GUIDE.md) shows how any agent can run a complete scan and read the
+result.
