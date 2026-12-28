@@ -152,8 +152,8 @@ later, so review it like any security decision.
 
 ## C#, TypeScript and JavaScript in the pull request check
 
-The hosted scan ignores `nosemgrep` comments, and the exceptions file covers Terraform only. So
-you cannot approve one line. You have two choices:
+The hosted scan ignores `nosemgrep` comments, and only the Terraform scan reads the exceptions file.
+So you cannot approve one line. You have two choices:
 
 - **Change the code** so that the rule no longer matches. Prefer this.
 - **Skip the whole file.** Semgrep then finds nothing in it, not even a new, real problem.
