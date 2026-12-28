@@ -171,26 +171,26 @@ name is not in the shipped `lefthook.yml`. Every hook is described in the
 
 | Hook ID | Lefthook name | What it runs | Stage |
 | ------- | ------------- | ------------ | ----- |
-| `trivy-secrets` | `secret-scan` | Trivy secrets | commit |
-| `gitleaks` | `gitleaks` | Gitleaks secrets | commit |
-| `trivy-iac-critical` | `trivy-iac` | Trivy IaC (CRITICAL only) | commit |
-| `semgrep-csharp` | `semgrep-csharp` | Semgrep for C# | commit |
-| `semgrep-typescript` | `semgrep-typescript` | Semgrep for TypeScript and JavaScript | commit |
-| `dotnet-format` | `dotnet-format` | .NET formatting check | commit |
-| `eslint` | `eslint` | ESLint | commit |
-| `prettier` | `prettier` | Prettier | commit |
-| `sqlfluff` | `sqlfluff` | SQLFluff | commit |
-| `validate-scan-config` | `validate-scan-config` | Checks `scan-config.yaml` | commit |
-| `validate-suppressions` | None | Checks the suppression file | commit |
-| `trailing-whitespace` | None | Whitespace fixer | commit |
-| `terraform_fmt` | None | Terraform format | commit |
-| `terraform_validate` | None | Terraform validate | commit |
-| `checkov` | `scan-push-objects` | Checkov policies | push |
-| `tflint` | `scan-push-objects` | TFLint | push |
-| `dotnet-build` | `scan-push-objects` | .NET build with analyzers | push |
-| `trivy-iac-full` | None | Trivy IaC (all severities) | push |
-| `checkov-strict` | None | Checkov CRITICAL and HIGH | push |
-| `snyk-iac` | None | Snyk IaC (optional) | push |
+| `trivy-secrets` | `secret-scan` | Trivy secrets | pre-commit |
+| `gitleaks` | `gitleaks` | Gitleaks secrets | pre-commit |
+| `trivy-iac-critical` | `trivy-iac` | Trivy IaC (CRITICAL only) | pre-commit |
+| `semgrep-csharp` | `semgrep-csharp` | Semgrep for C# | pre-commit |
+| `semgrep-typescript` | `semgrep-typescript` | Semgrep for TypeScript and JavaScript | pre-commit |
+| `dotnet-format` | `dotnet-format` | .NET formatting check | pre-commit |
+| `eslint` | `eslint` | ESLint | pre-commit |
+| `prettier` | `prettier` | Prettier | pre-commit |
+| `sqlfluff` | `sqlfluff` | SQLFluff | pre-commit |
+| `validate-scan-config` | `validate-scan-config` | Checks `scan-config.yaml` | pre-commit |
+| `validate-suppressions` | None | Checks the suppression file | pre-commit |
+| `trailing-whitespace` | None | Whitespace fixer | pre-commit |
+| `terraform_fmt` | None | Terraform format | pre-commit |
+| `terraform_validate` | None | Terraform validate | pre-commit |
+| `checkov` | `scan-push-objects` | Checkov policies | pre-push |
+| `tflint` | `scan-push-objects` | TFLint | pre-push |
+| `dotnet-build` | `scan-push-objects` | .NET build with analyzers | pre-push |
+| `trivy-iac-full` | None | Trivy IaC (all severities) | pre-push |
+| `checkov-strict` | None | Checkov CRITICAL and HIGH | pre-push |
+| `snyk-iac` | None | Snyk IaC (optional) | pre-push |
 
 ## Understanding the Scan Scope
 
