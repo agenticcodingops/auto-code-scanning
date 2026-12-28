@@ -1,13 +1,13 @@
 # Setup from a clean machine
 
 These commands follow the Bash quick start for macOS, Linux or Git Bash, and the repository gives separate PowerShell directions in the full guide ([quick start](../QUICK-START-5MIN.md), [setup guide](../SETUP-GUIDE.md)).
-The required floors are Git 2.0, Bash 4.4, Python 3.11, PowerShell 7, Lefthook 1.6 or pre-commit 3.2.0, and tool floors that vary by repository type ([prerequisites](../PREREQUISITES.md#tools-every-repository-needs)).
+The required floors are Git 2.0, Bash 4.4, Python 3.11, PowerShell 7, Lefthook 1.6 or pre-commit 3.2.0, and tool floors that vary by repository type ([setup guide](../SETUP-GUIDE.md#1-prerequisites)).
 Install Terraform to match the consumer's `required_version`, and install a supported Node.js LTS release when Lefthook or application hooks require it ([prerequisites](../PREREQUISITES.md#tools-by-repository-type)).
 **Not verified here:** operating-system package installation is not specified as one portable command, and this pack did not provision a separate clean machine ([prerequisites by OS](../PREREQUISITES.md#by-operating-system)).
 
 ## 1. Create the external Python environment
 
-The release docs pin PyYAML 6.0.3, jsonschema 4.26.0 and Checkov 3.4.5 ([prerequisites](../PREREQUISITES.md#tools-every-repository-needs)).
+The release docs pin PyYAML 6.0.3, jsonschema 4.26.0 and Checkov 3.4.5 ([setup guide](../SETUP-GUIDE.md#1-prerequisites)).
 
 ```bash
 python3 -m venv "$HOME/.venvs/auto-code-scanning"
@@ -16,6 +16,7 @@ python -m pip install PyYAML==6.0.3 jsonschema==4.26.0 checkov==3.4.5
 ```
 
 Windows Git Bash uses `. "$HOME/.venvs/auto-code-scanning/Scripts/activate"` instead ([quick start](../QUICK-START-5MIN.md#1-install-the-prerequisites)).
+C#, TypeScript and JavaScript also need Semgrep in an environment of its own, and C# needs the .NET SDK; setup does not check either ([quick start](../QUICK-START-5MIN.md#1-install-the-prerequisites)).
 
 ## 2. Check out the release and install locked scanners
 
@@ -57,6 +58,7 @@ export SCAN_PRETTIER_BIN="$FORMAT_TOOLS/node_modules/.bin/prettier"
 export SCAN_PRETTIER_CONFIG="$FORMAT_TOOLS/prettier.json"
 ```
 
+Windows Git Bash must use the `prettier.cmd` file for `SCAN_PRETTIER_BIN` ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
 Replace `aws` with `azure` or `gcp`; TypeScript also needs external ESLint 9 or later and `SCAN_ESLINT_BIN` plus `SCAN_ESLINT_CONFIG` ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
 Persist these variables before using a new terminal, IDE or Git client ([setup guide](../SETUP-GUIDE.md#keep-the-settings-for-new-terminals-ides-and-git-clients)).
 
