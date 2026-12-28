@@ -1,382 +1,248 @@
-# Hook Reference
+# Local checks, one by one
 
-Every hook of auto-code-scanning: what it checks, when it runs, what blocks and what its
-exit codes mean. A **hook** is a program that Git runs before a commit or a push.
+This page describes each local check: what it reads, when it runs, what blocks and which settings it has. A **hook** is
+a program that Git runs before a commit or a push.
 
-- Which hooks run for each runner and tier: [the tier table](TIER-UPGRADE-GUIDE.md#what-each-tier-blocks).
-- What to do when a hook blocks you: [Troubleshooting](TROUBLESHOOTING.md).
-- How to install the hooks: [Quick start](QUICK-START-5MIN.md).
+To install the hooks, follow [Scan on your own computer](QUICK-START-5MIN.md). If a hook stops you, see
+[Fix a scanning problem](TROUBLESHOOTING.md).
 
-On this page: [architecture](#architecture) ·
-[exit codes](#exit-code-contract) ·
-[commit hooks](#pre-commit-hooks) ·
-[push hooks](#pre-push-hooks) ·
-[application-code hooks](#app-code-hooks) ·
-[environment variables](#override-environment-variables) ·
-[changing the hook configuration](#overriding-hook-configuration)
+## Find a hook
 
-## Requirements
+| Hook | What it checks | When | What blocks |
+|---|---|---|---|
+| [`trivy-secrets`](#trivy-secrets) | Secrets in every file | Commit | Any secret |
+| [`gitleaks`](#gitleaks) | Secrets in every file | Commit | Any match |
+| [`trivy-iac-critical`](#trivy-iac-critical) | Terraform | Commit | CRITICAL |
+| [`validate-suppressions`](#validate-suppressions) | The exceptions file | Commit | An entry that is not valid |
+| [`validate-scan-config`](#validate-scan-config) | `scan-config.yaml` | Commit | A file that is not valid |
+| [`trivy-iac-full`](#trivy-iac-full) | Terraform | Push | Any severity |
+| [`checkov`](#checkov) | Terraform | Push | What your Checkov settings say |
+| [`checkov-strict`](#checkov-strict) | Terraform | Push | CRITICAL, HIGH, or no severity |
+| [`tflint`](#tflint) | Terraform | Push | Any issue |
+| [`snyk-iac`](#snyk-iac) | Terraform | Push | Any severity |
+| [`semgrep-csharp`](#semgrep-csharp) | C# | Commit | Any finding |
+| [`dotnet-format`](#dotnet-format) | The format of C# | Commit | A file with the wrong format |
+| [`dotnet-build`](#dotnet-build) | C#, with a build | Push | An error of the build or the analysers |
+| [`semgrep-typescript`](#semgrep-typescript) | TypeScript, JavaScript | Commit | Any finding |
+| [`eslint`](#eslint) | TypeScript, JavaScript | Commit | An error that ESLint cannot correct |
+| [`prettier`](#prettier) | The format of several file types | Commit | An error of Prettier |
+| [`sqlfluff`](#sqlfluff) | SQL | Commit | Any issue |
 
-The shared pre-commit configurations require **pre-commit 3.2.0 or newer**.
-They pin `pre-commit-hooks` to **v6.0.0** and `pre-commit-terraform` to
-**v1.110.0** across `scripts/` and all six templates. The former requires
-Python 3.9+; the local scanning hooks below already require Python 3.11+.
-The removed `check-byte-order-marker` and `fix-encoding-pragma` hooks are
-not used by these configurations.
+Your runner decides which hooks run. With pre-commit, the tier decides too: see
+[Move to a stricter tier](TIER-UPGRADE-GUIDE.md#what-each-tier-blocks).
 
-The configured upstream hook IDs and arguments remain supported. For
-`terraform_docs` in the strict, AWS, Azure and GCP templates, install
-**terraform-docs 0.12.0 or newer**: support for older
-versions was dropped in [v1.95.0](https://github.com/antonbabenko/pre-commit-terraform/releases/tag/v1.95.0).
-The [v1.88.0 to v1.110.0 release notes](https://github.com/antonbabenko/pre-commit-terraform/compare/v1.88.0...v1.110.0)
-also include a migration to native terraform-docs output and markers, expanded
-OpenTofu/test-file matching, JSON configuration matching for `terraform_validate`,
-and fixes for all-files runs and worktrees. Existing custom terraform-docs output
-settings and markers should be reviewed when upgrading; the shipped templates
-have no custom arguments to migrate. Docker-build and provider-lock mode changes
-do not affect the hooks configured here.
+Both runners start the same program, `hooks/dispatcher.sh <hook>`. On macOS and Linux it runs `hooks/<hook>.sh`. On
+Windows with PowerShell it runs `hooks/<hook>.ps1`.
 
-Pre-push hooks require the complete Git stdin transaction and scan isolated object
-snapshots of changed files. Existing refs compare the remote object with the pushed
-object. New branches compare with the merge base of the destination remote's tracked
-default branch. Without a usable merge base, only commits absent from direct
-tracking refs unambiguously owned by that destination contribute paths. Unknown
-destinations or unsafe/ambiguous mappings conservatively scan reachable ancestry.
-Other remotes never exclude destination-bound changes. Deleted refs and deleted files scan nothing. File bytes and policy
-come from the pushed objects, regardless of the index or working tree.
-Config validation reads the consumer's staged root config. Upgrade the
-runner configuration and vendored files together; see
-[validation target migration](CONSUMER-MIGRATION.md#push-object-and-staged-config-validation-migration)
-for runner setup, manual invocations, prerequisites and explicit legacy opt-ins.
+## Commit hooks
+<a id="pre-commit-hooks"></a>
 
-Shell hooks require **Bash 4.4 or later**. On macOS, run `brew install bash`
-and make sure the installed Bash is first on PATH; the system `/bin/bash` is
-too old. The shared Bash library rejects older versions with an installation hint.
+### trivy-iac-critical
 
-Local hooks require **Python 3.11 or newer**, with PyYAML and jsonschema available
-to that interpreter. Both shells probe candidates with `-E -P` before selecting
-one, so Python 3.8–3.10 and broken launchers are skipped. The shared configuration
-reader (`scan_config.py`, called from `read_scan_config` and `Read-ScanConfigValue`) runs
-with the same flags, which keep the working and helper directories and Python environment
-overrides out of its imports while keeping the trusted user-site dependencies that the
-no-admin setup installs. Staged and push snapshot launchers, the transaction
-dispatcher, and the installed push adapter use the same `-E -P` policy. Install
-PyYAML in the selected interpreter's site-packages, an active virtual environment,
-or its trusted user site. Check that environment with
-`python -E -P -c "import yaml"` before running the hooks. Upgrade older
-interpreters before re-vendoring these hooks.
+Looks for CRITICAL mistakes in Terraform settings with Trivy. It finds the folders with changed Terraform files, and
+scans only those.
 
-Both shells verify executable paths before probing Python or launching a scanner.
-The invoked path and its canonical target must be outside the scanned checkout
-and, during snapshots, the original consumer checkout. Functions and aliases
-cannot override the verified application. External virtual environments keep
-their invoked interpreter path so their installed packages remain available.
-Opaque external execution aliases are skipped without probing; a checkout-boundary
-rejection still stops interpreter discovery.
-Re-vendor the complete `hooks/lib` directory when upgrading. Checkout-owned or
-unverified executables are refused even with `SCAN_ALLOW_TOOL_ERRORS=1`.
+- Options: `--skip-check-update`, `--severity CRITICAL`, `--exit-code 1`, `--quiet`.
+- If the database of Trivy is locked, the hook waits 2 seconds and tries once more.
+- It needs Python 3.11 or newer to copy the staged files. Without it, the hook blocks before Trivy starts, even with
+  `SCAN_ALLOW_TOOL_ERRORS=1`.
 
-On Windows, the `py` fallback selects an active `VIRTUAL_ENV`'s `Scripts/python.exe`,
-or the single default marked by the launcher's `-0p` inventory. That inventory
-does not run Python. The hooks and baseline creator verify the selected interpreter
-and run its path directly. An interpreter inside a protected checkout, or an
-ambiguous launcher selection, is rejected before any Python probe.
+### trivy-secrets
 
-## Architecture
+Looks for passwords, API keys and other secrets with Trivy. There is no limit by severity: any finding blocks.
 
-All hooks use a dual-wrapper architecture:
-1. A local runner manifest defines hook entries:
-   - **Lefthook** (`templates/lefthook/lefthook.yml`) — the **default** runner. A
-     single Go binary, native on Windows, runs hooks in parallel, friction-free
-     for autonomous Claude Code loops.
-   - **pre-commit** (`.pre-commit-hooks.yaml`) — the alternative runner, with
-     `language: script` entries.
-2. Each hook entry (in either runner) calls the same `hooks/dispatcher.sh <hook-id>`.
-   There is **no logic duplication** between the two runners — they share the
-   dispatcher and the hook scripts.
-3. The dispatcher detects the OS and routes to the appropriate implementation:
-   - Unix/macOS: `hooks/<hook-id>.sh`
-   - Windows (PowerShell available): `hooks/<hook-id>.ps1`
-4. Shared functions are loaded from `hooks/lib/common.sh` (Bash) or `hooks/lib/common.ps1` (PowerShell)
+- Options: `--scanners secret`, `--exit-code 1`, `--format json`, `--skip-db-update`, `--quiet`.
+- If the database is locked, it tries once more, as `trivy-iac-critical` does.
+- If the hook cannot copy a staged file, it gives a warning and skips that file.
 
-Semgrep and Trivy's pre-commit IaC scanner run in temporary trees exported
-from the index, including their tracked policy inputs. Unstaged edits do not change
-the bytes they inspect. Export errors block; temporary trees are removed after
-reports are published. Formatters retain their existing worktree behavior.
-SQLFluff lints the staged file names in the working tree because it is a style
-linter, not a security gate; project configuration, macros and templates remain
-available in their original locations.
-When upgrading, provision Python 3.11+ for `semgrep-csharp`, `semgrep-typescript`
-and `trivy-iac-critical` before re-vendoring: their staged snapshot adapter needs
-it even when the scanner executable is installed. An unavailable, older or broken
-interpreter blocks before scanner launch with `Python is required for index
-snapshots`. `SCAN_ALLOW_TOOL_ERRORS=1` does not bypass this prerequisite.
-Parallel scanners capture private index copies. Repository-local Semgrep rule
-overrides (files or directories) are exported from that same index version.
-External rule aliases are resolved before checking the repository boundary, so
-a link into the checkout uses staged rules or fails if they are not staged.
-Checkout-local rule settings keep their captured names even when an unstaged
-link redirects the worktree path elsewhere; captured symlinks still block.
-The pre-commit Terraform snapshot includes `.tf`, `.tf.json` and `.tfvars`
-siblings from the captured index in each selected directory. Trivy can resolve
-module variables and locals. Indexed `terraform.tfvars` and `*.auto.tfvars` files
-are passed as variable overrides, with automatic files in ordinal filename order;
-other variable files require an explicit `--tf-vars` argument. Findings are
-filtered to the selected changed files, accepting bare or directory-prefixed
-scanner targets. Ambiguous targets and invalid reports block even with tool-error
-opt-in. Nested directories and unrelated files remain excluded. A required
-context file that is a symlink blocks snapshot creation. Index-capture errors include
-Git's diagnostic so conflicts or other rejected index entries can be corrected.
-Transaction-bound push
-scanners select changed files from each isolated pushed tree, alongside required
-tracked policy. Terraform directory scans exclude unchanged source files, including
-siblings and nested files of other IaC types. Both `.tf` and `.tf.json` changes
-trigger IaC scanning. TFLint reads the complete pushed tree for module context and
-uses per-directory file filters to report findings only in changed sources. A changed
-`.cs`/`.csproj` input triggers a build with the complete pushed solution for context.
-Hooks publish available
-JSON reports to `.scanning/last-scan.json`; an incomplete scan can block without
-producing a report.
+### gitleaks
 
-Checkov, Trivy IaC and Snyk IaC copy only selected changed files and required
-tracked policy. An unchanged, unrelated symlink or submodule is outside that
-snapshot and does not block these file-only scanners. A selected symlink or
-submodule blocks. TFLint and dotnet build copy the complete pushed tree for
-context, so any symlink or submodule in that tree blocks them, even if unchanged.
+Looks for secrets with Gitleaks 8.19 or newer (`gitleaks git --staged`). It prints the rule, the file and the line of
+each finding, but not the secret.
 
-Local Checkov entrypoints accept only passive configuration: `framework`,
-`skip-framework`, `skip-check`, `skip-path`, `deep-analysis`, `evaluate-variables`,
-`quiet`, `compact`, `skip-download`, `download-external-modules` (false only), and
-standard `output` formats. Output format selection is owned by the wrapper. A
-string `output-file-path`, which earlier setup releases wrote into consumer configs,
-is accepted and dropped, because the wrapper also owns the output location.
-Unknown keys, extension loading, module downloads, and extra hook arguments are
-rejected before launch. The scanner always receives an explicit
-temporary config so automatic configuration discovery cannot change the policy.
-`scripts/scan.py --policy-root` reads Checkov policy from that checkout's
-`.scanning/configs/.checkov.yaml`, ignoring consumer policy; a missing policy uses
-the same safe defaults.
+- Options: `--report-format json --report-path - --redact --no-banner --exit-code 1 --log-level error`.
+- A mistake in the Gitleaks settings is an unfinished scan, and blocks by default.
+- A findings report that is not valid blocks, even with `SCAN_ALLOW_TOOL_ERRORS=1`. A secret that Gitleaks found stays a
+  finding.
 
-## Exit Code Contract
+Gitleaks and Trivy find different patterns: see
+[the comparison](../archive/SECRET-SCANNER-EVALUATION.md). The scan on GitHub looks for secrets only with Trivy, at HIGH
+and CRITICAL.
 
-Transaction-bound push validation is **fail-closed**:
+### validate-suppressions
 
-| Exit Code | Meaning | Behavior |
-|-----------|---------|----------|
-| `0` | No findings (pass) | Allow commit/push |
-| `1` | Findings, snapshot setup errors, malformed transactions/configuration, unsafe tree entries or missing policies | Block push |
-| `2+` from a scanner | Infrastructure or parse error | Push runner converts a nonzero scanner result to `1` and blocks |
+Checks the exceptions file, `.scan-suppressions.yaml`, with `hooks/validate-suppressions.py`. It needs Python with PyYAML.
+It checks that:
 
-Shared wrappers also block incomplete scans by default. `SCAN_ALLOW_TOOL_ERRORS=1`
-opts into local warning-only handling where supported by an individual wrapper;
-it never bypasses transaction setup, configuration shape, tree safety or required
-policy checks. Optional scanner-specific skips are documented below. Staged
-configuration validation blocks invalid configuration and missing prerequisites
-by default; see its entry for the explicit prerequisite opt-in.
+- the YAML is valid;
+- each entry has all the required fields;
+- `expires_date` is a valid ISO date, at most 180 days ahead;
+- `approved_by` is there when the severity is HIGH or CRITICAL;
+- `rule_id` has the right form for its tool. For Checkov that is `CKV_*` or `CKV2_*`. For Trivy it is `AVD-*` or the
+  lower-case name of a secret rule, and from version 3.2.0 also a name such as `AWS-0107`;
+- no two entries have the same `rule_id`, `tool` and `fingerprint`.
 
-## JSON Output
+This hook does not report an entry that has expired. `python scripts/validate-suppressions.py --ci` and the
+Terraform scan on GitHub reject it.
 
-Applicable scans write a JSON report to `.scanning/last-scan.json` (overwritten
-by each reporting hook; last report wins). `schemas/last-scan.schema.json` describes it, but
-its tool list omits the app-code hooks except `sqlfluff`. A hook with nothing to scan may return success
-without writing a report, including `checkov`, `tflint` and `dotnet-build` when
-no matching files exist.
+### validate-scan-config
 
-Shared writers use atomic replacement and bounded retries for concurrent sharing
-and access-denied conflicts. Persistent publication failures block and preserve an
-existing report; staging files are cleaned. Fresh path-safety failures stop immediately
-and are never retried. This is a shared last-writer-wins report, not an aggregate.
+Compares `scan-config.yaml` with `schemas/scan-config.schema.json`, through `scripts/validate-scan-config.py`. It runs only
+when you stage `scan-config.yaml`, and it reads the staged file.
 
-The Semgrep hooks' pass report records neither Semgrep warnings nor excluded files, so
-`total_findings: 0` there does not mean that every staged file was fully scanned; only the
-console output says so.
+- A file that is not valid blocks. For example, `fix_loop.claude_code_action_ref` must be a full commit SHA of 40
+  characters for `anthropics/claude-code-action`.
+- It needs Python, PyYAML, `jsonschema` and the schema. If one is missing, the hook blocks. `SCAN_ALLOW_TOOL_ERRORS=1`
+  lets a commit through when one of these is missing, but not when the file is wrong.
+- Set-up copies `schemas/` into your repository. If you deleted it, run set-up again.
 
-Push scanners export their reports from the isolated snapshot to this location in
-the consumer repository before snapshot cleanup, including on scan failure. Earlier
-reports are cleared before a new transaction, object or scanner attempt; if that
-attempt produces no report, the earlier report is absent.
+## Push hooks
+<a id="pre-push-hooks"></a>
 
-## Environment Variables
+### trivy-iac-full
 
-The dispatcher sets these environment variables for hook scripts:
+Looks for mistakes in Terraform settings with Trivy. CRITICAL, HIGH, MEDIUM and LOW all block.
 
-| Variable | Value | Purpose |
-|----------|-------|---------|
-| `SCAN_HOOK_ID` | Hook ID string | Identifies current hook |
-| `SCAN_VERBOSE` | `0` or `1` | Verbosity flag |
-| `SCAN_CONFIG_DIR` | Path to `.scanning/configs/` | Config directory location |
+- Options: `--skip-check-update`, `--exit-code 1`, `--quiet`.
+- It tries again and finds the changed folders in the same way as `trivy-iac-critical`.
 
-## Available Hooks
+### checkov
 
-### Pre-Commit Hooks
+Compares Terraform with the security policies of Checkov. All its checks are on, and
+`.scanning/configs/.checkov.yaml` names the ones to skip.
 
-#### trivy-iac-critical
+- Options: `--config-file` (a checked, temporary copy of that file), `--framework terraform`, `--output json`,
+  `--quiet`, `--compact`.
+- It accepts [only some of the Checkov settings](#settings-that-checkov-accepts).
+- If the pushed commit has no `.scanning/configs/.checkov.yaml`, the push is blocked.
 
-- **Purpose**: Quick scan for CRITICAL Terraform misconfigurations only
-- **Stage**: pre-commit
-- **Tool**: Trivy (IaC scanner mode)
-- **Prerequisite when upgrading**: Python 3.11+ is required for the staged snapshot
-  adapter, including installations that previously ran this hook with only Bash,
-  Git and the standalone Trivy binary. Missing or unusable Python blocks before
-  Trivy starts, even with `SCAN_ALLOW_TOOL_ERRORS=1`.
-- **Severity filter**: CRITICAL only
-- **Flags**: `--skip-check-update`, `--severity CRITICAL`, `--exit-code 1`, `--quiet`
-- **Retry**: On Trivy DB lock error, waits 2 seconds and retries once
-- **Monorepo**: Detects changed Terraform directories via `detect_changed_dirs()`
+### checkov-strict
 
-#### trivy-secrets
+Runs Checkov with the same settings file, and blocks on CRITICAL and HIGH. Only the strict tier uses it.
 
-- **Purpose**: Detects hardcoded secrets, API keys, and credentials in files
-- **Stage**: pre-commit
-- **Tool**: Trivy (secret scanner mode)
-- **Flags**: `--scanners secret`, `--exit-code 1`, `--format json`, `--skip-db-update`, `--quiet`. No severity filter: any finding blocks
-- **Retry**: Same DB lock retry as trivy-iac-critical. If a staged file cannot be exported, the hook warns and skips that file
+A finding without a severity counts as HIGH. Checkov gives its own checks no severity unless you have an API key for its
+platform. So any failed check of Checkov blocks here, as it does in the Terraform scan on GitHub. The push
+passes only when Checkov rates every finding MEDIUM or LOW. Releases up to v3.1.6 reported `PASS` for findings without a severity.
 
-#### gitleaks
+### tflint
 
-- **Purpose**: Detects leaked credentials and secrets using pattern matching
-- **Stage**: pre-commit
-- **Tool**: Gitleaks 8.19 or newer (`gitleaks git --staged`)
-- **Flags**: `--report-format json --report-path - --redact --no-banner --exit-code 1 --log-level error`
-- **Note**: Prints each staged finding's rule, file, and line, without the secret. A configuration error is an incomplete scan and blocks by default. Invalid findings reports block even with tool-error opt-in; known leaks remain findings. On the inputs in [SECRET-SCANNER-EVALUATION.md](../archive/SECRET-SCANNER-EVALUATION.md), the tools detect different patterns. The reusable CI workflows scan for secrets with Trivy at HIGH/CRITICAL severity.
+Looks for mistakes, old syntax and wrong names in Terraform, with the rules of your cloud. It runs once for each
+Terraform folder.
 
-#### validate-suppressions
+It needs two paths outside your repository: `SCAN_TFLINT_CONFIG`, an HCL file with the settings, and
+`SCAN_TFLINT_PLUGIN_DIR`, the folder with the plug-ins. It does not load such a file from the pushed commits, because the
+file can run code. See [Complete set-up](SETUP-GUIDE.md#tflint-for-terraform).
 
-- **Purpose**: Validates `.scan-suppressions.yaml` format, fields, and expiration dates
-- **Stage**: pre-commit
-- **Tool**: Python (PyYAML)
-- **Implementation**: `hooks/validate-suppressions.py`
-- **Validation rules**:
-  - YAML syntax valid
-  - All required fields present per entry
-  - `expires_date` is valid ISO date and within 180-day maximum
-  - `approved_by` present when severity is HIGH or CRITICAL
-  - `rule_id` format matches expected pattern for declared tool (for example `AVD-*`, a lowercase secret rule ID or, from version 3.2.0, `AWS-0107` for Trivy; `CKV_*` or `CKV2_*` for Checkov)
-  - No duplicate `(rule_id, tool, fingerprint)` entries
-- **Expiry behavior**: This hook does not report expired entries. `python scripts/validate-suppressions.py --ci` and the Terraform CI workflow reject them
+### snyk-iac
 
-### Pre-Push Hooks
+Scans Terraform with Snyk (`snyk iac test`). CRITICAL, HIGH, MEDIUM and LOW all block. This hook is optional: it is a comment in the
+standard and strict templates, and you can leave it like that.
 
-#### trivy-iac-full
+To use it:
 
-- **Purpose**: Full IaC scan across all severity levels
-- **Stage**: pre-push
-- **Tool**: Trivy (IaC scanner mode)
-- **Severity filter**: All (CRITICAL, HIGH, MEDIUM, LOW)
-- **Flags**: `--skip-check-update`, `--exit-code 1`, `--quiet`
-- **Retry**: Same DB lock retry as trivy-iac-critical
-- **Monorepo**: Same `detect_changed_dirs()` support
+1. You need a Snyk licence with an API token, and Node.js with npm.
+2. Install the tool and sign in. `snyk auth` opens your browser. You can set `SNYK_TOKEN` instead:
 
-#### checkov
+   ```bash
+   # Install the Snyk CLI
+   npm install -g snyk
 
-- **Purpose**: Policy-as-code checks against CIS Benchmarks and best practices
-- **Stage**: pre-push
-- **Tool**: Checkov
-- **Config**: Uses `.scanning/configs/.checkov.yaml` (blocklist approach -- all checks enabled, config lists exclusions)
-- **Flags**: `--config-file` (a validated temporary copy of that file), `--framework terraform`, `--output json`, `--quiet`, `--compact`
+   # Authenticate (opens browser for login, or use SNYK_TOKEN)
+   snyk auth
 
-#### checkov-strict
+   # Verify it's working
+   snyk whoami
+   ```
 
-- **Purpose**: Strict mode Checkov -- hard-fails on CRITICAL and HIGH findings, and counts a finding with no severity as HIGH
-- **Stage**: pre-push
-- **Tool**: Checkov
-- **Config**: Same as `checkov`; the hook applies the severity threshold itself
-- **Used in**: Strict tier only
-- **Note**: Checkov gives its built-in checks no severity without a platform API key, so any failed built-in check blocks, as it does in the Terraform CI workflow. Findings pass only when Checkov rates all of them MEDIUM or LOW. Releases up to v3.1.6 reported PASS for findings with no severity
+3. In `.pre-commit-config.yaml`, remove the comment signs from the `snyk-iac` block:
 
-#### tflint
+   ```yaml
+     - repo: https://github.com/agenticcodingops/auto-code-scanning
+       rev: v3.1.7  # x-release-please-version
+       hooks:
+         # ... existing hooks ...
+         # Uncomment below to enable Snyk IaC scanning
+         - id: snyk-iac
+           stages: [pre-push]
+   ```
 
-- **Purpose**: Terraform-specific linting (provider-aware rules, deprecated syntax, naming)
-- **Stage**: pre-push
-- **Tool**: tflint
-- **Config**: Requires external trusted `SCAN_TFLINT_CONFIG` (an HCL file) and
-  `SCAN_TFLINT_PLUGIN_DIR` (plugin cache); executable config is not loaded from the
-  pushed tree. See [the migration guide](CONSUMER-MIGRATION.md#trusted-execution-and-output-migration).
-- **Monorepo**: Runs per detected Terraform directory
+At push, the hook scans the Terraform folders with changes.
 
-#### snyk-iac (Optional)
+- If the tool is missing, the hook blocks with `snyk not found; scan incomplete`. `SCAN_ALLOW_TOOL_ERRORS=1` turns this into a warning: use that only for a
+  test on your own computer.
+- The hook looks for `SNYK_TOKEN` first, and then runs `snyk whoami`. If neither works, it gives a warning and lets the push
+  through, so nothing is scanned.
+- A wrong `SNYK_TOKEN` passes that first test. The scan itself then fails and blocks.
 
-| Property | Value |
-|----------|-------|
-| **Purpose** | Snyk IaC scan for Terraform misconfigurations |
-| **Stage** | `pre-push` |
-| **Tool** | Snyk CLI (`snyk iac test`) |
-| **Severity** | All (CRITICAL, HIGH, MEDIUM, LOW) |
-| **Prerequisites** | Snyk CLI (`npm install -g snyk`), authenticated (`snyk auth` or `SNYK_TOKEN`) |
-| **Policy file** | `.snyk` in repo root (Snyk convention) |
-| **Optional** | Enable only when provisioned; unavailable tool blocks by default; missing authentication warns and skips |
+To ignore one issue, write a `.snyk` file in the root of your repository:
 
-This hook is **optional**. It is included as a commented-out entry in standard and strict tier templates. Projects without a Snyk license can leave it disabled. Once selected, a missing CLI blocks by default; missing authentication exits 0 with a warning.
+```yaml
+# .snyk
+version: v1.5.0
+ignore:
+  SNYK-CC-TF-63:
+    - "*":
+        reason: "Accepted risk: egress required for NAT gateway"
+        expires: "2026-06-01T00:00:00.000Z"
+```
 
-**Authentication check order**:
-1. Check `SNYK_TOKEN` environment variable (zero subprocess overhead)
-2. Fall back to `snyk whoami` (checks keychain/config)
-3. If neither succeeds: warn and exit 0. This is a deliberate credential skip. An invalid
-   `SNYK_TOKEN` passes step 1, so the scan's error blocks instead.
+To run Snyk on GitHub too, see [Workflow inputs and outputs](REUSABLE-WORKFLOWS.md#add-snyk).
 
-## App-Code Hooks
+## Hooks for application code
+<a id="app-code-hooks"></a>
 
-These hooks extend the platform from Terraform-only IaC scanning to application
-code. They follow the **same** dispatcher pattern as the Trivy/Checkov hooks:
-shared tool availability checks, staged-file selection for commit scanners,
-`.scanning/last-scan.json` output, and the exit-code contract above. Each ships
-as both `.sh` and `.ps1` and is registered in `.pre-commit-hooks.yaml` and the
-default Lefthook manifest.
+These hooks run when they are in the file of your runner and matching files change.
+`languages.<name>.enabled` in `scan-config.yaml` does not turn them on or off. It chooses the languages that GitHub
+scans with Semgrep (`csharp`, `typescript`) and the C# part of a scan on demand, and it tells the set-up check what to look for.
 
-These hooks run whenever the manifest installs them and matching files change.
-`languages.<name>.enabled` in `scan-config.yaml` does not switch them on or off: it
-selects hosted Semgrep languages (`csharp`, `typescript`) and the C# on-demand scan,
-and tells setup verification what to check.
+### semgrep-csharp
 
-### C# / .NET
+Scans staged `.cs` files with Semgrep and the rules `p/csharp` from its registry. Any finding blocks.
 
-#### semgrep-csharp
+- Options: `--config <rules>`, `--metrics off`, `--json`, `--output <report>`.
+- To use other rules, set `SEMGREP_RULESET_CSHARP`.
+- On Windows it runs without WSL, with `PYTHONUTF8=1` and `SEMGREP_SEND_METRICS=off`.
+- An error of the tool blocks, except for the [warnings](#semgrep-warnings) below.
 
-- **Purpose**: Semgrep SAST for C# (staged `.cs` files)
-- **Stage**: pre-commit
-- **Tool**: Semgrep (`semgrep scan`)
-- **Ruleset**: `p/csharp` (registry pack). Override via `SEMGREP_RULESET_CSHARP`
-- **Flags**: `--config <ruleset>`, `--metrics off`, `--json`, `--output <report>`. Any finding blocks
-- **Windows**: runs natively (no WSL) with `PYTHONUTF8=1` and `SEMGREP_SEND_METRICS=off`
-- **Exit codes**: `0` -> pass; findings or incomplete reports -> exit 1, except for the
-  [Semgrep warnings](#semgrep-warnings). Tool errors block by default; the shared local opt-in applies.
-- **Scanner warnings**: see [Semgrep warnings](#semgrep-warnings)
-- **Exclusions**: see [excluding staged files](#excluding-staged-files-from-semgrep)
+### semgrep-typescript
 
-##### Semgrep warnings
+Scans staged `.ts`, `.tsx`, `.js` and `.jsx` files with the rules `p/typescript`. To use other rules, set
+`SEMGREP_RULESET_TYPESCRIPT`. Everything else is the same as in `semgrep-csharp`.
 
-This section applies from version 3.2.0. In versions 3.0.0 to 3.1.7, every error in Semgrep's report
-blocks the commit. The message is `Incomplete scanner report` on Windows and `Invalid scanner report`
-on macOS and Linux.
+### Semgrep warnings
 
-Both Semgrep hooks read the `errors` list of Semgrep's report. `PartialParsing`,
-`Syntax error` and `Internal matching error` entries that name a file are warnings: the hook
-names the file and the rule, and the pass message says that the scan may be partial or missing.
-Such a file may be only partly scanned, or not at all: one syntax error can hide every finding
-in it. Semgrep often reports a parse error without a rule; the hook then prints
+This section applies from version 3.2.0. In versions 3.0.0 to 3.1.7, every error in the report of Semgrep blocks the commit.
+The message is `Incomplete scanner report` on Windows and `Invalid scanner report` on macOS and Linux.
+
+From 3.2.0, both Semgrep hooks read the `errors` list of the report. These entries are only warnings when they name a file:
+`PartialParsing`, `Syntax error` and `Internal matching error`. The hook names the file and the rule, and the message at the end says
+that the scan may be partial or missing. Such a file may be scanned only in part, or not at all: one syntax error can
+hide every finding in it. Semgrep often gives no rule for such an error. The hook then prints
 `rule: not given by Semgrep`.
 
-To block the commit on these errors, as v3.1.7 does, pass `--strict`
-to the hook; in `.pre-commit-config.yaml`:
+To block the commit on these errors, as v3.1.7 does, pass `--strict` to the hook. In `.pre-commit-config.yaml`:
 
 ```yaml
       - id: semgrep-csharp
         args: [--strict]
 ```
 
-This has two limits. Semgrep then stops with a tool error, so the hook reports only that
-error: no finding, file or rule. And `SCAN_ALLOW_TOOL_ERRORS=1` turns the block off, also
-for a file that has findings.
+This has two limits. Semgrep then stops with a tool error, so the hook reports only that error, without a
+finding, a file or a rule. And `SCAN_ALLOW_TOOL_ERRORS=1` turns the block off, also for a file that has findings.
 
-Everything else still blocks: any finding, also beside a warning; any other error entry,
-such as `Timeout`, or one that names no file; an unreadable or missing report; and exit
-code `1` without a finding. When Semgrep itself exits with `2` or higher, the commit stops,
-even if its report holds only warnings, unless `SCAN_ALLOW_TOOL_ERRORS=1` is set.
+Everything else still blocks:
 
-##### Excluding staged files from Semgrep
+- any finding, also next to a warning;
+- any other error, such as `Timeout`, and an error that names no file;
+- a report that is missing or cannot be read;
+- exit code `1` without a finding;
+- exit code `2` or higher from Semgrep, even if the report has only warnings. `SCAN_ALLOW_TOOL_ERRORS=1` lets this one
+  through.
+
+### Excluding staged files from Semgrep
 
 This setting works from version 3.2.0. With v3.1.7 or older it has no effect: the hooks still scan the
-file. Use it for generated files, for example EF Core migrations on which a ruleset times out:
+file. Use it for generated files, for example EF Core migrations on which the rules take too long:
 
 ```yaml
 languages:
@@ -387,181 +253,176 @@ languages:
       - "**/*ModelSnapshot.cs"
 ```
 
-`languages.csharp` applies to `semgrep-csharp`, and `languages.typescript` to
-`semgrep-typescript` (JavaScript included). Without the key, every staged file is scanned.
+`languages.csharp` is for `semgrep-csharp`, and `languages.typescript` for `semgrep-typescript`, JavaScript
+included. Without the setting, every staged file is scanned.
 
-| Pattern part | Meaning |
+| Part of a pattern | What it matches |
 |---|---|
-| `*` | Any characters inside one file or directory name, also none |
-| `**` | As a whole path part: any number of directories, also none. At the end: everything below |
-| Anything else | Itself. Letter case matters, and `?`, `[` and `{` are not special |
+| `*` | Any characters inside one file or folder name, also none |
+| `**` | As a whole part of the path: any number of folders, also none. At the end: everything below |
+| Anything else | Itself. Upper and lower case are different, and `?`, `[` and `{` are not special |
 
-- A pattern must match the whole path from the repository root, with `/` separators on
-  every system. `*.g.cs` matches only in the root; use `**/*.g.cs` for every directory.
-- A directory name alone excludes nothing: write `generated/**`.
-- One name may hold at most three `*`, because more can make matching take minutes. A
-  pattern with more blocks the hook, which names it.
-- An empty pattern, a leading `!` or `/`, a trailing `/`, a backslash, a `.` or `..` part and
-  `**` inside a name are refused, and the hook blocks before it scans.
-- Each excluded file is printed as `NOT SCANNED: <file>`. If every staged file is excluded,
-  the hook reports `SKIPPED`, not `PASS`.
-- The hook reads the staged or committed `scan-config.yaml`; an unstaged edit has no effect.
-  So one commit can add a file and exclude it: review a change to this list like code.
+- A pattern must match the whole path from the root of the repository, with `/` on every system. `*.g.cs` matches only in the
+  root. For every folder, write `**/*.g.cs`.
+- The name of a folder alone leaves out nothing. Write `generated/**`.
+- One name can have at most three `*`, because more can make the comparison take minutes. A pattern with more blocks the
+  hook, and the hook names it.
+- The hook also blocks before it scans if a pattern is empty, starts with `!` or `/`, ends with `/`, has a backslash or a `.` or `..`
+  part, or has `**` inside a name.
+- For each file that it leaves out, the hook prints `NOT SCANNED: <file>`. If it leaves out every staged file, it reports `SKIPPED`,
+  not `PASS`.
+- The hook reads the staged or committed `scan-config.yaml`. A change that you did not stage has no effect. So one commit
+  can add a file and leave it out: review a change to this list like code.
 
-`.semgrepignore` does not affect these hooks. Semgrep skips it for files passed by name, and
-many repositories already have one, so honouring it here would silently stop scanning files.
-Hosted scans do not read `semgrep_hook_exclude`; use `.semgrepignore` there.
+`.semgrepignore` does not work for these hooks. Semgrep ignores it for files that it gets by name, and many repositories already have
+one, so using it here would silently stop scanning files. The scan on GitHub does not read
+`semgrep_hook_exclude`; use `.semgrepignore` there.
 
-#### dotnet-format
+### dotnet-format
 
-- **Purpose**: Verify C# formatting (`dotnet format --verify-no-changes`)
-- **Stage**: pre-commit
-- **Tool**: `dotnet format`
-- **Build config**: Reads `languages.csharp.build.{solution,working_dir}` from
-  `scan-config.yaml` — the solution path is **never hardcoded**. Empty `solution`
-  -> auto-detect the nearest `.sln`/`.slnx` under `working_dir`
-- **Flags**: `--verify-no-changes`, `--no-restore`, with `--include` per staged file
-- **Behavior**: Staged `.cs` files are filtered to those under `working_dir` and
-  made relative to it; runs `dotnet format` from `working_dir`. Formatting needed
-  -> exit 1. No solution found -> warn and exit 0 (fail-open)
+Checks the format of staged `.cs` files with `dotnet format`, and does not change them.
 
-#### dotnet-build
+- Options: `--verify-no-changes`, `--no-restore`, and `--include` for each staged file.
+- It reads `solution` and `working_dir` from `languages.csharp.build` in `scan-config.yaml`, runs in `working_dir`, and
+  checks only the staged files below it. If `solution` is empty, it looks for a `.slnx` or `.sln` file there.
+- If a file has the wrong format, it exits with 1. If it finds no solution, it gives a warning and exits with 0.
 
-- **Purpose**: Roslyn analyzers via build
-- **Stage**: pre-push
-- **Tool**: `dotnet build`
-- **Build config**: Same `languages.csharp.build.{solution,working_dir}` resolution
-  (and auto-detect) as `dotnet-format`
-- **Flags**: `/p:AnalysisMode=AllEnabledByDefault`, `--nologo`
-- **Behavior**: Runs when the push changes `.cs`/`.csproj` files. Builds the complete pushed solution and surfaces
-  the first ~40 analyzer/build error/warning lines. Build or analyzer errors and
-  a missing solution block by default (exit 1).
-- **Trust**: Runs the project's own build logic with the developer's permissions
-  and environment. Use local build hooks only in repositories the developer
-  already trusts. The source snapshot provides version fidelity, not host
-  isolation; CI is the authoritative security boundary. See
-  [the security model](SECURITY-MODEL.md#local-build-hooks-require-a-trusted-repository).
+### dotnet-build
 
-### TypeScript / JavaScript
+Builds your solution with the Roslyn analysers when the push changes a `.cs` or `.csproj` file. It builds the whole pushed solution,
+and shows about the first 40 lines with errors and warnings.
 
-#### semgrep-typescript
+- Options: `/p:AnalysisMode=AllEnabledByDefault`, `--nologo`.
+- It finds the solution in the same way as `dotnet-format`, but blocks if there is none.
+- An error of the build or the analysers blocks.
 
-- **Purpose**: Semgrep SAST for TypeScript/JavaScript (staged `.ts/.tsx/.js/.jsx`)
-- **Stage**: pre-commit
-- **Tool**: Semgrep (`semgrep scan`)
-- **Ruleset**: `p/typescript`. Override via `SEMGREP_RULESET_TYPESCRIPT`
-- **Flags**: `--config <ruleset>`, `--metrics off`, `--json`, `--output <report>`. Any finding blocks
-- **Windows**: native, `PYTHONUTF8=1`, metrics off (same as `semgrep-csharp`)
-- **Warnings and exclusions**: same as `semgrep-csharp`: see [Semgrep warnings](#semgrep-warnings)
-  and [excluding staged files](#excluding-staged-files-from-semgrep)
+The build runs the code of your project, with your permissions and your environment variables. Use it only in a repository that you already trust. The
+hook builds a copy of the pushed files, but that copy does not isolate your computer. The scan on GitHub is the
+check that decides. See [Security model](SECURITY-MODEL.md#local-build-hooks-require-a-trusted-repository).
 
-#### eslint
+### eslint
 
-- **Purpose**: ESLint auto-fix + gate on remaining errors
-- **Stage**: pre-commit
-- **Tool**: `eslint --fix`
-- **Working dir**: Reads `languages.typescript.build.working_dir` from
-  `scan-config.yaml` (monorepo-aware); staged paths are relativized to it
-- **Runner resolution**: trusted external `SCAN_ESLINT_BIN` and `SCAN_ESLINT_CONFIG`
-  by default (ESLint 9+). Missing trusted inputs block. Repository-local/npx
-  resolution requires explicit `SCAN_TRUST_REPO_CODE=1` in a trusted repository.
-- **Incomplete scan**: With a TS/JS file staged, a `working_dir` that is not an
-  existing directory -> exit 1. So does finding no runner under
-  `SCAN_TRUST_REPO_CODE=1` (the Bash hook also probes `npx --no-install`; the
-  PowerShell hook accepts any `npx` on PATH). Fix `working_dir` or provision the
-  runner. `SCAN_ALLOW_TOOL_ERRORS=1` turns both into warnings, but it also relaxes
-  other hooks, including the secret scanners.
-- **Path spelling**: `working_dir` is matched as written against Git's paths. For an
-  existing directory written differently (for example `./web`, blank or in another
-  letter case), a warning says when nothing under it was selected, and the exit code
-  stays 0. Write `web`, or `.` for the repository root.
-- **Files that were not linted** (from version 3.2.0): a warning names staged files that no part
-  of the ESLint configuration covers. They do not block the commit.
-- **Upgrade note**: Earlier releases exited 0 for a missing `working_dir` and for a
-  missing runner in trusted-repository mode. Check both before upgrading.
-- **Behavior**: Auto-fixes in place. Remaining errors -> exit 1 (re-stage and
-  re-commit). Under Lefthook, `stage_fixed: true` re-stages auto-fixed files
+Runs `eslint --fix` on staged TypeScript and JavaScript files. It corrects what it can on disk. An error that is left exits with 1:
+correct it, stage the file and commit again. Lefthook stages the corrected files itself (`stage_fixed: true`).
 
-#### prettier
+- It needs ESLint 9 or newer, and `SCAN_ESLINT_BIN` and `SCAN_ESLINT_CONFIG` with paths outside your repository. If one is missing, the hook
+  blocks. `SCAN_TRUST_REPO_CODE=1` lets it use the packages of a repository that you trust: see
+  [Scan application code](APP-CODE-SCANNING.md#3-set-up-eslint-and-prettier).
+- It runs in `languages.typescript.build.working_dir`. If that folder does not exist and you staged a matching file, the hook blocks.
+- With `SCAN_TRUST_REPO_CODE=1`, it also blocks if it finds no ESLint. On macOS and Linux it also tries `npx --no-install`.
+  On Windows it accepts any `npx` on `PATH`.
+- `SCAN_ALLOW_TOOL_ERRORS=1` turns both of these blocks into warnings. It also relaxes other hooks, the secret checks
+  included.
+- Write `working_dir` as Git writes the path: `web`, or `.` for the root. If the folder exists but you write it in another way, such
+  as `./web`, a blank value or other upper and lower case, the hook selects no file. It then gives a warning and exits with 0.
+- From version 3.2.0, a warning names the staged files that no part of your ESLint settings covers. They do not
+  block the commit.
 
-- **Purpose**: Prettier auto-format of staged files
-- **Stage**: pre-commit
-- **Tool**: `prettier --write --ignore-unknown`
-- **Files**: `.ts/.tsx/.js/.jsx/.json/.css/.scss/.md`
-- **Working dir**: Reads `languages.typescript.build.working_dir`; trusted external
-  `SCAN_PRETTIER_BIN` and `SCAN_PRETTIER_CONFIG` are required by default. The explicit
-  trusted-repository opt-in permits local package resolution.
-- **Incomplete scan, path spelling and upgrade note**: As for `eslint`, applied to
-  every file type above. A wrong `working_dir` therefore also blocks a commit that
-  stages only Markdown or JSON.
-- **Behavior**: Reformats in place. Under Lefthook, `stage_fixed: true` re-stages;
-  under pre-commit a modified file fails the hook so you re-stage and re-commit.
-  A non-zero `prettier` exit (e.g. syntax error) -> exit 1
+### prettier
 
-### SQL
+Runs `prettier --write --ignore-unknown` on staged `.ts`, `.tsx`, `.js`, `.jsx`, `.json`, `.css`, `.scss` and `.md` files.
 
-#### sqlfluff
+- It needs `SCAN_PRETTIER_BIN` and `SCAN_PRETTIER_CONFIG` with paths outside your repository, unless you set
+  `SCAN_TRUST_REPO_CODE=1`.
+- The rules for `working_dir` are the same as for `eslint`. So a wrong folder also blocks a commit with only
+  Markdown or JSON.
+- Lefthook stages the changed files itself. With pre-commit, a changed file stops the commit: stage it and commit again.
+- An error of Prettier, such as a syntax error in a file, exits with 1.
 
-- **Purpose**: SQL linting (staged `.sql` files)
-- **Stage**: pre-commit
-- **Tool**: `sqlfluff lint`
-- **Dialect**: Project configuration when a root `.sqlfluff` exists; otherwise
-  the hook supplies `--dialect ansi`, as in v3.0.2.
-- **Configuration**: SQLFluff reads the working tree with the project's own
-  configuration, ignore files, macro paths and template paths. The hook runs once
-  for all staged SQL file names. The scan-config `args` field is ignored; direct
-  hook arguments are forwarded.
-- **Behavior**: Lint issues -> exit 1; tool errors block by default (shared local opt-in applies).
+### sqlfluff
 
-### Config Validation
+Checks staged `.sql` files with `sqlfluff lint`. Any issue blocks. An error of the tool blocks by default.
 
-#### validate-scan-config
+- With a `.sqlfluff` file in the root, it uses your settings. Without one, it uses `--dialect ansi`.
+- It reads the files on disk with your own settings, ignore files, macros and templates, once for all staged SQL
+  files. It checks style and not security, so it does not use a copy of the staged files.
+- It ignores the `args` field in `scan-config.yaml`. It passes on arguments that you give to the hook itself.
 
-- **Purpose**: Validate `scan-config.yaml` against `schemas/scan-config.schema.json`
-- **Stage**: pre-commit
-- **Tool**: Python (`scripts/validate-scan-config.py`)
-- **Trigger**: Runs **only when `scan-config.yaml` is staged** (checks the git index)
-- **Behavior**: Invalid staged YAML/schema shape -> exit 1. Python, PyYAML,
-  `jsonschema` and the schema are required; the hook sets strict validation and
-  missing prerequisites block by default. `SCAN_ALLOW_TOOL_ERRORS=1` explicitly
-  allows missing prerequisites locally; invalid YAML still blocks. Setup copies
-  `schemas/`, so the copied validator finds the schema under the
-  consumer's `schemas/`; if it is removed,
-  restore it by re-running setup. The schema rejects an
-  invalid `fix_loop.claude_code_action_ref` (it must be a 40-char SHA pin of
-  `anthropics/claude-code-action`) when it does run
+## Exit codes
+<a id="exit-code-contract"></a>
 
-## Override Environment Variables
+| Code | What it means | What Git does |
+|-----------|---------|----------|
+| `0` | No findings | Continues |
+| `1` | Findings, or the hook could not prepare the scan: wrong input from Git, wrong settings, a file type that is not safe, or a missing policy file | Stops |
+| `2` or higher from a scanner | The tool failed or could not read a file. At push, the hook turns this into `1` | Stops |
 
-In addition to the dispatcher variables above, the following env vars tune hook
-behavior:
+An unfinished scan also stops the commit or the push. `SCAN_ALLOW_TOOL_ERRORS=1` turns some failures of local tools into warnings, where the hook
+allows it. It never skips the input from Git, the form of the settings, the safety of the files or the required policy. It
+has no effect on GitHub.
 
-| Variable | Scope | Purpose |
+A hook prints one of these results:
+
+```text
+[trivy-iac-critical] Scanning... (12 files in 3 directories)
+[trivy-iac-critical] PASS: No findings above threshold
+```
+
+```text
+[trivy-iac-critical] Scanning... (12 files in 3 directories)
+[trivy-iac-critical] FAIL: 2 findings (2 critical, 0 high, 0 medium, 0 low)
+```
+
+```text
+[trivy-iac-critical] ERROR: Tool error (exit code 127); scan incomplete
+```
+
+## The report file
+<a id="json-output"></a>
+
+Most scans write a JSON report to `.scanning/last-scan.json`. Each hook replaces the file, so it holds the report of the last hook, not
+a sum of all. `schemas/last-scan.schema.json` describes the format, but its list of tools has only `sqlfluff` from the hooks for
+application code.
+
+- A hook with nothing to scan can pass without a report. `checkov`, `tflint` and `dotnet-build` do this when no matching file
+  changed. An unfinished scan can also block without a report.
+- The report of a Semgrep hook that passed has no warnings and no list of files that were left out. So
+  `total_findings: 0` does not prove that every staged file was scanned completely. Only the text on the screen says so.
+- At push, the hook clears the old report before each new scan. If the new scan gives no report, there is none.
+- If several hooks write at the same time, each one replaces the whole file and tries again a few times. If it still cannot write, the hook blocks and the old
+  report stays.
+
+## Settings
+
+| Variable | For | What it does |
 |----------|-------|---------|
-| `SEMGREP_RULESET_CSHARP` | `semgrep-csharp` | Override the C# ruleset (default `p/csharp`) |
-| `SEMGREP_RULESET_TYPESCRIPT` | `semgrep-typescript` | Override the TS/JS ruleset (default `p/typescript`) |
+| `SCAN_VERBOSE` | All hooks | `1` shows more output |
+| `SCAN_ALLOW_TOOL_ERRORS` | Most hooks | `1` turns some tool failures into warnings: see [Exit codes](#exit-codes) |
+| `SEMGREP_RULESET_CSHARP` | `semgrep-csharp` | Other rules in place of `p/csharp` |
+| `SEMGREP_RULESET_TYPESCRIPT` | `semgrep-typescript` | Other rules in place of `p/typescript` |
+| `SCAN_TFLINT_CONFIG`, `SCAN_TFLINT_PLUGIN_DIR` | `tflint` | Paths outside the repository |
+| `SCAN_ESLINT_BIN`, `SCAN_ESLINT_CONFIG` | `eslint` | Paths outside the repository |
+| `SCAN_PRETTIER_BIN`, `SCAN_PRETTIER_CONFIG` | `prettier` | Paths outside the repository |
+| `SCAN_TRUST_REPO_CODE` | `eslint`, `prettier` | `1` allows the packages and settings of a repository that you trust |
 
-The in-session Claude Code bundle (`templates/claude/`) also honors escape-hatch
-variables for its own hooks: `CC_SKIP_SEMGREP_HOOK=1` (skip the per-file Semgrep
-scan), `CC_SKIP_SECRET_HOOK=1` (skip the per-file secret scan), and
-`CC_STOP_SCAN_TYPE=secrets|semgrep|terraform|all` (choose the Stop-gate scan; default
-`secrets`). These are convenience escape hatches for the agentic loop, not for the
-commit/push gate.
+The dispatcher sets `SCAN_HOOK_ID` (the name of the hook) and `SCAN_CONFIG_DIR` (the path to `.scanning/configs/`) for each hook.
 
-## Performance Targets
+The hooks for Claude Code have settings of their own: see [Check edits in Claude Code](../templates/claude/README.md#settings).
 
-The targets are 5 seconds per hook, 10 seconds for all commit hooks and 60 seconds for all
-push hooks. The hooks do not enforce them: a slow hook is not stopped. Hooks that call
-`dotnet` can take longer after a cold restore, which is why `dotnet-build` runs at push.
-Lefthook runs the commit hooks in parallel.
+### Where each hook finds its settings file
 
-[Performance optimization](PERFORMANCE-OPTIMIZATION.md#performance-targets) explains what
-checks these targets, and how to measure your own hooks.
+- Trivy for Terraform and Gitleaks read their file in `.scanning/configs/`. Without it, they use the defaults of the tool.
+- Checkov reads `.scanning/configs/.checkov.yaml`. At push, that file must be in the pushed commit.
+- TFLint reads only the file in `SCAN_TFLINT_CONFIG`.
+- ESLint and Prettier read files outside the repository, unless `SCAN_TRUST_REPO_CODE=1` is set.
 
-## Overriding Hook Configuration
+### Settings that Checkov accepts
 
-Consuming repos using the **pre-commit** runner choose their hooks and stages in
-`.pre-commit-config.yaml`:
+The local hooks accept these Checkov settings: `framework`, `skip-framework`, `skip-check`, `skip-path`, `deep-analysis`,
+`evaluate-variables`, `quiet`, `compact`, `skip-download`, `download-external-modules` (only `false`) and the standard
+`output` formats.
+
+The hook itself decides the output format and the place of the report. It accepts and drops a text value for `output-file-path`, which
+older set-up releases wrote. It refuses unknown keys, extensions, module downloads and extra arguments before
+Checkov starts. It always gives Checkov its settings file, so Checkov cannot find another one by itself.
+
+`scripts/scan.py --policy-root` reads `.scanning/configs/.checkov.yaml` from the folder that you name, and ignores the one in your
+repository. If that folder has no such file, it uses the same safe defaults.
+
+### Change the hooks in pre-commit
+<a id="overriding-hook-configuration"></a>
+
+With pre-commit, you choose the hooks and when they run in `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
@@ -574,66 +435,99 @@ repos:
         stages: [pre-push]          # All severities, at push
 ```
 
-Some overrides do not do what they do for other pre-commit hooks:
+Some settings work differently from other pre-commit hooks:
 
-- `files` and `exclude` do not limit what a platform hook scans. For a commit hook they only
-  decide whether it starts: when they leave no staged file, pre-commit skips the hook. Once
-  started, each hook selects its own files. Push scans ignore both fields. To skip a directory in Checkov, use
-  `skip-path` in `.scanning/configs/.checkov.yaml`.
-- Only `trivy-iac-full`, `checkov`, `checkov-strict`, `tflint`, `snyk-iac` and
-  `dotnet-build` scan the pushed commits. Moving another hook to `pre-push` does not
-  make it do so.
-- The Checkov and TFLint hooks refuse extra `args`. Change their config files instead.
+- `files` and `exclude` do not limit what a hook of this platform scans. For a commit hook, they decide only whether
+  it starts: if no staged file is left, pre-commit skips the hook. After the start, each hook selects its own files. Push hooks
+  ignore both. To skip a folder in Checkov, use `skip-path` in `.scanning/configs/.checkov.yaml`.
+- Only `trivy-iac-full`, `checkov`, `checkov-strict`, `tflint`, `snyk-iac` and `dotnet-build` scan the pushed commits.
+  If you move another hook to `pre-push`, it still does not.
+- The Checkov and TFLint hooks refuse extra `args`. Change their settings files instead.
 
-See [VERSION-PINNING.md](VERSION-PINNING.md) for the pinning policy.
+### Change the hooks in Lefthook
 
-Consumers using the **default Lefthook** runner override behavior in their copy of
-`lefthook.yml` (glob, stage, `stage_fixed`, etc.). Both runners ultimately call
-the same `hooks/dispatcher.sh <hook-id>`, and most app-code hooks self-discover
-their settings from `scan-config.yaml` (`languages.*.build.*`) rather than from
-command-line args.
+With Lefthook, change your copy of `lefthook.yml`, for example `glob` or `stage_fixed`. Most hooks for application code
+take their settings from `languages.*.build.*` in `scan-config.yaml`, not from arguments.
 
-## Config Resolution Order
+## What the hooks need
 
-The Trivy IaC, Gitleaks and Checkov hooks read `.scanning/configs/{file}` (the consuming
-repo's copied configs). For Trivy and Gitleaks, the tool's defaults apply when the file is
-missing. The push runner blocks Checkov when the pushed commit has no
-`.scanning/configs/.checkov.yaml`.
+- Bash 4.4 or later for the hooks on macOS and Linux. The Bash that comes with macOS is too old: run `brew install bash`, and check that
+  the new one is first on `PATH`.
+- Python 3.11 or newer, with PyYAML and `jsonschema`. To test it, run `python -E -P -c "import yaml"`. The hooks skip Python 3.8 to 3.10
+  and an installation that does not work. They start Python with `-E -P`, so that no file in your repository and no
+  Python variable can change what it loads.
+- pre-commit 3.2.0 or newer, if you use pre-commit. The templates pin `pre-commit-hooks` to v6.0.0, which needs
+  Python 3.9+, and `pre-commit-terraform` to v1.110.0.
+- terraform-docs 0.12.0 or newer, if you use `terraform_docs`. It is in the strict, AWS, Azure and GCP templates for pre-commit.
+  `pre-commit-terraform` dropped older versions in
+  [v1.95.0](https://github.com/antonbabenko/pre-commit-terraform/releases/tag/v1.95.0).
 
-TFLint reads only the external file named by `SCAN_TFLINT_CONFIG`. ESLint and Prettier
-use external configs too, unless `SCAN_TRUST_REPO_CODE=1` is set.
+Every tool must be outside your repository. The hooks check the path of each program and the file that it really points to, before they
+start it. They refuse a program inside the repository, and one that they cannot check, even with `SCAN_ALLOW_TOOL_ERRORS=1`. A
+virtual environment outside the repository works. Functions and aliases of your shell have no effect.
 
-## Stdout Output Format
+On Windows, the hooks can also use the `py` launcher. They take `Scripts/python.exe` of the active `VIRTUAL_ENV`, or the one default
+in the list of `py -0p`. They refuse a Python inside the repository, and a list where the default is not clear.
 
-All hooks produce human-readable output:
+## How the hooks read your files
 
-**Pass**:
-```
-[trivy-iac-critical] Scanning... (12 files in 3 directories)
-[trivy-iac-critical] PASS: No findings above threshold
-```
+### At commit
 
-**Fail**:
-```
-[trivy-iac-critical] Scanning... (12 files in 3 directories)
-[trivy-iac-critical] FAIL: 2 findings (2 critical, 0 high, 0 medium, 0 low)
-```
+Semgrep and Trivy read a temporary copy of what you staged, with the settings files that Git tracks. A change that you did not stage
+does not count. If the hook cannot make the copy, it blocks with a message such as
+`Python is required for index snapshots`. If Git cannot read a staged file, for example after a merge conflict, the message has the reason
+from Git. The hook deletes the copy after the scan.
 
-**Infrastructure error (blocks by default)**:
-```
-[trivy-iac-critical] ERROR: Tool error (exit code 127); scan incomplete
-```
+For Terraform, the copy has all `.tf`, `.tf.json` and `.tfvars` files of the same folder, so Trivy can find
+the values of variables and locals. `terraform.tfvars` and `*.auto.tfvars` count as they do in Terraform, in the order of their names.
+Other variable files need `--tf-vars`. The hook reports findings only in the files that you changed. Folders below and other files
+are not in the copy. A report that is not valid, or that does not say clearly which file it is about, blocks.
 
-## Shared hook scan integrity
+If you keep your own Semgrep rules in the repository, the hook uses the staged version. A link to a rule in the repository uses the
+staged rule, and fails if you did not stage it. The hook blocks on a rule that is itself a staged symbolic link, and on a
+symbolic link among the Terraform files that it needs.
 
-Changed-file paths remain NUL-delimited from Git through enumeration, filtering
-and deduplication. Scanner path operands follow `--`; fixed path-valued scanner
-options remain bound to their option. Bash and PowerShell use equivalent path
-selection, preserving spaces, Unicode, quotes and embedded newlines.
+The formatters and SQLFluff read the files on disk.
 
-Tool failures handled by the shared hook library now block by default. Set
-`SCAN_ALLOW_TOOL_ERRORS=1` only when explicitly choosing the previous local
-warning-only infrastructure behavior. This setting does not affect CI. Re-vendor
-the hook directory as a unit so callers and shared helpers upgrade together.
-Trivy retry decisions use its stderr and operational exit status; findings output
-does not control retries.
+### At push
+
+The push hooks read the lines that Git sends, and scan a copy of the pushed commits. What is on disk or staged has no effect. The settings also
+come from the pushed commits, except those outside the repository.
+
+- For a branch that is on the server, the hook compares the old commit there with the new one.
+- For a new branch, it compares with the point where the branch left the default branch of that server.
+- If it finds no such point, it uses the commits that no branch of that server has yet. If the server is not known or
+  not clear, it scans every commit that it can reach. What other servers have never counts.
+- Deleted branches and deleted files are not scanned.
+
+Checkov, Trivy and Snyk get only the changed files and the settings files. TFLint gets all the pushed files, but reports
+findings only in changed ones. The .NET build gets all the pushed files. Changes to `.tf` and `.tf.json` files both start the
+Terraform hooks.
+
+A changed file that is a symbolic link or a submodule blocks. For TFLint and the .NET build, any symbolic link or submodule in the
+repository blocks, also when it did not change.
+
+File names with spaces, quotes, line breaks and other characters are safe on every system.
+
+## When you upgrade the hooks
+
+Upgrade the file of your runner and the copied files together. In particular, copy the whole `hooks/lib` folder.
+[Upgrade to a newer release](UPGRADING.md) has the steps. Check these points first:
+
+- `semgrep-csharp`, `semgrep-typescript` and `trivy-iac-critical` need Python 3.11 or newer. Older releases did not need it for
+  every hook.
+- `eslint` and `prettier` block on a `working_dir` that does not exist, and on a missing tool with
+  `SCAN_TRUST_REPO_CODE=1`. Earlier releases let the commit through.
+- Tool failures block. Earlier releases gave only a warning.
+- The change of `pre-commit-terraform` from v1.88.0 to v1.110.0 changes how terraform-docs writes its output and its
+  markers, and which OpenTofu, test and JSON files match. If you have your own terraform-docs settings, read the
+  [release notes](https://github.com/antonbabenko/pre-commit-terraform/compare/v1.88.0...v1.110.0). The shipped templates need no
+  change.
+- A runner file from an older release needs [the change for push hooks](CONSUMER-MIGRATION.md#push-object-and-staged-config-validation-migration).
+
+## Speed
+<a id="performance-targets"></a>
+
+The targets are 5 seconds for each hook, 10 seconds for all commit hooks and 60 seconds for all push hooks. The hooks do not enforce
+them: a slow hook is not stopped. Lefthook runs the commit hooks at the same time.
+[Make slow checks faster](PERFORMANCE-OPTIMIZATION.md#performance-targets) shows how to measure yours.

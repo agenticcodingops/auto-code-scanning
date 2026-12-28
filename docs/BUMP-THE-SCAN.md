@@ -1,106 +1,57 @@
-# Runbook: Bump the Scan
+# Compare results after an upgrade
 
-Move a repository's Terraform scan caller to a new release of this platform, and record
-what changes in its results. This is the long form, for a team that must be able to show why each
-new finding was accepted. For a normal upgrade, or for one with local hooks, use
+A new release can change the versions, settings and rules of the scanners, so the same Terraform can give other results. This guide
+moves your Terraform scan to a new release and records which findings appear and which disappear, so that your team can show why it
+accepted each one. For a normal upgrade, or for a repository with local hooks, use
 [Upgrade to a newer release](UPGRADING.md).
 
 The current release is `v3.1.7`. <!-- x-release-please-version -->
 
-References below name searchable jobs, steps and keys in the linked files. When
-upgrading, inspect those names at the release commit you are evaluating. Workflow
-files are under `.github/workflows/`; other paths are relative to the repository root.
+Before you start, you need:
 
-## Purpose
+- a workflow file that calls `reusable-scan.yml`, such as the one in
+  [Scan a Terraform module](TERRAFORM-MODULE-ADOPTION.md). This guide calls it `terraform-scan.yml`. It must run on `pull_request`, on `push` to
+  the default branch and on `workflow_dispatch`, like [the shipped file](../templates/workflows/terraform-scan.yml);
+- the [GitHub CLI](https://cli.github.com/) (`gh`) and `jq`, and Bash with `sort` and `comm`;
+- a clone of the platform, and a second person who can review the pull request.
 
-A release can change scanner versions, configs and rules, so the same Terraform can
-produce different results. This runbook moves the two pins together, records the failed
-checks before and after, and makes someone decide what to do about each new one before
-the change merges.
+If your file names a release before `v2.1.0`, first read
+[the warning about those releases](VERSION-PINNING.md#upgrading-from-a-release-before-210).
 
-## When to use
+If Dependabot opened the pull request, it changed only the `uses:` line. Move `scanning-repo-ref` yourself, in step 4.
 
-- A new release of this platform is published and you want it.
-- Your caller still pins a release before `v2.1.0`. Read
-  [Upgrading from a release before 2.1.0](VERSION-PINNING.md#upgrading-from-a-release-before-210)
-  first.
-- Dependabot opened a pull request that changes the `uses:` line of your scan caller.
-  Dependabot updates `uses:` references to reusable workflows
-  ([GitHub Docs: Keeping your actions up to date with Dependabot][gh-dependabot]). Nothing
-  in those docs covers workflow inputs, so move `scanning-repo-ref` yourself (step 4).
+## 1. Read what changed
 
-## Prerequisites
-
-- A caller workflow for `reusable-scan.yml`, such as the one in
-  [TERRAFORM-MODULE-ADOPTION.md](TERRAFORM-MODULE-ADOPTION.md). This runbook calls it
-  `terraform-scan.yml`.
-- The caller runs on `pull_request`, `push` to the default branch and
-  `workflow_dispatch`, like the `on` block in the
-  [terraform-scan.yml caller template](../templates/workflows/terraform-scan.yml).
-- The reviewed platform repository holds the target release. The default is
-  `agenticcodingops/auto-code-scanning`; a mirror requires an explicit
-  `scanning-repository`. See [configuration sources](REUSABLE-WORKFLOWS.md#configs-come-from-the-reviewed-platform-revision).
-- `gh` (GitHub CLI), authenticated as someone who can run the repository's workflows and
-  download their artifacts, and `jq`.
-- A second maintainer to review the pull request.
-
-Roles: the **Operator** is the maintainer doing the bump. The **Reviewer** approves the
-pull request. **CI** is GitHub Actions. A step marked **Stop** needs a person's decision before you
-go on.
-
-## Steps
-
-### 1. Read what changed
-
-- **Who:** Operator
-
-In a clone of this platform, list what the scan installs and reads between your current
-pin and the target release, and note every changed scanner version, config and rule:
+In your clone of the platform, show the difference between the commit that you use now and the new release. Write down each changed scanner
+version, setting and rule:
 
 ```bash
 git fetch --tags origin
 git diff <current-pin> vX.Y.Z -- .github/workflows/reusable-scan.yml configs/ scripts/
 ```
 
-`scripts/` matters because the scan runs helpers from it at `scanning-repo-ref`: they apply
-the policy and decide whether the scan passes (the `setup` job's
-`Copy configs to .scanning/configs` step).
+`scripts/` is in the list because the scan runs helpers from it. They apply the exceptions and decide whether the scan passes.
 
-`CHANGELOG.md` is not enough: release-please leaves out `ci:`, `chore:` and `build:`
-commits (the `changelog-sections` entries with `hidden: true` in
-[release-please-config.json](../release-please-config.json)), and scanner pins have
-been changed under `ci(scan):`.
+Do not rely on `CHANGELOG.md` alone. It leaves out commits of the types `ci:`, `chore:` and `build:`, and some scanner versions were
+changed under `ci(scan):`.
 
-For a target of `v2.2.0` or later, the tag's Release Verification run
-(`release-verify.yml`) logs the Checkov, Trivy and TFLint versions and the azurerm
-ruleset. The aws and google ruleset versions are the `plugin` blocks in
-`configs/<cloud>/.tflint.hcl` at the target commit (step 2). The scanner versions of the
-current release are also in
-[VERSION-PINNING.md](VERSION-PINNING.md#scanner-versions-in-the-terraform-scan).
+From `v2.2.0`, the workflow run **Release Verification** on the tag of each release shows the versions of Checkov, Trivy and TFLint, and of
+the TFLint rules for Azure. For the rules of AWS and Google Cloud, read the `plugin` blocks in `configs/<cloud>/.tflint.hcl` of the
+new release. The versions of the current release are also in
+[Choose and pin a version](VERSION-PINNING.md#scanner-versions-in-the-terraform-scan).
 
-### 2. Find the commit of the target release
-
-- **Who:** Operator
-
-Pin the commit the release tag points to, as described in
-[VERSION-PINNING.md](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to):
+## 2. Find the commit of the new release
 
 ```bash
 git ls-remote https://github.com/agenticcodingops/auto-code-scanning 'refs/tags/vX.Y.Z*'
 ```
 
-An annotated tag lists two lines; use the commit on the line ending in `^{}`. Check the
-same commit exists in the reviewed platform or explicitly selected mirror.
+If you see two lines, use the commit on the line that ends in `^{}`. If you use a mirror, check that it has the same commit.
 
-### 3. Record the failed checks before the bump
+## 3. Record the findings before the change
 
-- **Who:** Operator
-
-Run the scan on the default branch at the current pin, then save its findings. The
-`aggregated-results` artifact is kept for one day only (`retention-days` on the
-`aggregate` job's `Upload aggregated results` step in
-[reusable-scan.yml](../.github/workflows/reusable-scan.yml)), so download it soon
-after the run.
+Run the scan on the default branch with the old version, and save its findings. GitHub keeps the `aggregated-results` file
+for one day only, so download it soon after the run.
 
 ```bash
 BRANCH="$(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)"
@@ -117,25 +68,14 @@ jq -r '.findings[] | select((.suppressed or .baseline) | not)
   | LC_ALL=C sort > before.tsv
 ```
 
-`aggregated.json` lists every finding with `suppressed` and `baseline` flags
-(the `findings` list and `apply_exceptions()` call in
-[aggregate_scan.py](../scripts/aggregate_scan.py), invoked by the `aggregate` job's
-`Aggregate and filter results` step in
-[reusable-scan.yml](../.github/workflows/reusable-scan.yml)); the filter keeps the active ones.
-Save the run's job summaries too: the `scan-trivy` job's `Show Trivy version` step and
-the `scan-tflint` job's `Show TFLint version` step in that workflow name the Trivy,
-TFLint and ruleset versions.
+`aggregated.json` has every finding, with the marks `suppressed` and `baseline`. The filter keeps the findings that are still open, secrets
+included.
 
-The current aggregate includes secret findings as well as IaC findings. Compare
-those entries and, when uploads are enabled, the `trivy-secrets` code scanning
-category. Scanner health is a separate mandatory gate.
+Also save the summaries of the run. The steps `Show Trivy version` and `Show TFLint version` show the versions of Trivy, TFLint and its rules.
 
-### 4. Move both pins in one commit
+## 4. Move both pins in one commit
 
-- **Who:** Operator
-
-On a new branch, change the `uses:` commit and `scanning-repo-ref` together, in the same
-commit:
+On a new branch, change the commit in `uses:` and in `scanning-repo-ref` together:
 
 ```yaml
 jobs:
@@ -146,49 +86,36 @@ jobs:
       scanning-repo-ref: <commit-sha>
 ```
 
-The `uses:` ref selects the workflow. `scanning-repo-ref` selects the configs it scans
-with (the `setup` job's `Checkout scanning repo configs` step in
-[reusable-scan.yml](../.github/workflows/reusable-scan.yml)). If they differ, the run uses
-one release's workflow with another release's configs. The default is
-`on.workflow_call.inputs.scanning-repo-ref.default` in the workflow revision that
-`uses:` pins. Starting with **v2.3.4**, release-please sets it to that release's tag
-(the **2.3.4** entry in [CHANGELOG.md](../CHANGELOG.md)), so an unset input reads
-the same release's configs. Earlier releases default to `v1.0.0`, which is not a
-tag, so a caller pinned to one of them must set it.
+`uses:` chooses the workflow, and `scanning-repo-ref` chooses the settings that it scans with. If they are different, the workflow of
+one release runs with the settings of another. From `v2.3.4`, each release uses its own tag if you leave out
+`scanning-repo-ref`. Earlier releases use `v1.0.0`, which is not a tag, so a file that names one of them must set it.
 
-Find every other pin to this platform and move it in the same pull request:
+Find every other pin, and move it in the same pull request:
 
 ```bash
 grep -rnE 'auto-code-scanning|scanning-repo-ref|scanning_repo(_ref)?:' .github/workflows
 grep -n -A1 'auto-code-scanning' .pre-commit-config.yaml 2>/dev/null   # the rev: line follows
 ```
 
-That includes the caller's `with.scanning_repo_ref`, declared as
-`on.workflow_call.inputs.scanning_repo_ref` in
-[autonomous-fix.yml](../.github/workflows/autonomous-fix.yml), and a pre-commit `rev:`.
+This includes `scanning_repo_ref` for the fix loop, and `rev:` in the pre-commit file.
 
-If an `autonomous-fix.yml` caller is among the pins, compare
-`.github/workflows/autonomous-fix.yml`, `scripts/check-fix-allowlist.py` and
-`templates/fix-loop/autonomous-fix.yml` between the old and the new commit. For example,
-run `git diff <old-sha> <new-sha> -- <those paths>` in a clone of the reviewed platform, or
-use GitHub's compare view. If any of them changed, check each job's `permissions:`
-against the grants on your caller's job, because a called workflow cannot raise them. Have
-the Reviewer read that diff in step 8. After the merge, repeat the fix-loop checks in
-[CONSUMER-MIGRATION.md](CONSUMER-MIGRATION.md#verify). If you would rather not review the
-fix loop in a scan bump, move its pins in a separate pull request and do these checks
-there.
+If you use the fix loop, compare `.github/workflows/autonomous-fix.yml`,
+`scripts/check-fix-allowlist.py` and `templates/fix-loop/autonomous-fix.yml` between the old and the new commit, with
+`git diff <old-sha> <new-sha> -- <those paths>` or on GitHub. If one of them changed:
 
-### 5. Open the pull request
+- compare the `permissions:` of each job with those of the job in your file, because a called workflow cannot raise them;
+- let the reviewer read the difference in step 8;
+- after the merge, repeat [the checks of the fix loop](CONSUMER-MIGRATION.md#verify).
 
-- **Who:** Operator, then CI
+If you do not want to review the fix loop now, move its pins in a pull request of its own, and do these checks there.
 
-Push the branch and open a pull request. CI runs the scan with the new pins.
+## 5. Open the pull request
 
-### 6. Record the failed checks after the bump
+Push the branch and open a pull request. The scan runs with the new version.
 
-- **Who:** Operator
+## 6. Record the findings after the change
 
-Take the scan run of the pull request, and compare it with the run from step 3:
+Take the run of the pull request, and compare it with the run of step 3:
 
 ```bash
 # The pull request run for the commit you pushed in step 5.
@@ -208,162 +135,99 @@ else
 fi
 ```
 
-If a report prints `false`, the block compares nothing: a scanner failed or its report was rejected,
-so its findings are missing and would look resolved in `gone.tsv`. `health_errors` in that
-file names the cause. Fix it and take a new run. Reports from releases before **v3.0.0**
-have no `scan_complete` field and always print `false`: check every scanner's job and
-report as under [Verify](#verify), then run the comparison commands without the `if`.
+`new.tsv` has the findings that appear only with the new version, and `gone.tsv` the ones that appear only with the old version.
 
-The TSV identity includes resource, line range and occurrence fingerprint;
-duplicate records are retained rather than collapsed by `sort -u`. Across aggregate
-format changes, these are candidate differences rather than proof of new/resolved
-findings: older releases can omit end lines and fingerprints. Reconcile using the
-fields present in both reports, review ambiguous matches manually, and retain the
-new report's full occurrence detail. Do not approve or dismiss a finding solely
-because a format change altered its comparison identity.
-`comm` needs both files sorted in the collation it runs under, so keep `LC_ALL=C` on every
-`sort` and `comm`. If you made `before.tsv` without it, re-sort it first with
-`LC_ALL=C sort -o before.tsv before.tsv`. If `comm` prints "not in sorted order", do
-not use its output. Download the artifact within a day of the run: it is kept for one day.
+- If a report prints `false`, nothing is compared. A scanner failed or its report was refused, so its findings are missing and would
+  look solved. `health_errors` in that file says why. Correct it and start a new run.
+- Reports of releases before `v3.0.0` have no `scan_complete` field and always print `false`. Check the job and the report
+  of every scanner yourself, as in [Check the result](#verify), and then run the comparison without the `if`.
+- Older releases can leave out the last line and the fingerprint. Then a line in the two files is only a possible difference. Compare the
+  fields that both reports have, and check unclear lines by hand. Do not accept or dismiss a finding only because the format changed.
+- Keep `LC_ALL=C` on every `sort` and `comm`. If you made `before.tsv` without it, sort it again with
+  `LC_ALL=C sort -o before.tsv before.tsv`. If `comm` prints "not in sorted order", do not use its output.
 
-Paste `new.tsv` and `gone.tsv` into the pull request description, with the scanner
-versions from both runs' job summaries. Compare the `trivy-secrets` alerts too.
+Put `new.tsv` and `gone.tsv` in the description of the pull request, with the scanner versions of both runs. If you use
+code scanning, also compare the `trivy-secrets` alerts.
 
-### 7. Decide how each newly failing check is handled
+## 7. Decide about each finding
 
-- **Who:** Operator and Reviewer
-- **Stop:** Do not merge until every line of `new.tsv` has a recorded
-  decision and every line of `gone.tsv` has a recorded reason.
+Do not merge until every line of `new.tsv` has a written decision, and every line of `gone.tsv` has a written reason.
 
-For **v3.0.0 and later**, active CRITICAL and HIGH findings fail when
-`fail-on-findings: true`, its default. Checkov findings without severity count as
-HIGH; TFLint errors count as HIGH. Missing tools, failed jobs and incomplete
-reports fail even in report-only mode. See
-[the workflow gate](REUSABLE-WORKFLOWS.md#the-gate-counts-critical-and-high-only).
-For older targets, prefer upgrading to **v3.0.0 or later**. If an older target
-must be retained, inspect its severity mapping and require both independent
-report validation and a finding gate that includes HIGH/CRITICAL Trivy secret
-findings, as described under [Verify](#verify). Report-health checks alone do not
-gate findings.
-
-| Decision | Required action |
+| Decision | What you do |
 |---|---|
-| Fix | Correct the source and confirm the finding disappears in a complete scan. |
-| Baseline existing debt | Review the exact occurrence fingerprint emitted by the current scan and create a schema-2.0 baseline entry. |
-| Approve an exception | Add a schema-2.0 suppression with its exact fingerprint, justification, owner, approval and bounded expiry. |
+| Fix it | Correct the code, and check in a complete scan that the finding is gone |
+| Record it as old | Review the finding, and make an entry in the baseline with its fingerprint |
+| Approve an exception | Add an entry in the exceptions file with its fingerprint, reason, owner, approval and last day |
 
-Neither baselines nor suppressions approve a whole rule or all files. Each entry
-binds the tool, rule, repository path, resource, line range and source-content hash;
-source changes invalidate approval. Do not generate the old `rule_id|file` hash.
-Follow [Getting started baselines](SETUP-GUIDE.md#9-suppressions-and-baselines) and
-[suppression governance](SUPPRESSION-GOVERNANCE.md#approval-lifecycle) for creation,
-validation and approval. HIGH/CRITICAL exceptions need security approval and expiry
-is capped at 180 days.
+Both kinds of entry are for one finding: the tool, the rule, the path, the resource, the lines and the content of the source. If the source
+changes, the entry stops working. Do not make the old `rule_id|file` value. See
+[Exceptions and old findings](SETUP-GUIDE.md#exceptions-and-old-findings) and
+[Approve an exception](SUPPRESSION-GOVERNANCE.md#who-approves-and-for-how-long). An exception for HIGH or CRITICAL needs
+an approval from security, and lasts at most 180 days.
 
-Pull-request scans read policy from the exact base commit. An exception added in
-this pull request becomes effective only after it enters that protected base.
-When needed, merge a separate reviewed policy change, then update this branch from the base
-so that a new pull request run starts. Re-running the old run is not enough: it keeps the
-old base commit. Do not
-weaken scanner health or finding gates to make the upgrade pass.
+The scan of a pull request reads the exceptions from the exact base commit. So an exception in this pull request does not work yet.
+Merge it first in a pull request of its own. Then update this branch from the base, so that a new run starts. Running the old run again is
+not enough, because it keeps the old base commit.
 
-### 8. Review and merge
+Do not turn off a check to make the upgrade pass. With `v3.0.0` and later, open CRITICAL and HIGH findings fail the scan while
+`fail-on-findings` is `true`, the default. A Checkov finding without a severity and an error of TFLint count as HIGH. A missing tool, a
+failed job and an incomplete report fail even when the scan only reports. See
+[what makes the scan fail](REUSABLE-WORKFLOWS.md#the-gate-counts-critical-and-high-only).
 
-- **Who:** Reviewer, then Operator
+If you must stay on a release before `v3.0.0`, look at how it maps severities, and add two checks of your own: one that
+every report is valid, and one that stops HIGH and CRITICAL findings, Trivy secrets included. A check of the reports alone does not stop
+a finding.
 
-The Reviewer checks that every workflow/helper/local pin names the same commit, that every new failing check
-has a decision and that every line of `gone.tsv` has a reason. The Operator merges. CI
-runs the scan on the default branch.
+## 8. Review and merge
 
-## Verify
+The reviewer checks that all the pins name the same commit, that every line of `new.tsv` has a decision, and that every line of `gone.tsv` has a
+reason. Then merge. The scan runs on the default branch.
 
-- The pull request run used the new versions: its Trivy and TFLint job summaries, and
-  the Checkov banner in its log, match the scanner versions pinned at the target release.
-  Those versions are listed in
-  [VERSION-PINNING.md](VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) at that
-  release, and recorded by the target tag's Release Verification run (the Trivy and
-  TFLint job summaries, and the Checkov banner in its log). That run covers the azurerm
-  ruleset only: for your cloud's TFLint ruleset, read `configs/<cloud>/.tflint.hcl` at the
-  target commit. For `v2.1.0`, its `CHANGELOG.md` entry lists them. Later entries are
-  generated from commit subjects, so they name a scanner version only when a commit
-  subject does.
-- The Setup Scanning Tools, Trivy IaC Scan, Checkov Policy Scan, TFLint Scan and Aggregate
-  Results jobs all passed. The `aggregate` job in
-  [reusable-scan.yml](../.github/workflows/reusable-scan.yml) uses `if: always()`, so it
-  runs even when a scan job fails; check every job.
-- The `checkov-results` artifact contains `checkov-results.json`. Before `v2.1.0`, Checkov
-  wrote no report (the 2.1.0 entry of `CHANGELOG.md`).
-- The Trivy and TFLint reports are usable. For **v3.0.0 and later**, findings are
-  gated by aggregation, and scanner failures or incomplete reports fail the scan
-  (the `SCANNER_RESULTS` and `health_errors` checks in
-  [aggregate_scan.py](../scripts/aggregate_scan.py)). Earlier releases, including
-  **v2.2.0**, can pass despite scanner failures or missing reports, and can omit
-  secret findings from the finding gate. Upgrade those targets, or require both
-  independent report validation and a gate that evaluates HIGH/CRITICAL Trivy
-  secret findings.
-  The `scan-trivy` job's `Upload Trivy results` step and the `scan-tflint` job's
-  `Upload TFLint results` step in
-  [reusable-scan.yml](../.github/workflows/reusable-scan.yml) set `retention-days: 1`.
-  Use the pull request run from step 6:
+## 9. Check the result
+<a id="verify"></a>
 
-  ```bash
-  gh run download <run-id> --name trivy-results --dir after-trivy
-  jq -e 'has("SchemaVersion")' after-trivy/trivy-iac-results.json >/dev/null
-  jq -e 'has("SchemaVersion")' after-trivy/trivy-secrets-results.json >/dev/null   # check it, never print it
-  gh run download <run-id> --name tflint-results --dir after-tflint
-  jq -e '(.errors | length) == 0' after-tflint/tflint-results.json >/dev/null
-  ```
-
-  These quick sanity checks mirror checks in the `verify` job's `Check the reports`
-  step in [reusable-scan-self-test.yml](../.github/workflows/reusable-scan-self-test.yml);
-  neither these commands nor that self-test are a complete report validator or
-  finding gate. For **v3.0.0 and later**, scanner health is already enforced by
-  the reusable scan's aggregate job; a separate report-verification job is optional.
-  If retaining an older release, require an independent report-validation job
-  that checks structure and scanner errors: reject missing or malformed reports,
-  Checkov parsing errors, missing/non-array TFLint `issues`, and TFLint errors.
-  Use `load_report()` and `validate_report()` in
-  [scan_reports.py](../scripts/scan_reports.py) as the validation reference,
-  adapted to the pinned scanners' report formats. Separately require a finding
-  gate that includes HIGH/CRITICAL Trivy secret findings; report health alone
-  cannot reject a valid report containing a secret. See
-  [REUSABLE-WORKFLOWS.md](REUSABLE-WORKFLOWS.md#scanner-health-and-secret-findings)
-  for the current enforcement behavior.
-- If every finding of one tool moved to `gone.tsv`, treat that scanner as broken until its
-  log and report show it ran and Aggregate read its findings.
+- The run of the pull request used the new versions. Compare the summaries of the Trivy and TFLint jobs, and the first lines of the
+  Checkov log, with the versions of the new release from step 1.
+- Setup Scanning Tools, Trivy IaC Scan, Checkov Policy Scan, TFLint Scan and Aggregate Results all passed. Look at each one, because
+  Aggregate Results runs even when a scan job fails.
+- The file `checkov-results` has `checkov-results.json` in it. Before `v2.1.0`, Checkov wrote no report.
+- If all the findings of one tool are in `gone.tsv`, treat that scanner as broken, until its log and its report show that it ran and that
+  Aggregate Results read its findings.
 - The first run on the default branch after the merge passed.
 
-## Rollback
+With `v3.0.0` and later, Aggregate Results already fails when a scanner failed or its report is not complete. Earlier releases,
+`v2.2.0` included, can pass in that case, and can leave secrets out of the result. Upgrade those releases, or add the two checks from
+step 7.
 
-- **Who:** Operator, with Reviewer approval
+You can also look at the Trivy and TFLint reports yourself. GitHub keeps them for one day. Use the run of the pull request from step 6:
 
-1. On a new branch, move every pin you changed in step 4 back to the previous commit:
-   `uses:`, `scanning-repo-ref`, any `autonomous-fix.yml` caller's `uses:` and
-   `scanning_repo_ref`, and a pre-commit `rev:`. Either `git revert` the original pin
-   commits (still in your clone, or fetch them with `git fetch origin pull/<N>/head`) or
-   edit the pins by hand. Revert the squash commit, or use the pull request's Revert
-   button, only if the bump pull request changed nothing but pins: both also undo the
-   Terraform fixes and baseline entries made in step 7.
-2. Restore vendored hooks, schemas and shared scripts from the same previous revision.
-   Restore the pre-upgrade runner file and `.scanning/configs/`, including reviewed
-   consumer-specific settings.
-   Remove any baseline or suppression entries you added only for the new release.
-3. Check that the pull request run used the previous release's versions (job summaries
-   and the Checkov banner). Its failed checks need not match `before.tsv`: Terraform
-   merged since the bump, including the step 7 fixes, changes them. Record any
-   difference.
-4. The Reviewer approves; the Operator merges.
+```bash
+gh run download <run-id> --name trivy-results --dir after-trivy
+jq -e 'has("SchemaVersion")' after-trivy/trivy-iac-results.json >/dev/null
+jq -e 'has("SchemaVersion")' after-trivy/trivy-secrets-results.json >/dev/null   # check it, never print it
+gh run download <run-id> --name tflint-results --dir after-tflint
+jq -e '(.errors | length) == 0' after-tflint/tflint-results.json >/dev/null
+```
 
-## References
+These commands are a quick look, not a complete check of the reports. If you must keep an older release, write the full check with
+`load_report()` and `validate_report()` in [scan_reports.py](../scripts/scan_reports.py) as the example. It must refuse missing or
+broken reports, Checkov parsing errors, TFLint errors, and an `issues` field of TFLint that is missing or not a list. See
+[how the scan checks its reports](REUSABLE-WORKFLOWS.md#scanner-health-and-secret-findings).
 
-- [VERSION-PINNING.md](VERSION-PINNING.md): pinning rules and scanner versions.
-- [Repository pin inventory](VERSION-PINNING.md#repository-pin-inventory): maintainer
-  snapshot of repeated pins, update lanes, existing preconditions and drift.
-- [REUSABLE-WORKFLOWS.md](REUSABLE-WORKFLOWS.md): inputs, outputs and behaviour of
-  `reusable-scan.yml`.
-- [SUPPRESSION-GOVERNANCE.md](SUPPRESSION-GOVERNANCE.md): approval and expiry of
-  suppressions.
-- `CHANGELOG.md`: what each release changed.
-- [GitHub Docs: Keeping your actions up to date with Dependabot][gh-dependabot]
+## Undo it
+<a id="rollback"></a>
 
-[gh-dependabot]: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/keeping-your-actions-up-to-date-with-dependabot
+1. On a new branch, change every pin from step 4 back to the old commit. You can revert the commits that moved the pins
+   (`git fetch origin pull/<N>/head` gets them if you no longer have them), or edit the pins by hand. Revert the squash commit, or use the Revert button
+   of the pull request, only if the pull request changed nothing but pins. Both also remove the Terraform corrections and the baseline
+   entries of step 7.
+2. If you use local hooks, restore `hooks/`, `schemas/`, the shared scripts, the file of your runner and
+   `.scanning/configs/` from the old release, with your own reviewed settings. Remove the baseline entries and exceptions that you added only for
+   the new release.
+3. Check that the run of the pull request used the old versions. Its findings do not have to match `before.tsv`, because
+   the Terraform code has changed since then. Write down each difference.
+4. After the review, merge.
+
+## Next step
+
+[Look after the set-up](consumer-repo-setup-guide.md) says what to check regularly.
