@@ -24,30 +24,39 @@ have all its hooks, and another tier changes none of them.
 A hook starts when you stage or push a matching file. If it finds something at or above its own limit, it blocks. It also blocks when its
 tool or a required settings file is missing. [Local checks, one by one](HOOK-REFERENCE.md) describes each hook.
 
-| Hook | Stage | Runs when | Lefthook (all tiers) | pre-commit starter | pre-commit standard | pre-commit strict |
-|---|---|---|---|---|---|---|
-| `trivy-secrets` | commit | any staged file | yes | yes | yes | yes |
-| `gitleaks` | commit | any staged file | yes | no | yes | yes |
-| `detect-private-key` | commit | any staged file | no | yes | yes | yes |
-| `trailing-whitespace`, `end-of-file-fixer`, `check-yaml` | commit | matching files | no | yes | yes | yes |
-| `check-json` | commit | `.json` | no | no | yes | yes |
-| `check-added-large-files` (over 500 KB), `check-merge-conflict` | commit | any staged file | no | no | no | yes |
-| `validate-scan-config` | commit | `scan-config.yaml` | yes | no | no | no |
-| `validate-suppressions` | commit | the exceptions file | no | no | no | yes |
-| `terraform_fmt` | commit | `.tf` | no | yes | yes | yes |
-| `terraform_validate` | commit | `.tf` | no | no | yes | yes |
-| `terraform_docs` | commit | `.tf` | no | no | no | yes |
-| `trivy-iac-critical` (CRITICAL only) | commit | `.tf` | yes | no | yes | yes |
-| `trivy-iac-full` (CRITICAL to LOW) | push | changed `.tf` / `.tf.json` | no | no | no | yes |
-| `checkov` | push | changed `.tf` / `.tf.json` | yes | no | no | no |
-| `checkov-strict` | push | changed `.tf` / `.tf.json` | no | no | no | yes |
-| `tflint` | push | changed `.tf` / `.tf.json` | yes | no | yes | yes |
-| `semgrep-csharp` | commit | `.cs` | yes | no | no | no |
-| `dotnet-format` | commit | `.cs`, `.csproj` | yes | no | no | no |
-| `dotnet-build` | push | changed `.cs`, `.csproj` | yes | no | no | no |
-| `semgrep-typescript`, `eslint` | commit | `.ts`, `.tsx`, `.js`, `.jsx` | yes | no | no | no |
-| `prettier` | commit | TS/JS, `.json`, `.css`, `.scss`, `.md` | yes | no | no | no |
-| `sqlfluff` | commit | `.sql` | yes | no | no | no |
+The column "Lefthook" is the same for all tiers. The other three columns are for pre-commit.
+
+At commit:
+
+| Hook | Runs for | Lefthook | starter | standard | strict |
+|---|---|---|---|---|---|
+| `trivy-secrets` | any staged file | yes | yes | yes | yes |
+| `gitleaks` | any staged file | yes | no | yes | yes |
+| `detect-private-key` | any staged file | no | yes | yes | yes |
+| `trailing-whitespace`, `end-of-file-fixer`, `check-yaml` | matching files | no | yes | yes | yes |
+| `check-json` | `.json` | no | no | yes | yes |
+| `check-added-large-files` (over 500 KB), `check-merge-conflict` | any staged file | no | no | no | yes |
+| `validate-scan-config` | `scan-config.yaml` | yes | no | no | no |
+| `validate-suppressions` | the exceptions file | no | no | no | yes |
+| `terraform_fmt` | `.tf` | no | yes | yes | yes |
+| `terraform_validate` | `.tf` | no | no | yes | yes |
+| `terraform_docs` | `.tf` | no | no | no | yes |
+| `trivy-iac-critical` (CRITICAL only) | `.tf` | yes | no | yes | yes |
+| `semgrep-csharp` | `.cs` | yes | no | no | no |
+| `dotnet-format` | `.cs`, `.csproj` | yes | no | no | no |
+| `semgrep-typescript`, `eslint` | `.ts`, `.tsx`, `.js`, `.jsx` | yes | no | no | no |
+| `prettier` | TS/JS, `.json`, `.css`, `.scss`, `.md` | yes | no | no | no |
+| `sqlfluff` | `.sql` | yes | no | no | no |
+
+At push, for the files that the push changes:
+
+| Hook | Runs for | Lefthook | starter | standard | strict |
+|---|---|---|---|---|---|
+| `trivy-iac-full` (CRITICAL to LOW) | `.tf` / `.tf.json` | no | no | no | yes |
+| `checkov` | `.tf` / `.tf.json` | yes | no | no | no |
+| `checkov-strict` | `.tf` / `.tf.json` | no | no | no | yes |
+| `tflint` | `.tf` / `.tf.json` | yes | no | yes | yes |
+| `dotnet-build` | `.cs`, `.csproj` | yes | no | no | no |
 
 During a merge or a rebase, Lefthook skips all its commit hooks, both secret checks included. Its push hooks do not look for
 secrets. For those commits, the scan on GitHub is the check.
