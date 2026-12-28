@@ -309,6 +309,12 @@ Every version pin in the repository, and how pin updates arrive, is listed in
 [the pin inventory](maintainers/PIN-INVENTORY.md) and
 [pin freshness](PIN-FRESHNESS.md).
 
+## Severity code
+
+[maintainers/SEVERITY-IMPLEMENTATION.md](maintainers/SEVERITY-IMPLEMENTATION.md) lists the
+scripts that turn a scanner's severity into one of four levels, and the differences between
+them that are kept on purpose.
+
 ## Mutation tests
 
 A weekly workflow checks that the tests notice changes to the two gate scripts. How to run it,

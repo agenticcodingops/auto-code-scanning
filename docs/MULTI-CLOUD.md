@@ -88,24 +88,17 @@ jobs:
       actions: read
       security-events: write
       pull-requests: write
-    uses: OWNER/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
     with:
       terraform-directory: aws
       cloud-provider: aws
       scanning-repo-ref: v3.1.7 # x-release-please-version
 ```
 
-In the retained release-managed caller example, set `OWNER` to `agenticcodingops`
-for the published platform. For a reviewed mirror, use its owner and set
-`scanning-repository` explicitly. Do not substitute the consumer owner unless
-that reviewed platform copy exists there.
-
-`reusable-scan.yml` reads configuration from the reviewed platform repository,
-`agenticcodingops/auto-code-scanning`, by default. No same-owner copy is required.
-Set `scanning-repo-ref` to the same full commit SHA as the workflow pin. A reviewed
-mirror needs an explicit `scanning-repository` input and must contain that commit.
-Require setup and scanner jobs as well as aggregation; incomplete scans block.
-See [workflow configuration sources](REUSABLE-WORKFLOWS.md#configs-come-from-the-reviewed-platform-revision).
+Replace both release tags with the full commit SHA of that release, as in
+[version pinning](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to). If you must
+call a fork or a reviewed mirror, see
+[calling a fork or mirror](VERSION-PINNING.md#calling-a-fork-or-mirror).
 
 Copy it to `.github/workflows/terraform-scan-azure.yml` with
 `name: Terraform Security Scan (Azure)`, `terraform-directory: azure` and
@@ -117,8 +110,8 @@ and after files for each cloud, and move the pins in every file in the one pull 
 of step 4.
 
 Both calls upload SARIF to the same fixed categories: `trivy-iac`, `trivy-secrets`,
-`checkov` and `snyk-iac` (`.github/workflows/reusable-scan.yml:881-908` at commit
-`7cd34a5`). For one commit, a later upload with the same tool and category overwrites the
+`checkov` and `snyk-iac` (the `Upload ... SARIF` steps of the `sarif-upload` job in
+`reusable-scan.yml`). For one commit, a later upload with the same tool and category overwrites the
 earlier results ([GitHub Docs: Uploading a SARIF file to GitHub](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)), so
 code scanning keeps only one cloud's results. Each call's gate and pull request comment
 are not affected. Keep `upload-sarif: true` on the cloud whose alerts you want in code
