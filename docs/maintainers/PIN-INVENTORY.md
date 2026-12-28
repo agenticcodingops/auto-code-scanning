@@ -352,8 +352,7 @@ These are existing instructions, quoted without adding a new bump requirement.
   `ghcr.io/bridgecrewio/checkov:3.4.5` is transitive through the action; it is not
   a container image literal in this repository's workflows.
 - **P4: verified scanner downloads**, [pins that release-please moves](SCANNER-MAINTENANCE.md#pins-that-release-please-moves):
-  “Verify new hashes against the publisher's checksum source before updating this
-  lock.” The [Trivy procedure](SCANNER-MAINTENANCE.md#bump-a-scanner) says
+  “Compare a new digest with the publisher's own list before you change the lock.” The [Trivy procedure](SCANNER-MAINTENANCE.md#bump-a-scanner) says
   “change `TRIVY_VERSION` and `TRIVY_SHA256` together on every `Install Trivy` step”
   and “the `trivy` entry in `scripts/scanner-downloads.json` in the same change”.
 - **P5: TFLint and rulesets**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
@@ -364,15 +363,14 @@ These are existing instructions, quoted without adding a new bump requirement.
 - **P6: Semgrep image**, [.github/workflows/semgrep.yml](../../.github/workflows/semgrep.yml):
   “Dependabot does not update a workflow's container image, so renew the digest
   deliberately.” The comment records “semgrep 1.184.0, resolved 2026-11-09.”
-- **P7: Python environments**, [Getting started](../SETUP-GUIDE.md):
-  “If choosing pre-commit instead, keep it in a separate external environment: its
-  virtualenv dependency can require a newer `packaging` package than Checkov accepts.”
+- **P7: Python environments**, [Complete set-up](../SETUP-GUIDE.md#python-environments):
+  “If you choose pre-commit, put it in a second environment: one of its parts can need a
+  newer `packaging` package than Checkov accepts.”
 - **P8: Snyk**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “change the version in `npm install -g snyk@<version>`”; “update the table”.
-  [Version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes “npm still resolves that package's own dependencies at run time”.
-- **P9: hook runtime floors**, [Hook reference](../HOOK-REFERENCE.md):
-  “Shell hooks require **Bash 4.4 or later**”; “Local hooks require **Python 3.11 or
-  newer**, with PyYAML and jsonschema available”. These describe compatibility,
+  [Version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes that “npm chooses the packages that Snyk itself needs at run time”.
+- **P9: hook runtime floors**, [What the hooks need](../HOOK-REFERENCE.md#what-the-hooks-need):
+  “Bash 4.4 or later”; “Python 3.11 or newer, with PyYAML and `jsonschema`”. These describe compatibility,
   rather than an exact installed runtime.
 
 - **P10: Bun**, [.github/workflows/autonomous-fix.yml](../../.github/workflows/autonomous-fix.yml):

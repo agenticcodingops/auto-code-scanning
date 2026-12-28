@@ -47,7 +47,7 @@ place that names it together, in the same commit, then re-pin consumers to the n
    configs and `FIX-LOOP.md`.
 3. Run `git grep -n -e <old-sha> -e <old-version>` and update every hit except history
    (`CHANGELOG.md`, `MIGRATION-ANALYSIS.md`, `ROADMAP.md`). In the documentation, that
-   is today `FIX-LOOP.md`, `SECURITY-MODEL.md` and `maintainers/PIN-INVENTORY.md`.
+   is today `FIX-LOOP.md`, `SECURITY-MODEL.md`, `maintainers/PIN-INVENTORY.md` and this page.
 4. With `pyyaml` and `jsonschema` installed, run
    `STRICT=1 python scripts/validate-scan-config.py <file>` on `scan-config.yaml` and on
    each file in `templates/scan-config/`. Each must print `VALID`. This rejects a non-SHA
@@ -73,7 +73,10 @@ The action's own version number does not tell you this.
   `validate-scan-config` refuses a tag or `@main`. It needs PyYAML, `jsonschema` and the schema. If the schema is
   missing, the validator prints a warning and exits 0, unless `STRICT=1` is set. No CI workflow runs this validator directly.
 - Because only the reusable workflow names the action, every repository that calls it gets the version of the release that
-  it pins. The reason why the version is safe is in the [security model](../SECURITY-MODEL.md).
+  it pins.
+- The version in use, v1.0.148, locks `@anthropic-ai/claude-agent-sdk` 0.3.177 in its `bun.lock`. That SDK release matches
+  Claude Code 2.1.177, which is later than the correction for CVE-2025-66032 in 1.0.93. The
+  [security model](../SECURITY-MODEL.md) describes that flaw.
 
 ## Pins in this repository's workflows
 
