@@ -185,7 +185,7 @@ dotnet --version               # C#
 
 If your C# solution or your `package.json` is not in the root of the repository, set
 `build.working_dir` for that language in `scan-config.yaml`: see
-[Scan application code](APP-CODE-SCANNING.md#tell-the-checks-where-your-project-is).
+[Scan application code](APP-CODE-SCANNING.md#2-tell-the-checks-where-your-project-is).
 
 Then add these lines to `.gitignore` and `.gitattributes` (the
 [examples](../examples/) contain both files):

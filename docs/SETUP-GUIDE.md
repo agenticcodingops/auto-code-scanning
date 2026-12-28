@@ -320,7 +320,7 @@ export SCAN_ESLINT_BIN="$LINT_TOOLS/node_modules/.bin/eslint"
 export SCAN_ESLINT_CONFIG="$LINT_TOOLS/eslint.config.mjs"
 ```
 
-[Scan application code](APP-CODE-SCANNING.md#eslint-and-prettier) says what to do when the
+[Scan application code](APP-CODE-SCANNING.md#3-set-up-eslint-and-prettier) says what to do when the
 rules must come from your repository. The .NET build and
 format hooks run code of the project: use them only for repositories that you trust.
 

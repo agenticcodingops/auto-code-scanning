@@ -1,50 +1,48 @@
 # Example: Terraform repository
 
-The files in this folder show what a Terraform repository adds to adopt
-the auto-code-scanning release named on the callers' `uses:` lines, with the **starter** tier and the **Lefthook**
-runner. They are reference copies to compare against, not a project to run. Follow
-the [Quickstart](../../docs/QUICK-START-5MIN.md) or [Getting started](../../docs/SETUP-GUIDE.md)
-to install; setup writes these files for you.
+These are the files that a Terraform repository adds, with the starter tier and the Lefthook
+runner. Compare them with your own files. This is not a project to run.
 
-## Files
+Set-up writes these files for you. To install the checks, follow
+[Scan on your own computer](../../docs/QUICK-START-5MIN.md). If you want only the pull request check, you need one file:
+see [Add one file](../../README.md#start-here-add-one-file).
 
-| File | What it is | Where it comes from |
+## The files
+
+| File | What it does | Where it comes from |
 |---|---|---|
-| `scan-config.yaml` | Project settings: which languages CI scans, the suppression registry path, the optional fix loop. Here only `languages.terraform` is enabled. | Written by `scripts/render-scan-config.py --tier starter --languages terraform`, which setup runs. Generated with this repository's renderer, not edited by hand. |
-| `.github/workflows/terraform-scan.yml` | Caller of the Terraform scan (`reusable-scan.yml`): Trivy, Checkov and TFLint, gate on CRITICAL and HIGH, SARIF upload, pull request comment. | Copy of `templates/workflows/terraform-scan.yml` at that release, with a header comment on pinning the SHA. |
-| `.github/workflows/code-security-scan.yml` | Caller of the app-code scan. In a Terraform-only repository it still runs its independent **secret scan** over the whole checkout; no language is enabled, so the Semgrep jobs are skipped. | Copy of `templates/workflows/code-security-scan.yml` at that release. |
-| `.gitignore` | Keeps run-time reports out of Git while keeping the scanner policy under `.scanning/configs/`. | The lines [Getting started step 5](../../docs/SETUP-GUIDE.md#5-install-local-hooks) asks you to merge in. Setup does not edit `.gitignore` itself. |
-| `.gitattributes` | Keeps the vendored shell, Python, JSON and YAML files at LF line endings, which the hooks need on Windows. | Same as above. |
+| `scan-config.yaml` | Your settings: which languages GitHub scans, the path of the exceptions file, and the optional fix loop. Only `languages.terraform` is on | Set-up writes it, with `scripts/render-scan-config.py --tier starter --languages terraform` |
+| `.github/workflows/terraform-scan.yml` | Runs the Terraform scan: Trivy, Checkov and TFLint. It fails on CRITICAL and HIGH findings, uploads the results and writes the comment | A copy of `templates/workflows/terraform-scan.yml` |
+| `.github/workflows/code-security-scan.yml` | Runs the application code scan. Here it runs only its secret scan over the whole repository, because no application language is on | A copy of `templates/workflows/code-security-scan.yml` |
+| `.gitignore` | Leaves the reports out of Git, and keeps the scanner settings in `.scanning/configs/` | You add these lines: see [Complete set-up, step 6](../../docs/SETUP-GUIDE.md#6-track-the-policy-files) |
+| `.gitattributes` | Keeps LF line endings in the copied files. The hooks need them, above all on Windows | You add these lines, in the same step |
 
-Setup also writes files that are not copied here, because they are large and must
-match the release byte for byte: `lefthook.yml`, `hooks/`, `schemas/`, the shared
-scripts under `scripts/`, the provider policy under `.scanning/configs/`, and the
-editor bundle under `.claude/`. Commit them too.
+Set-up also writes files that are not shown here, because they are large and must be exactly those of the
+release: `lefthook.yml`, `hooks/`, `schemas/`, the shared
+files in `scripts/`, the settings for your cloud in `.scanning/configs/`, and the Claude Code hooks in `.claude/`. Commit them too.
 
-Before you commit the callers:
+## What you change
 
 - Replace the release tag on each `uses:` line and in `scanning-repo-ref` with the full
-  commit SHA it points to, keeping the tag as a comment. Resolve the SHA as in
-  [version pinning](../../docs/VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to).
-- Set `cloud-provider` to `aws`, `azure` or `gcp`, and `terraform-directory` if your
-  Terraform is not at the root.
-- Adapt the branch names in the `on:` triggers.
+  commit SHA that it points to, and keep the tag as a comment. See
+  [Choose and pin a version](../../docs/VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to).
+- Set `cloud-provider` to `aws`, `azure` or `gcp`. If your Terraform is not in the root, set
+  `terraform-directory` too.
+- Set the names of your branches under `on:`.
 - For a private repository without code scanning, add `upload-sarif: false` under
-  `with:` in both callers.
+  `with:` in both workflow files.
 
-## Two pull requests: config first, callers second
+## Add the files in two pull requests
 
-The CI scans read policy from the pull request's **base** commit, not from the pull
-request itself. On the first adoption pull request the base has no
-`scan-config.yaml`, so the app-code language detection fails and its secret scan
-cannot run. So adopt in two steps:
+The scan reads its settings from the branch that you merge into, not from the pull request. So the settings must be merged
+first. Without them, the scan cannot find out the languages, and the secret scan cannot run.
 
-1. **Policy pull request.** Add `scan-config.yaml`, `.scanning/configs/`, the runner
-   file, `hooks/`, `schemas/`, `scripts/`, `.gitignore` and `.gitattributes`, **without**
-   the files under `.github/workflows/`. Validate and scan it locally (a commit through
-   the hooks is enough), get it reviewed, and merge it.
-2. **Caller pull request.** Rebase on the merged base and add the two caller workflows.
-   Its checks are your first CI scan. After they pass once, require them in branch
-   protection: see [consumer operations](../../docs/consumer-repo-setup-guide.md#branch-protection).
+<p align="center">
+  <img src="../../docs/images/two-pull-requests.svg" width="520" alt="Two pull requests, settings first. Pull request 1 adds the settings: scan-config.yaml, .scanning/configs, hooks, schemas and scripts. Merge it into main. Pull request 2 adds the workflow files in .github/workflows. Its scan reads the settings from main.">
+</p>
 
-This keeps approving the policy separate from the changes it authorises.
+After the checks of the second pull request have passed once, [make them required](../../docs/consumer-repo-setup-guide.md#branch-protection).
+
+## Next step
+
+[Scan on your own computer](../../docs/QUICK-START-5MIN.md) installs these files.

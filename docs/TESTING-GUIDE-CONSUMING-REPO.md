@@ -1,41 +1,65 @@
-# Consumer acceptance tests
+# Test your set-up
 
-Complete [Getting started](SETUP-GUIDE.md) first. This reference tests the installed
-system; it replaces the historical setup walkthrough and its old result counts.
+This guide proves that your checks block what they should. You make a harmless mistake on purpose, and you see it blocked at commit, at push and
+on a pull request.
 
-> **Pin the
-> consuming repo to `@v3.1.7` (or a SHA) — never `@main`.** <!-- x-release-please-version -->
+You need a repository where [Scan on your own computer](QUICK-START-5MIN.md) or
+[Complete set-up](SETUP-GUIDE.md) is finished. Use a test repository, or a test branch that you delete afterwards. Never use a real
+password or key as test data.
 
-## Local acceptance
+Your repository must name release `v3.1.7` or another exact release or commit SHA, never `@main`. <!-- x-release-please-version -->
 
-Run in a disposable consumer with the external trusted inputs from Getting started.
-Record each command, exit code, selected files and scanner output. Use no real
-credentials in test data. A skipped hook does not prove a scanner ran.
+A hook that was skipped proves nothing. So check in each test that the scanner ran and which files it read.
 
-| Test | Command or action | Expected result |
-|---|---|---|
-| Installation | Run the external clone's `scripts/verify-scanning.ps1` with the actual runner and tier | Exit 0; no failed checks |
-| Configuration | `python scripts/validate-scan-config.py` | Exit 0 for valid config |
-| Commit | Make and stage a new clean change to the Terraform example, then `git commit` | Secret hooks run; IaC security also runs with Lefthook or standard/strict pre-commit; a clean commit succeeds |
-| Staged security input | Stage a known scanner fixture, then change only its worktree contents and run the security hook | Security decision follows staged content; SQLFluff/formatters follow worktree content |
-| Terraform on demand | `python scripts/scan.py . --tools trivy --format json` | One JSON document on stdout; diagnostics on stderr; 0 clean, 1 findings, 2 tool error |
-| Suppression | `python scripts/validate-suppressions.py .scan-suppressions.yaml --ci` after creating a schema-2.0 registry | Valid entries pass; invalid metadata/expiry blocks |
-| Report | Inspect `.scanning/last-scan.json` after a reporting hook | Valid JSON; rule/location metadata, no raw secret values |
+## 1. Test the installation and the settings
 
-For deliberate finding tests, use the platform's maintained integration fixtures
-and assert the selected scanner actually detects them. A familiar example access
-key is not guaranteed to match every detector: see [the secret scanner evaluation](../archive/SECRET-SCANNER-EVALUATION.md).
-Missing tools and incomplete security reports block by default. The local
-`SCAN_ALLOW_TOOL_ERRORS=1` compatibility setting has limited scope and cannot bypass
-unsafe paths, required snapshots, invalid policy or malformed selected reports.
+In the root of your repository, run the verifier from your copy of the platform, with your own runner and tier:
 
-### Push transaction without a network push
+```bash
+pwsh -NoProfile -File "$PLATFORM/scripts/verify-scanning.ps1" -HooksRunner lefthook -Tier starter
+python scripts/validate-scan-config.py
+```
 
-From the consumer root after committing, feed a real four-field Git transaction
-to the batch runner. First commit a new Terraform change in the range selected
-against the destination's tracked default branch. Confirm the selected files and
-scanner output: a transaction with no selected Terraform can pass by skipping both
-scanners. This validates a new branch's exact committed tree locally:
+Both end with exit code 0, and the verifier shows no failed checks. In PowerShell, write `$Platform` in place of `$PLATFORM`.
+
+## 2. Test a commit
+
+1. Stage a small, clean change to a file in your language, and commit it. The secret checks run, and the
+   commit succeeds. With Lefthook, or with pre-commit in the standard or strict tier, a Terraform change also runs `trivy-iac-critical`.
+2. Add a finding on purpose. For Terraform, use the "BEFORE" example in
+   [Work with the checks every day](DEVELOPER-WORKFLOW.md#fix-the-finding). For application code, see
+   [Test application code](#5-test-application-code). Stage it and commit. Git stops the commit, and the
+   hook names the file and the rule.
+3. Keep the finding staged, and correct the file on disk without staging it. Commit again. The commit is still blocked,
+   because the security scanners read what you staged. SQLFluff and the formatters read the file on disk.
+4. Remove the finding, stage the file and commit. The commit succeeds.
+
+Do not test the secret scan with a well-known sample key. It does not have to match every scanner:
+see [the secret scanner evaluation](../archive/SECRET-SCANNER-EVALUATION.md).
+
+## 3. Test a scan on demand
+
+For Terraform, run:
+
+```bash
+python scripts/scan.py . --tools trivy --format json
+```
+
+You see one JSON document. Messages go to the error output. Exit code 0 means no finding, 1 means findings, and 2 means that a tool failed.
+
+If you have an exceptions file in format 2.0, check it too. An entry that is not valid or has expired gives an error:
+
+```bash
+python scripts/validate-suppressions.py .scan-suppressions.yaml --ci
+```
+
+Then open `.scanning/last-scan.json`. It holds valid JSON with the rule and the place of each finding, and
+no secret value.
+
+## 4. Test a push that stays on your computer
+
+A push check reads the lines that Git sends to it. You can send such a line yourself, so nothing leaves
+your computer. First commit a new change to a Terraform file. Then, in PowerShell:
 
 ```powershell
 $Tip = (git rev-parse HEAD).Trim()
@@ -43,7 +67,7 @@ $Transaction = "refs/heads/main $Tip refs/heads/main " + ('0' * 40)
 $Transaction | python hooks/pre-push.py --remote origin --hooks checkov,tflint
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 tip="$(git rev-parse HEAD)"
@@ -51,17 +75,18 @@ printf 'refs/heads/main %s refs/heads/main %040d\n' "$tip" 0 |
   python hooks/pre-push.py --remote origin --hooks checkov,tflint
 ```
 
-The explicit batch command tests those two scanners, independently of runner
-configuration. Also feed the same transaction to the **installed** push hook,
-checking the scanners configured for that runner and tier. Adjust the hook path
-if `core.hooksPath` points elsewhere. PowerShell with the verified Git Bash on PATH:
+The output shows the files and the result of Checkov and TFLint. If the push holds no changed Terraform file, both
+scanners pass without scanning, and the test proves nothing.
+
+Now send the same line to the hook that Git uses. It runs the scanners of your runner and tier. If you use
+`core.hooksPath`, change the path. In PowerShell, with Git Bash on `PATH`:
 
 ```powershell
 $PushHook = (git rev-parse --git-path hooks/pre-push).Trim()
 $Transaction | bash $PushHook origin local-test
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 push_hook="$(git rev-parse --git-path hooks/pre-push)"
@@ -69,60 +94,43 @@ printf 'refs/heads/main %s refs/heads/main %040d\n' "$tip" 0 |
   bash "$push_hook" origin local-test
 ```
 
-This invokes the local hook without a network push. Starter pre-commit has no
-IaC security hook to expect here. For other tiers/runners, inspect selected files,
-scanner output and raw exits; a successful skipped hook is not scan evidence.
-A lint/security-clean tree with tracked Checkov policy and trusted external TFLint inputs passes.
-With no known destination tracking refs this conservatively scans reachable ancestry.
-A direct `pre-commit run --hook-stage pre-push --all-files` has no transaction and
-is not a valid substitute. For existing refs, use the real advertised old SHA,
-not the zero value. See [push selection](HOOK-REFERENCE.md) for multi-ref cases.
+- Pre-commit in the starter tier has no Terraform security check at push, so nothing runs here.
+- A clean change passes if `.scanning/configs/.checkov.yaml` is committed and the TFLint settings outside the repository are there.
+- If Git does not know the branches of the server yet, the hook scans all the commits that it can reach.
+- `pre-commit run --hook-stage pre-push --all-files` sends no such line, so it does not test this.
+- To test a branch that already exists on the server, use its real old SHA in place of the zeros.
+  [Local checks, one by one](HOOK-REFERENCE.md) covers a push of more than one branch.
 
-## Application checks
+## 5. Test application code
 
-For C# and TypeScript, stage one relevant file and invoke the corresponding
-registered Semgrep hook through your runner. Confirm the hook reads index bytes,
-uses the expected ruleset and rejects a maintained finding fixture. Check C#
-`build.working_dir` and its relative `solution` with the format/build hooks.
-For TypeScript confirm external lint/formatter configuration is used. SQLFluff
-must retain access to worktree dialect configuration, macros and templates.
+1. For JavaScript or TypeScript, stage the file with `eval` from
+   [Make the check required, step 4](CI-ONLY.md#4-merge-then-require-the-check). For C#, use a line that a rule
+   of Semgrep reports. Commit. The hook `semgrep-typescript` or `semgrep-csharp` blocks the commit.
+2. For C#, stage a file with wrong spaces. `dotnet-format` blocks the commit. Check that the output names your solution and your
+   `build.working_dir`.
+3. For TypeScript, check that ESLint and Prettier use your settings outside the repository: a rule that is only in that
+   file must report a mistake.
+4. For SQL, check that SQLFluff uses your dialect, macros and templates.
 
-The platform's own regressions are contributor tests, run from the platform clone:
+## 6. Test the scan on GitHub
 
-```bash
-python -m pytest tests/python/test_hook_integrity.py tests/python/test_dotnet_format_path.py tests/python/test_check_fix_allowlist.py -q
-bash tests/integration/test-app-code-hooks.sh
-```
+1. Open a test pull request. On the Checks tab, see that the scan of each language, the secret scan and the
+   Terraform jobs ran.
+2. If you use code scanning, open it and check that each scan has its own category. In a private repository without
+   code scanning, set `upload-sarif: false` in both workflow files, and check that the scans still run.
+3. Add a finding on purpose. The check fails, and GitHub does not let you merge. If you can merge, the check is
+   not required yet: see [Protect your main branch](consumer-repo-setup-guide.md#branch-protection).
+4. Close the pull request without merging it, and delete the branch.
 
-These complement the full [contributor suite](../CONTRIBUTING.md); they do not replace it.
+If you use the fix loop, [Let an agent propose a fix](FIX-LOOP.md) has its own test.
 
-## Hosted acceptance
+## 7. Measure the time
 
-1. Open a test pull request. Confirm language detection, each enabled language's
-   scan, the independent secret scan and Terraform jobs actually run.
-2. If code scanning is enabled, inspect distinct SARIF categories and upload logs.
-   In a private repository without that feature, explicitly disable upload in both
-   callers and confirm scanning/gates still run.
-3. Make a maintained test finding fail a check and verify branch protection prevents
-   merge. Restore the clean state through normal reviewed changes.
-4. If adopting the optional fix workflow, confirm `analyze` emits only a text patch
-   after its isolated secret scan; `verify` runs builds without secrets; the final
-   job gates fix paths and secret-scans added/modified files from the candidate
-   tree before adding the counter. A gated path or invalid patch
-   must route to `needs-human-review`. Use [FIX-LOOP.md](FIX-LOOP.md) for details.
+Measure a normal commit and a normal push, not the first ones: the first run downloads data.
+[Make slow checks faster](PERFORMANCE-OPTIMIZATION.md) has the targets and the command.
 
-## Performance and cleanup
+Delete only the test repository or the test branch that you made. Do not remove policy files from your real repository to clean up.
 
-Measure representative changed-file commits and push transactions after caches
-are warm. Targets are 5 seconds per hook, 10 seconds per commit stage and 60 seconds
-per push stage; first-run downloads and large builds can take longer. Time the
-installed runner with representative committed/staged inputs and record scanner
-output, exit codes, selected files and tool versions alongside timings. The
-profiler sends the push runner a new-branch transaction, but it does not run Lefthook, and
-a push hook with no selected files passes without scanning.
-Historical full-repository timings do not establish
-changed-file hook performance.
+## Next step
 
-Keep the disposable repository and logs until results are reviewed. Delete only
-the specifically created temporary directory when finished; do not reset or
-remove policy files in a real consumer as test cleanup.
+[Work with the checks every day](DEVELOPER-WORKFLOW.md).

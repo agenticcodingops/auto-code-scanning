@@ -1,75 +1,86 @@
-# Multi-Cloud Configuration
+# Settings for each cloud
 
-This solution supports AWS, Azure, and GCP via cloud-specific configuration directories.
+You can scan Terraform for AWS, Azure and Google Cloud. The cloud that you choose decides the rules of TFLint and
+the settings of Checkov. This page shows how to change the cloud, and what to do when one repository uses more than one.
 
-## Cloud-Specific Configs
+You need a repository where the checks are set up. For the first installation, give your cloud to set-up:
+[Scan on your own computer](QUICK-START-5MIN.md) shows the command. If you use only the pull request check, set
+`cloud-provider` in the workflow file to `aws`, `azure` or `gcp`, and nothing else on this page is needed for one cloud.
 
-Each cloud provider has its own configuration directory with tool-specific files:
+## What depends on the cloud
 
-| File | AWS | Azure | GCP |
-|------|-----|-------|-----|
-| `.checkov.yaml` | `configs/aws/.checkov.yaml` | `configs/azure/.checkov.yaml` | `configs/gcp/.checkov.yaml` |
-| `.tflint.hcl` | `configs/aws/.tflint.hcl` | `configs/azure/.tflint.hcl` | `configs/gcp/.tflint.hcl` |
-| `policy-overlay.yaml` | `configs/aws/policy-overlay.yaml` | `configs/azure/policy-overlay.yaml` | `configs/gcp/policy-overlay.yaml` |
-| `noisy-checks-{cloud}.yaml` | `configs/common/noisy-checks-aws.yaml` | `configs/common/noisy-checks-azure.yaml` | `configs/common/noisy-checks-gcp.yaml` |
-| tflint Ruleset | `tflint-ruleset-aws` | `tflint-ruleset-azurerm` | `tflint-ruleset-google` |
+| File | What it holds |
+|------|-----|
+| `configs/<cloud>/.checkov.yaml` | The settings of Checkov, with a list of checks to skip. The list is empty, so all checks run |
+| `configs/<cloud>/.tflint.hcl` | The TFLint plug-in and its rules: `tflint-ruleset-aws`, `tflint-ruleset-azurerm` or `tflint-ruleset-google` |
+| `configs/<cloud>/policy-overlay.yaml` | Examples of rules that an organisation can have, such as required tags and names. No scanner reads it, so it enforces nothing |
+| `configs/common/noisy-checks-<cloud>.yaml` | Checks that often report a false positive, and that you can turn off while you start |
 
-### What Each Config Controls
+`<cloud>` is `aws`, `azure` or `gcp`. Trivy, Gitleaks and the check of the exceptions file work the same for every cloud.
 
-- **`.checkov.yaml`**: Blocklist of Checkov checks to skip for this cloud provider. All checks run by default; this file lists exclusions only.
-- **`.tflint.hcl`**: Cloud-specific tflint ruleset plugin and rule configurations.
-- **`policy-overlay.yaml`**: Example organization-specific requirements, such as tags and naming. It is copied with the other configs, but no scanner reads it, so it enforces nothing (see [Config Layering](#config-layering)).
-- **`noisy-checks.yaml`**: Known false-positive-prone checks that can be disabled during onboarding.
+To enforce a rule of your organisation, use a rule of a scanner. For tags on AWS, for example, use
+`aws_resource_missing_tags` in `configs/aws/.tflint.hcl`.
 
-## Cloud-Agnostic Tools
+## Change the cloud of a repository
 
-These tools work across all clouds without provider-specific configuration:
+`$PLATFORM` is your copy of the platform, from [Complete set-up](SETUP-GUIDE.md#3-get-the-release-and-the-scanners).
 
-- **Trivy IaC scanning** -- Automatically detects AWS, Azure, GCP resources
-- **Trivy secret detection** -- Language and cloud agnostic
-- **Gitleaks** -- Pattern-based secret detection, cloud agnostic
-- **validate-suppressions** -- Validates `.scan-suppressions.yaml` regardless of cloud
+1. Commit your work. Set-up replaces files without asking.
+2. From the root of your repository, run set-up with the new cloud:
 
-## Single-Cloud Setup
+   ```bash
+   # Use your own --languages, --tier and --hooks-runner values
+   python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider azure --tier standard
 
-Use [Getting started](SETUP-GUIDE.md), selecting `aws`, `azure` or `gcp` consistently
-for provider policy and external TFLint configuration. Keep scanner installations
-and plugin caches outside the consumer.
+   # Review everything that setup rewrote
+   git diff
+   ```
 
-## Multi-Cloud Repositories
+   Do not add `--force`: it replaces your `scan-config.yaml`. The cloud settings are replaced without it.
+3. Put back your own edits. Set-up also replaces `lefthook.yml` and the workflow files, with their pinned commits.
+4. Set `cloud-provider: azure` in `.github/workflows/terraform-scan.yml`. Set-up leaves it at `aws`.
+5. Set `SCAN_TFLINT_CONFIG` to a copy of `configs/azure/.tflint.hcl` outside your repository, as in
+   [Complete set-up](SETUP-GUIDE.md#tflint-for-terraform).
+6. Stage and commit the changes that you reviewed:
 
-Separate cloud roots, for example `aws/` and `azure/`, so each hosted caller can
-select its own directory and reviewed provider policy.
+   ```bash
+   # Stage and commit the reviewed changes
+   git add .scanning/configs/ .github/workflows/terraform-scan.yml
+   git commit -m "chore: switch security scanning to Azure cloud provider"
+   ```
 
-### Step 1: Set Up Primary Provider
+Set-up copies three files into `.scanning/configs/`. `.checkov.yaml` has an empty `skip-check` list for your own exceptions.
+`.tflint.hcl` is there for reference: the hook reads your copy outside the repository. No scanner reads
+`policy-overlay.yaml`.
 
-Install through Getting started with the primary provider. Its setup selects one
-provider policy; it does not automatically choose policy per changed directory.
+The templates for the three clouds (`templates/aws/`, `templates/azure/`, `templates/gcp/`) have the same hooks. They differ
+only in their comments and in the settings files that set-up copies.
 
-### Step 2: Add Secondary Provider Configs
+## Scan more than one cloud in a repository
 
-Provision a separate reviewed external TFLint config and plugin cache for each
-provider. Keep the pushed Checkov policy tracked. Copying extra configuration
-files into the consumer alone does not change the policy selected by local hooks.
+Keep each cloud in a folder of its own, for example `aws/` and `azure/`. On GitHub, each folder can then have its own
+scan and settings. On your computer, the hooks use the settings of one cloud.
 
-### Step 3: Configure Per-Directory Scanning
+### 1. Set up the main cloud
 
-The current shared hooks select their own index or push-object inputs. A runner's
-`files:` expression controls whether it starts a hook; it does not redefine that
-hook's scan selection or trusted policy. Do not pass in-repository executable
-TFLint config or arbitrary Checkov arguments to create separate provider profiles.
-Use the separate hosted callers below for per-directory provider policy. Any
-custom local multi-cloud runner needs independent transaction and policy tests;
-the shipped setup verifier validates the exact single-provider runner template.
+Follow [Scan on your own computer](QUICK-START-5MIN.md) with the cloud that you use most. The local hooks do not choose other
+settings for each folder.
 
-### Step 4: CI/CD for Multi-Cloud
+### 2. Know the limit of the local checks
 
-Add one caller workflow file per cloud. Do not use a `strategy.matrix` over one call:
-every call from the same caller workflow on the same ref computes the same concurrency
-group, so one matrix leg can cancel the other (see
-[REUSABLE-WORKFLOWS.md](REUSABLE-WORKFLOWS.md#concurrency)). Two SARIF uploads with the
-same tool and category in one workflow run also fail that run
-([GitHub Docs: Uploading a SARIF file to GitHub](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)).
+Each hook decides itself which files it scans. The `files:` line of a runner decides only whether the hook starts. It does not change
+the files or the settings. So more settings files in your repository do not change what the local hooks use.
+
+Do not give the hooks a TFLint file from inside the repository or other Checkov options to make a profile for each cloud. If you write a
+runner of your own for more than one cloud, test it separately, and give each cloud its own TFLint file and plug-in
+folder outside the repository. The set-up check accepts only the shipped file for one cloud.
+
+### 3. Add one workflow file for each cloud
+
+Do not use one call with a `strategy.matrix`. All calls from one workflow file on the same branch are in the same concurrency
+group, so one can cancel the other. See [concurrency](REUSABLE-WORKFLOWS.md#concurrency). Two uploads
+with the same tool and category in one workflow run also make that run fail
+([GitHub Docs](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)).
 
 ```yaml
 # .github/workflows/terraform-scan-aws.yml
@@ -96,38 +107,33 @@ jobs:
 ```
 
 Replace both release tags with the full commit SHA of that release, as in
-[version pinning](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to). If you must
-call a fork or a reviewed mirror, see
-[calling a fork or mirror](VERSION-PINNING.md#calling-a-fork-or-mirror).
+[Choose and pin a version](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to). If you must
+call a fork or a mirror that you reviewed, see
+[Use a fork or a mirror](VERSION-PINNING.md#calling-a-fork-or-mirror).
 
-Copy it to `.github/workflows/terraform-scan-azure.yml` with
+Copy the file to `.github/workflows/terraform-scan-azure.yml`, with
 `name: Terraform Security Scan (Azure)`, `terraform-directory: azure` and
 `cloud-provider: azure`. Each file needs its own `name:`.
 
-To bump these callers, follow [BUMP-THE-SCAN.md](BUMP-THE-SCAN.md) with each file name in
-place of `terraform-scan.yml`. Run steps 3 and 6 once per file, keeping separate before
-and after files for each cloud, and move the pins in every file in the one pull request
-of step 4.
+### 4. Choose the cloud that code scanning shows
 
-Both calls upload SARIF to the same fixed categories: `trivy-iac`, `trivy-secrets`,
-`checkov` and `snyk-iac` (the `Upload ... SARIF` steps of the `sarif-upload` job in
-`reusable-scan.yml`). For one commit, a later upload with the same tool and category overwrites the
-earlier results ([GitHub Docs: Uploading a SARIF file to GitHub](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)), so
-code scanning keeps only one cloud's results. Each call's gate and pull request comment
-are not affected. Keep `upload-sarif: true` on the cloud whose alerts you want in code
-scanning, and set `upload-sarif: false` on the others.
+Both calls upload to the same categories: `trivy-iac`, `trivy-secrets`,
+`checkov` and `snyk-iac`. For one commit, a later upload with the same tool and category replaces the
+earlier one ([GitHub Docs](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github)), so
+code scanning keeps the results of only one cloud.
 
-## Monorepo Support
+Keep `upload-sarif: true` for the cloud whose alerts you want in code
+scanning, and set `upload-sarif: false` for the others. This does not change the pass or fail result or the comment of each scan.
 
-For monorepos with Terraform in multiple subdirectories, hooks automatically detect changed directories using `detect_changed_dirs()`. Only directories with modified `.tf` files are scanned, improving performance.
+To upgrade these files, follow [Compare results after an upgrade](BUMP-THE-SCAN.md), with each file name in
+place of `terraform-scan.yml`. Do steps 3 and 6 once for each file, keep the results of each cloud apart, and move the pins of
+all the files in the one pull request of step 4.
 
-This works automatically -- no additional configuration needed.
+## Terraform in several folders
 
-## Config Layering
+You do not need a setting for this. The local hooks find the folders that hold changed Terraform files and scan
+only those.
 
-The configuration files keep two kinds of rule apart:
+## Next step
 
-1. **Universal security checks**: Core checks that apply regardless of cloud (e.g., encryption required, no hardcoded secrets). The scanners enforce these.
-2. **Policy overlay**: Organization-specific requirements per cloud provider (e.g., required tags, naming conventions). These are recorded, not enforced.
-
-The `policy-overlay.yaml` file in each provider's config directory holds example org-specific requirements. No hook or scanner reads it, and no scan gate uses it. To enforce a requirement, configure a scanner rule for it, such as TFLint's `aws_resource_missing_tags` rule in `configs/aws/.tflint.hcl`.
+[Test your set-up](TESTING-GUIDE-CONSUMING-REPO.md).
