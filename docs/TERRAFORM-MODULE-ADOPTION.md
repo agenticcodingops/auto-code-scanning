@@ -100,7 +100,7 @@ jobs:
   them must set it.
 - Do not add a `concurrency` group with the name `${{ github.workflow }}-${{ github.ref }}`.
   The shared workflow already uses that name.
-- You can delete the `x-release-please-version` comments. They only keep this page current.
+- You can delete the comments that name `x-release-please`. They only keep this page current.
 - For Snyk, add `enable-snyk: true` under `with:`, and pass `SNYK_TOKEN` under a
   `secrets:` key of the same job.
 

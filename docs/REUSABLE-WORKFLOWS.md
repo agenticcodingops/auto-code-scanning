@@ -67,25 +67,28 @@ flowchart TB
 
 ### Inputs
 
-| Input | Type | Required | Default | What it does |
-|---|---|---|---|---|
-| `cloud-provider` | string | yes | none | `aws`, `azure` or `gcp`. Selects the settings for Checkov and TFLint. Another value fails the setup job |
-| `terraform-directory` | string | no | `.` | The folder to scan. Trivy, Snyk and Checkov scan it. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
-| `scanning-repo-ref` | string | no | the tag of the same release | Commit, tag or branch of `scanning-repository` for the settings and scripts. Always set it if you pin `uses:` to a commit SHA. Releases before v2.3.4 have the default `v1.0.0`, which does not exist, so there you must set it |
-| `scanning-repository` | string | no | `agenticcodingops/auto-code-scanning` | The repository with the settings and scripts. Set it if you call a fork or a mirror |
-| `severity` | string | no | `CRITICAL,HIGH` | Which levels the Trivy check of settings reports. The secret scan always uses HIGH and CRITICAL. Checkov and TFLint do not read this input, and it does not change which levels fail the scan |
-| `fail-on-findings` | boolean | no | `true` | With `true`, a CRITICAL or HIGH finding fails the scan, unless an exception or the baseline covers it. With `false`, findings do not fail it, but a scanner that does not finish still does |
-| `apply-suppressions` | boolean | no | `true` | Applies the exceptions file from the base branch |
-| `apply-baseline` | boolean | no | `true` | Applies `.scan-baseline/baseline.json` from the base branch |
-| `checkov-skip-checks` | string | no | `""` | Checkov IDs to turn off, separated by commas, without spaces. They are added to the list in the settings of the cloud. Each must be an ID of Checkov itself, in the form `^CKV2?_[A-Z0-9]+_[0-9]+$`. A wrong one fails the setup job and is named in the error |
-| `checkov-render-iter-count` | string | no | `""` | A positive number. Sets `RENDER_EDGES_DUPLICATE_ITER_COUNT` for Checkov only. A wrong value fails the setup job |
-| `enable-snyk` | boolean | no | `false` | Also runs Snyk IaC. See [Add Snyk](#add-snyk) |
-| `upload-sarif` | boolean | no | `true` | Uploads the results to code scanning |
-| `allow-sarif-upload-errors` | boolean | no | `false` | With `true`, an upload that fails does not fail the scan |
-| `post-pr-comment` | boolean | no | `true` | Writes a new comment at every run on a `pull_request` event |
-| `upload-metrics` | boolean | no | `true` | Keeps the file `scan-metrics-<cloud-provider>-<run_id>` for 90 days |
-| `allow-legacy-exceptions` | boolean | no | `false` | Accepts exceptions in format 1.0. Only for [a reviewed migration](CONSUMER-MIGRATION.md#scan-policy-and-occurrence-approval-migration) |
-| `allow-inline-checkov-skips` | boolean | no | `false` | Accepts every `checkov:skip` comment in the code. Without it, only [comments that were already reviewed](CONSUMER-MIGRATION.md#trusted-base-inline-skip-migration) count |
+You must set `cloud-provider`. You can leave out every other input. An input with the default `true` or `false` is a
+boolean, and the others are strings.
+
+| Input | Default | What it does |
+|---|---|---|
+| `cloud-provider` | none, required | `aws`, `azure` or `gcp`. Selects the settings for Checkov and TFLint. Another value fails the setup job |
+| `terraform-directory` | `.` | The folder to scan. Trivy, Snyk and Checkov scan it. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
+| `scanning-repo-ref` | the tag of the same release | Commit, tag or branch of `scanning-repository` for the settings and scripts. Always set it if you pin `uses:` to a commit SHA. Releases before v2.3.4 have the default `v1.0.0`, which does not exist, so there you must set it |
+| `scanning-repository` | `agenticcodingops/auto-code-scanning` | The repository with the settings and scripts. Set it if you call a fork or a mirror |
+| `severity` | `CRITICAL,HIGH` | Which levels the Trivy check of settings reports. The secret scan always uses HIGH and CRITICAL. Checkov and TFLint do not read this input, and it does not change which levels fail the scan |
+| `fail-on-findings` | `true` | With `true`, a CRITICAL or HIGH finding fails the scan, unless an exception or the baseline covers it. With `false`, findings do not fail it, but a scanner that does not finish still does |
+| `apply-suppressions` | `true` | Applies the exceptions file from the base branch |
+| `apply-baseline` | `true` | Applies `.scan-baseline/baseline.json` from the base branch |
+| `checkov-skip-checks` | `""` | Checkov IDs to turn off, separated by commas, without spaces. They are added to the list in the settings of the cloud. Each must be an ID of Checkov itself, in the form `^CKV2?_[A-Z0-9]+_[0-9]+$`. A wrong one fails the setup job and is named in the error |
+| `checkov-render-iter-count` | `""` | A positive number. Sets `RENDER_EDGES_DUPLICATE_ITER_COUNT` for Checkov only. A wrong value fails the setup job |
+| `enable-snyk` | `false` | Also runs Snyk IaC. See [Add Snyk](#add-snyk) |
+| `upload-sarif` | `true` | Uploads the results to code scanning |
+| `allow-sarif-upload-errors` | `false` | With `true`, an upload that fails does not fail the scan |
+| `post-pr-comment` | `true` | Writes a new comment at every run on a `pull_request` event |
+| `upload-metrics` | `true` | Keeps the file `scan-metrics-<cloud-provider>-<run_id>` for 90 days |
+| `allow-legacy-exceptions` | `false` | Accepts exceptions in format 1.0. Only for [a reviewed migration](CONSUMER-MIGRATION.md#scan-policy-and-occurrence-approval-migration) |
+| `allow-inline-checkov-skips` | `false` | Accepts every `checkov:skip` comment in the code. Without it, only [comments that were already reviewed](CONSUMER-MIGRATION.md#trusted-base-inline-skip-migration) count |
 
 This example turns three Checkov rules off. Put it under `with:`, and keep `scanning-repo-ref` equal to the commit in `uses:`:
 
@@ -258,12 +261,14 @@ pushes exactly what it checked. The loop does not run the Terraform scan or the 
 
 ### Inputs of the fix loop
 
-| Input | Type | Required | Default | What it does |
-|---|---|---|---|---|
-| `pr_number` | string | yes | none | The number of the pull request, digits only. A pull request from a fork is refused |
-| `config_path` | string | no | `scan-config.yaml` | The settings file in your repository. It is read from the base commit of the pull request, or from the default branch at a start by hand, never from the pull request itself. The loop runs only if `fix_loop.enabled` is `true` there |
-| `scanning_repo` | string | no | `agenticcodingops/auto-code-scanning` | The repository with the shared scripts. Set it if you call a fork or a mirror |
-| `scanning_repo_ref` | string | no | the tag of the same release | The commit or tag of `scanning_repo`. Set it to the same value as in `uses:` |
+You must set `pr_number`. You can leave out the other inputs. All four are strings.
+
+| Input | Default | What it does |
+|---|---|---|
+| `pr_number` | none, required | The number of the pull request, digits only. A pull request from a fork is refused |
+| `config_path` | `scan-config.yaml` | The settings file in your repository. It is read from the base commit of the pull request, or from the default branch at a start by hand, never from the pull request itself. The loop runs only if `fix_loop.enabled` is `true` there |
+| `scanning_repo` | `agenticcodingops/auto-code-scanning` | The repository with the shared scripts. Set it if you call a fork or a mirror |
+| `scanning_repo_ref` | the tag of the same release | The commit or tag of `scanning_repo`. Set it to the same value as in `uses:` |
 
 It has no outputs.
 
