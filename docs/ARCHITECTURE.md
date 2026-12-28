@@ -26,8 +26,9 @@ If you are new to the project, read this top-to-bottom; the [README](../README.m
 ## 2. Defense in depth — the same check, four times
 
 The core idea: a misconfiguration or secret should be caught **as early as possible**, and if
-it slips past one layer the next one still catches it. All four layers are driven by the same
-`scan-config.yaml`.
+it slips past one layer the next one can still catch it. The layers do not all run the same
+checks. They share the project settings in `scan-config.yaml`; which hooks run and what each
+one blocks on is set elsewhere (see [section 3](#3-the-seam-scan-configyaml)).
 
 ```mermaid
 flowchart LR
@@ -355,7 +356,7 @@ flowchart LR
 
 | Path | Role |
 |---|---|
-| `scan-config.yaml` | the seam — declares languages, tools, gates, fix-loop |
+| `scan-config.yaml` | the seam — languages, build paths, the exceptions file, the local-hooks switch and the fix loop |
 | `schemas/scan-config.schema.json` | config contract; validated by a hook and in CI |
 | `hooks/dispatcher.sh` | off-switch + OS-detect + dispatch to per-tool impl |
 | `hooks/lib/common.{sh,ps1}` | shared helpers (staged files, dirs, severity, logging) |

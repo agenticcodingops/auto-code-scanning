@@ -12,7 +12,7 @@ and it leaves some out, such as `gitleaks`. Nothing measures the full-scan targe
 
 | Metric | Target | Rationale |
 |--------|--------|-----------|
-| Individual hook | < 5 seconds | Keeps each commit responsive |
+| Individual hook, at commit or push | < 5 seconds | Keeps each commit responsive |
 | Total pre-commit | < 10 seconds | Total time for all pre-commit stage hooks |
 | Total pre-push | < 60 seconds | Acceptable for a less frequent operation |
 | Full scan (--all-files) | < 3 minutes | For periodic complete scans |

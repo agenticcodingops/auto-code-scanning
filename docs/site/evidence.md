@@ -19,6 +19,6 @@
 
 ## Recorded measurements
 
-- The performance guide sets targets of under 5 seconds per hook, under 10 seconds for all pre-commit hooks, under 60 seconds for all pre-push hooks and under 3 minutes for a full scan ([performance guide](../PERFORMANCE-OPTIMIZATION.md#performance-targets)). The hooks do not enforce time targets on consumers; this repository's CI checks its hooks against the per-hook target on its test fixtures ([prerequisites](../PREREQUISITES.md#cost-and-run-time)).
+- The performance guide sets targets of under 5 seconds per hook, under 10 seconds for all pre-commit hooks, under 60 seconds for all pre-push hooks and under 3 minutes for a full scan ([performance guide](../PERFORMANCE-OPTIMIZATION.md#performance-targets)). The hooks do not enforce time targets on consumers. A workflow in this repository applies the first three limits to scanner commands that it runs directly on test fixtures; it does not time the hooks ([performance guide](../PERFORMANCE-OPTIMIZATION.md#performance-targets)).
 - Fix-loop defaults cap an analysis run at 8 turns and a pull request at 3 fix commits ([fix-loop configuration](../FIX-LOOP.md#1-configure-it-in-one-place)).
 - GitHub's 1,000-result release lookup cap caused a freshness bug that was fixed in 3.1.2 ([changelog 3.1.2](../../CHANGELOG.md#312-2026-11-09)).

@@ -9,8 +9,8 @@ Security fixes are released for the latest minor release line only.
 
 | Version | Supported |
 | --- | --- |
-| 3.1.x | Yes |
-| 3.0.x and older | No |
+| 3.2.x | Yes |
+| 3.1.x and older | No |
 
 Fixes ship as a new patch release. Upgrade to it as described in
 [VERSION-PINNING](docs/VERSION-PINNING.md).

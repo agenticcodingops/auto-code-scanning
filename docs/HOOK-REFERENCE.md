@@ -1,5 +1,22 @@
 # Hook Reference
 
+Every hook of auto-code-scanning: what it checks, when it runs, what blocks and what its
+exit codes mean. A **hook** is a program that Git runs before a commit or a push.
+
+- Which hooks run for each runner and tier: [the tier table](TIER-UPGRADE-GUIDE.md#what-each-tier-blocks).
+- What to do when a hook blocks you: [Troubleshooting](TROUBLESHOOTING.md).
+- How to install the hooks: [Quick start](QUICK-START-5MIN.md).
+
+On this page: [architecture](#architecture) ·
+[exit codes](#exit-code-contract) ·
+[commit hooks](#pre-commit-hooks) ·
+[push hooks](#pre-push-hooks) ·
+[application-code hooks](#app-code-hooks) ·
+[environment variables](#override-environment-variables) ·
+[changing the hook configuration](#overriding-hook-configuration)
+
+## Requirements
+
 The shared pre-commit configurations require **pre-commit 3.2.0 or newer**.
 They pin `pre-commit-hooks` to **v6.0.0** and `pre-commit-terraform` to
 **v1.110.0** across `scripts/` and all six templates. The former requires
@@ -64,9 +81,6 @@ or the single default marked by the launcher's `-0p` inventory. That inventory
 does not run Python. The hooks and baseline creator verify the selected interpreter
 and run its path directly. An interpreter inside a protected checkout, or an
 ambiguous launcher selection, is rejected before any Python probe.
-
-Complete reference for the hooks provided by auto-code-scanning: the Terraform/IaC
-hooks, the app-code hooks (C#/.NET, TypeScript/JavaScript, SQL) and config validation.
 
 ## Architecture
 
@@ -205,7 +219,6 @@ The dispatcher sets these environment variables for hook scripts:
   adapter, including installations that previously ran this hook with only Bash,
   Git and the standalone Trivy binary. Missing or unusable Python blocks before
   Trivy starts, even with `SCAN_ALLOW_TOOL_ERRORS=1`.
-- **Target**: <5 seconds
 - **Severity filter**: CRITICAL only
 - **Flags**: `--skip-check-update`, `--severity CRITICAL`, `--exit-code 1`, `--quiet`
 - **Retry**: On Trivy DB lock error, waits 2 seconds and retries once
@@ -216,7 +229,6 @@ The dispatcher sets these environment variables for hook scripts:
 - **Purpose**: Detects hardcoded secrets, API keys, and credentials in files
 - **Stage**: pre-commit
 - **Tool**: Trivy (secret scanner mode)
-- **Target**: <5 seconds
 - **Flags**: `--scanners secret`, `--exit-code 1`, `--format json`, `--skip-db-update`, `--quiet`. No severity filter: any finding blocks
 - **Retry**: Same DB lock retry as trivy-iac-critical. If a staged file cannot be exported, the hook warns and skips that file
 
@@ -225,7 +237,6 @@ The dispatcher sets these environment variables for hook scripts:
 - **Purpose**: Detects leaked credentials and secrets using pattern matching
 - **Stage**: pre-commit
 - **Tool**: Gitleaks 8.19 or newer (`gitleaks git --staged`)
-- **Target**: <5 seconds
 - **Flags**: `--report-format json --report-path - --redact --no-banner --exit-code 1 --log-level error`
 - **Note**: Prints each staged finding's rule, file, and line, without the secret. A configuration error is an incomplete scan and blocks by default. Invalid findings reports block even with tool-error opt-in; known leaks remain findings. On the inputs in [SECRET-SCANNER-EVALUATION.md](../archive/SECRET-SCANNER-EVALUATION.md), the tools detect different patterns. The reusable CI workflows scan for secrets with Trivy at HIGH/CRITICAL severity.
 
@@ -234,7 +245,6 @@ The dispatcher sets these environment variables for hook scripts:
 - **Purpose**: Validates `.scan-suppressions.yaml` format, fields, and expiration dates
 - **Stage**: pre-commit
 - **Tool**: Python (PyYAML)
-- **Target**: <3 seconds
 - **Implementation**: `hooks/validate-suppressions.py`
 - **Validation rules**:
   - YAML syntax valid
@@ -252,7 +262,6 @@ The dispatcher sets these environment variables for hook scripts:
 - **Purpose**: Full IaC scan across all severity levels
 - **Stage**: pre-push
 - **Tool**: Trivy (IaC scanner mode)
-- **Target**: <30 seconds
 - **Severity filter**: All (CRITICAL, HIGH, MEDIUM, LOW)
 - **Flags**: `--skip-check-update`, `--exit-code 1`, `--quiet`
 - **Retry**: Same DB lock retry as trivy-iac-critical
@@ -263,7 +272,6 @@ The dispatcher sets these environment variables for hook scripts:
 - **Purpose**: Policy-as-code checks against CIS Benchmarks and best practices
 - **Stage**: pre-push
 - **Tool**: Checkov
-- **Target**: <30 seconds
 - **Config**: Uses `.scanning/configs/.checkov.yaml` (blocklist approach -- all checks enabled, config lists exclusions)
 - **Flags**: `--config-file` (a validated temporary copy of that file), `--framework terraform`, `--output json`, `--quiet`, `--compact`
 
@@ -272,7 +280,6 @@ The dispatcher sets these environment variables for hook scripts:
 - **Purpose**: Strict mode Checkov -- hard-fails on CRITICAL and HIGH findings, and counts a finding with no severity as HIGH
 - **Stage**: pre-push
 - **Tool**: Checkov
-- **Target**: <30 seconds
 - **Config**: Same as `checkov`; the hook applies the severity threshold itself
 - **Used in**: Strict tier only
 - **Note**: Checkov gives its built-in checks no severity without a platform API key, so any failed built-in check blocks, as it does in the Terraform CI workflow. Findings pass only when Checkov rates all of them MEDIUM or LOW. Releases up to v3.1.6 reported PASS for findings with no severity
@@ -282,7 +289,6 @@ The dispatcher sets these environment variables for hook scripts:
 - **Purpose**: Terraform-specific linting (provider-aware rules, deprecated syntax, naming)
 - **Stage**: pre-push
 - **Tool**: tflint
-- **Target**: <15 seconds
 - **Config**: Requires external trusted `SCAN_TFLINT_CONFIG` (an HCL file) and
   `SCAN_TFLINT_PLUGIN_DIR` (plugin cache); executable config is not loaded from the
   pushed tree. See [the migration guide](CONSUMER-MIGRATION.md#trusted-execution-and-output-migration).
@@ -339,6 +345,8 @@ and tells setup verification what to check.
 
 ##### Semgrep warnings
 
+This behaviour, and `--strict`, are new in 3.2.0.
+
 Both Semgrep hooks read the `errors` list of Semgrep's report. `PartialParsing`,
 `Syntax error` and `Internal matching error` entries that name a file are warnings: the hook
 names the file and the rule, and the pass message says that the scan may be partial or missing.
@@ -346,7 +354,7 @@ Such a file may be only partly scanned, or not at all: one syntax error can hide
 in it. Semgrep often reports a parse error without a rule; the hook then prints
 `rule: not given by Semgrep`.
 
-These errors blocked the commit in earlier releases. To block them again, pass `--strict`
+Up to 3.1.7, these errors blocked the commit. To block them again, pass `--strict`
 to the hook; in `.pre-commit-config.yaml`:
 
 ```yaml
@@ -365,7 +373,7 @@ even if its report holds only warnings, unless `SCAN_ALLOW_TOOL_ERRORS=1` is set
 
 ##### Excluding staged files from Semgrep
 
-Use this for generated files, for example EF Core migrations on which a ruleset times out:
+Since 3.2.0. Use this for generated files, for example EF Core migrations on which a ruleset times out:
 
 ```yaml
 languages:
@@ -537,17 +545,13 @@ commit/push gate.
 
 ## Performance Targets
 
-| Stage | Max Per Hook | Max Total |
-|-------|-------------|-----------|
-| pre-commit | 5 seconds | 10 seconds |
-| pre-push | 30 seconds | 60 seconds |
-| pre-push (snyk-iac) | 30 seconds | (included in pre-push total) |
+The targets are 5 seconds per hook, 10 seconds for all commit hooks and 60 seconds for all
+push hooks. The hooks do not enforce them: a slow hook is not stopped. Hooks that call
+`dotnet` can take longer after a cold restore, which is why `dotnet-build` runs at push.
+Lefthook runs the commit hooks in parallel.
 
-Measured on CI runner (`ubuntu-latest`). Local times may vary. App-code hooks that
-shell out to `dotnet` (`dotnet-format`, and especially `dotnet-build`, which runs
-full Roslyn analysis) are scheduled at the stage shown above and can exceed these
-targets on a cold restore; `dotnet-build` runs at pre-push for that reason. Lefthook
-runs commands in parallel, which helps keep wall-clock time within budget.
+[Performance optimization](PERFORMANCE-OPTIMIZATION.md#performance-targets) explains what
+checks these targets, and how to measure your own hooks.
 
 ## Overriding Hook Configuration
 

@@ -81,9 +81,20 @@ Enable each new scanner only after prerequisites and trusted policy are provisio
 
 ### What's Added
 
+With the pre-commit runner, strict adds these hooks to standard. Lefthook runs the same
+hooks for every tier, so nothing changes there.
+
 | Hook | Stage | What It Does |
 |------|-------|-------------|
 | checkov-strict | pre-push | Hard-fail on CRITICAL and HIGH findings; [no severity counts as HIGH](HOOK-REFERENCE.md#checkov-strict) |
+| trivy-iac-full | pre-push | Block Terraform findings of every severity |
+| validate-suppressions | pre-commit | Check the exceptions file |
+| terraform_docs | pre-commit | Generate Terraform documentation; needs `terraform-docs` |
+| check-added-large-files, check-merge-conflict | pre-commit | Refuse files over 500 KB and leftover conflict markers |
+
+The strict `scan-config.yaml` template also sets `fix_loop.enabled: true`. Set it to
+`false` if you want strict scanning only. The [tier guide](TIER-UPGRADE-GUIDE.md) has the
+exact entries.
 
 ### Rollout Steps
 
@@ -213,7 +224,9 @@ workflow (commit, fix findings, push, read the CI result), and write down any fr
 **Common issues they will see:**
 
 1. **A hook is too slow:** move the check to pre-push; see the [performance guide](PERFORMANCE-OPTIMIZATION.md).
-2. **A false positive:** request an exact-occurrence exception in `.scan-suppressions.yaml`.
+2. **A false positive:** for the Terraform CI check, request an exact-occurrence exception in
+   `.scan-suppressions.yaml`. The local hooks do not read that file: see
+   [suppress the finding](DEVELOPER-WORKFLOW.md#option-2-suppress-the-finding).
 3. **A tool is not installed:** install it, then retry; `setup-scan-fix` does not install
    scanners. See [troubleshooting](TROUBLESHOOTING.md#commit-blocked-tool-not-found).
 4. **Someone wants to skip the hooks:** `git commit --no-verify` skips local hooks only.

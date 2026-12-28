@@ -2,7 +2,7 @@
 
 ## Status
 
-Release `v3.1.6` ships always-on local Git hooks, Claude Code in-session hooks, reusable GitHub Actions workflows for Terraform and application security scanning, and an opt-in AI fix loop that is off by default ([README](../../README.md#what-it-enforces), [version file](../../version.txt)).
+The current release ships always-on local Git hooks, Claude Code in-session hooks, reusable GitHub Actions workflows for Terraform and application security scanning, and an opt-in AI fix loop that is off by default ([README](../../README.md#what-it-enforces), [version file](../../version.txt)).
 
 ## Install
 

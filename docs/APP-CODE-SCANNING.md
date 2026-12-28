@@ -144,19 +144,15 @@ metadata; without it, uploads fail with `Resource not accessible by integration`
 ## 5. Custom rules
 
 Point the Semgrep hooks at your own ruleset (a file or registry pack) via
-`SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT`. The test suite uses this to run a
-deterministic local rule (`tests/fixtures/semgrep-rules/planted.yaml`) so CI doesn't depend on
-volatile remote-pack contents — and you can do the same for org-specific rules.
+`SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT`, for example to run rules of your own
+organisation. The hosted scan does not read these variables.
 
-To keep generated files out of the local Semgrep hooks, set
+To keep generated files out of the local Semgrep hooks (since 3.2.0), set
 `languages.<name>.semgrep_hook_exclude` in `scan-config.yaml`: see
 [excluding staged files](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep).
 
 ## 6. Verify
 
-```bash
-# app-code hooks against planted fixtures (deterministic local rule)
-bash tests/integration/test-app-code-hooks.sh
-# config-driven dotnet path + the gate
-python -m pytest tests/python/test_dotnet_format_path.py tests/python/test_check_fix_allowlist.py -q
-```
+Stage a change in each language you use and commit it: see
+[application checks](TESTING-GUIDE-CONSUMING-REPO.md#application-checks). For the hosted
+scan, follow [hosted acceptance](TESTING-GUIDE-CONSUMING-REPO.md#hosted-acceptance).

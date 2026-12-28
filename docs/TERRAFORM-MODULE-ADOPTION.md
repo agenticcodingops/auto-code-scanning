@@ -65,12 +65,14 @@ but no Checkov. TFLint runs once in each of `.`, `modules/network` and `examples
 in the `scan-trivy` job). Checkov does not download external modules
 (`download_external_modules: false` in the `Run Checkov` step).
 
+Roles: the **Operator** is the maintainer who adds the scan. The **Reviewer** approves the
+pull request. A step marked **Stop** needs a person's decision before you go on.
+
 ## Steps
 
 ### 1. Choose the cloud provider
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 Set `cloud-provider` to the provider the module targets: `aws`, `azure` or `gcp`. It picks
 the Checkov and TFLint configs (the `setup` job). For a module
@@ -82,7 +84,6 @@ should upload SARIF; see [MULTI-CLOUD.md](MULTI-CLOUD.md#step-4-cicd-for-multi-c
 ### 2. Resolve the release commit
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 Call the published platform, `agenticcodingops/auto-code-scanning`, directly; you do
 not need a copy. Resolve the release tag to its full commit SHA as in
@@ -94,7 +95,6 @@ fork or reviewed mirror, see
 ### 3. Add the caller workflow
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 On a new branch, add `.github/workflows/terraform-scan.yml`:
 
@@ -113,7 +113,7 @@ permissions:
 
 jobs:
   terraform-scan:
-    # The called workflow cannot raise these; it needs all three.
+    # The called workflow cannot raise these; it needs all four.
     permissions:
       contents: read
       actions: read
@@ -145,20 +145,29 @@ jobs:
 ### 4. Open a pull request and read the first results
 
 - **Who:** Operator, then CI
-- **Operator STOP:** no
 
-Push the branch and open a pull request. CI runs the scan. Save the findings with the
-commands in
-[BUMP-THE-SCAN.md step 6](BUMP-THE-SCAN.md#6-record-the-failed-checks-after-the-bump):
-`gh run list --event pull_request ...` for this pull request's run, then `gh run download`
-and `jq`. Write to `first/` and `first.tsv` instead of `after/` and `after.tsv`, and skip
-the two `comm` lines, since there is no earlier run to compare. The `aggregated-results`
-artifact is kept for one day.
+Push the branch and open a pull request. CI runs the scan and posts a "Security Scan
+Results" comment with up to 20 findings. For the full list, download the result with the
+GitHub CLI (`gh`) and `jq`. The `aggregated-results` artifact is kept for one day.
+
+```bash
+# The scan of the commit you pushed. Copy the databaseId of the newest run.
+gh run list --workflow terraform-scan.yml --event pull_request \
+  --commit "$(git rev-parse HEAD)" --limit 5 --json databaseId,createdAt,status
+gh run watch <run-id>
+gh run download <run-id> --name aggregated-results --dir first
+# One line per open finding: severity, tool, rule, file, resource, first line, last line, fingerprint
+jq -r '.findings[] | select((.suppressed or .baseline) | not)
+       | [.severity, .tool, .rule_id, .file, (.resource // ""), (.line // 0), (.end_line // .line // 0), (.fingerprint // "")] | @tsv' first/aggregated.json \
+  | LC_ALL=C sort > first.tsv
+```
+
+The download works even when the check failed: the artifact is uploaded either way.
 
 ### 5. Decide how each finding is handled
 
 - **Who:** Operator and Reviewer
-- **Operator STOP:** yes. Do not merge until every CRITICAL and HIGH finding has a
+- **Stop:** Do not merge until every CRITICAL and HIGH finding has a
   decision.
 
 With `fail-on-findings` left at its default, `true`, the Aggregate Results job fails
@@ -169,14 +178,12 @@ Record the decisions in the pull request.
 ### 6. Merge
 
 - **Who:** Reviewer, then Operator
-- **Operator STOP:** no
 
 The Reviewer approves; the Operator merges. CI runs the scan on the default branch.
 
 ### 7. Require the scan before merging
 
 - **Who:** Operator (repository admin)
-- **Operator STOP:** no
 
 In the branch protection rule or ruleset for the default branch, add these jobs as
 required status checks: Setup Scanning Tools, Trivy IaC Scan, Checkov Policy Scan, TFLint

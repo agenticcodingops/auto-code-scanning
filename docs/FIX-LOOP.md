@@ -35,7 +35,7 @@ fix_loop:
 The schema **requires** `allowlist_paths` and a SHA-pinned `claude_code_action_ref` whenever
 `enabled: true`, so you can't ship an under-specified loop.
 
-What the workflow actually reads in release v3.1.6 (the `config` job's `Parse fix_loop`
+What the workflow actually reads (the `config` job's `Parse fix_loop`
 step): `enabled`, `max_turns`, `max_iterations`, `build_verify_cmd` and
 `human_review_label`; the path gate reads `allowlist_paths` and `gated_paths`.
 The action reference is a required mirror; two retired keys remain accepted for compatibility:
