@@ -21,7 +21,7 @@ makes Python setup decode captured tool output as UTF-8 with replacement and
 forward it safely to narrower console encodings. It changes setup reliability,
 not scan policy. The fix is part of version 3.0.7 and later.
 
-Start adoption with [Getting started](../docs/SETUP-GUIDE.md). The README summarizes the
+Start adoption with [Complete set-up](../docs/SETUP-GUIDE.md). The README summarizes the
 contracts; the references below carry details and migration requirements.
 
 | Release / merged PR | Current user-visible behaviour | Documentation checked or corrected |

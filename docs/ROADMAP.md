@@ -26,7 +26,7 @@ incomplete-scan blocking. Highlights up to v3.1.6; for later releases, read the
 - **Trusted policy and exact approvals.** Pull-request scans read exceptions and
   baselines from the base commit. Suppressions and baselines use schema 2.0, where each
   approval covers one fingerprinted finding (v3.0.0). See
-  [suppression governance](SUPPRESSION-GOVERNANCE.md).
+  [Approve an exception](SUPPRESSION-GOVERNANCE.md).
 - **Inline Checkov skips from the trusted base** are honoured when unchanged; new or
   edited skips stay visible until approved (v3.0.1, v3.0.2).
 - **Hardened fix loop.** Agent file tools are confined to the source checkout, and the

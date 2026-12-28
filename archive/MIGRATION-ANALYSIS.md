@@ -1,7 +1,7 @@
 # Migration Analysis — From Terraform Scan‑Only POC to Reusable Scan→Fix Platform
 
 > Historical design/presentation material. Its fail-open examples and early job/setup
-> descriptions are not current operating instructions. Use [Getting started](../docs/SETUP-GUIDE.md),
+> descriptions are not current operating instructions. Use [Complete set-up](../docs/SETUP-GUIDE.md),
 > [the hook contract](../docs/HOOK-REFERENCE.md) and [the v3 audit](V3-BEHAVIOUR-AUDIT.md)
 > for released behaviour.
 

@@ -241,7 +241,7 @@ Lefthook invokes vendored hooks; its template has no remote hook `rev:`. Its
 The checkout `v7.0.1` SHA also repeats as an example in
 [the review styleguide](../../.gemini/styleguide.md). The secret-scanner evaluation
 quotes both Trivy action SHAs and checkout `v4.2.2`; the fix-action SHA repeats in
-[Fix loop](../FIX-LOOP.md) and historical Migration analysis (archived).
+[Let an agent propose a fix](../FIX-LOOP.md) and historical Migration analysis (archived).
 
 ### Runtimes, runners and minimum versions
 
@@ -266,10 +266,10 @@ Four scanner/runner minimums are repeated in
 [scripts/setup-scanning.py](../../scripts/setup-scanning.py),
 [setup-scanning.ps1](../../scripts/setup-scanning.ps1),
 [setup-scanning-no-admin.ps1](../../scripts/setup-scanning-no-admin.ps1),
-[Getting started](../SETUP-GUIDE.md) and [Troubleshooting](../TROUBLESHOOTING.md):
+[Complete set-up](../SETUP-GUIDE.md) and [Fix a scanning problem](../TROUBLESHOOTING.md):
 Trivy `0.48.0`, Checkov `3.0.0`, TFLint `0.50.0`, pre-commit `3.2.0`.
 They are Hand constants/docs, not alternative exact installed pins; scanner
-patch/minor floors use Routine, pre-commit Maintainer. Getting started additionally
+patch/minor floors use Routine, pre-commit Maintainer. Complete set-up additionally
 names Gitleaks `8+` and Semgrep `1.60+`. The older spec floors and Python `3.8+`
 are indexed below. All hosted jobs that declare `runs-on` use the floating
 `ubuntu-latest` image; no OS image digest or exact PowerShell version is pinned.
@@ -318,19 +318,19 @@ The precise file set is:
 [`.github/workflows/autonomous-fix.yml`](../../.github/workflows/autonomous-fix.yml), [`.github/workflows/reusable-scan.yml`](../../.github/workflows/reusable-scan.yml), [`.release-please-manifest.json`](../../.release-please-manifest.json), [`README.md`](../../README.md), [`docs/APP-CODE-SCANNING.md`](../APP-CODE-SCANNING.md), [`docs/BUMP-THE-SCAN.md`](../BUMP-THE-SCAN.md), [`docs/CONSUMER-MIGRATION.md`](../CONSUMER-MIGRATION.md), [`docs/DEVELOPER-WORKFLOW.md`](../DEVELOPER-WORKFLOW.md), [`docs/HOOK-REFERENCE.md`](../HOOK-REFERENCE.md), [`docs/MULTI-CLOUD.md`](../MULTI-CLOUD.md), [`docs/QUICK-START-5MIN.md`](../QUICK-START-5MIN.md), [`docs/REUSABLE-WORKFLOWS.md`](../REUSABLE-WORKFLOWS.md), [`docs/SETUP-GUIDE.md`](../SETUP-GUIDE.md), [`docs/TERRAFORM-MODULE-ADOPTION.md`](../TERRAFORM-MODULE-ADOPTION.md), [`docs/TESTING-GUIDE-CONSUMING-REPO.md`](../TESTING-GUIDE-CONSUMING-REPO.md), [`docs/VERSION-PINNING.md`](../VERSION-PINNING.md), [`docs/consumer-repo-setup-guide.md`](../consumer-repo-setup-guide.md), [`scripts/.pre-commit-config.yaml`](../../scripts/.pre-commit-config.yaml), [`templates/aws/pre-commit-config.yaml`](../../templates/aws/pre-commit-config.yaml), [`templates/azure/pre-commit-config.yaml`](../../templates/azure/pre-commit-config.yaml), [`templates/fix-loop/autonomous-fix.yml`](../../templates/fix-loop/autonomous-fix.yml), [`templates/gcp/pre-commit-config.yaml`](../../templates/gcp/pre-commit-config.yaml), [`templates/standard/pre-commit-config.yaml`](../../templates/standard/pre-commit-config.yaml), [`templates/starter/pre-commit-config.yaml`](../../templates/starter/pre-commit-config.yaml), [`templates/strict/pre-commit-config.yaml`](../../templates/strict/pre-commit-config.yaml), [`templates/workflows/code-security-scan.yml`](../../templates/workflows/code-security-scan.yml), [`templates/workflows/terraform-scan.yml`](../../templates/workflows/terraform-scan.yml), [`version.txt`](../../version.txt).
 Update: **Release**, using `release-please-config.json`'s `extra-files` and the
 existing marked lines; not a freshness target. Historical examples are not active
-release pins. Preconditions from [Contributing](../../CONTRIBUTING.md): “Never create a
-release tag or a GitHub Release by hand.” From this page: “Review and update these
-pins together when upgrading.” `scanning-repo-ref` and `scanning_repo_ref` are Hand
+release pins. Preconditions from the [maintainer guide](../MAINTAINERS.md#release-process): “Never create a
+release tag or a GitHub Release by hand.” From [Upgrade to a newer release](../UPGRADING.md): “move
+them together, in one pull request.” `scanning-repo-ref` and `scanning_repo_ref` are Hand
 inputs even when Dependabot can read a workflow `uses:` beside them.
 
-The setup guide also offers the fixed post-release workaround commit
+At the time of the snapshot, the setup guide also offered the fixed post-release workaround commit
 `8321adf7020025a5a7a6c7cd8d1780015b18a07a`; it is repeated as historical evidence
 in the walkthrough (archived) and
 behaviour audit (archived). This Hand docs example is a maintainer
 platform-upgrade decision, counted separately from the release family.
 The audit also records `45a4248ad8d7522e6462255c94b3d228f43e1fb2`, while
-[Bump the scan](../BUMP-THE-SCAN.md), [Consumer migration](../CONSUMER-MIGRATION.md) and
-[Terraform module adoption](../TERRAFORM-MODULE-ADOPTION.md) use
+[Compare results after an upgrade](../BUMP-THE-SCAN.md), [Migrate an existing scan](../CONSUMER-MIGRATION.md) and
+[Scan a Terraform module](../TERRAFORM-MODULE-ADOPTION.md) used
 `7cd34a52c823a725575ef3b59ab34e062d1d83dd` solely to anchor historical line numbers.
 
 ### Existing bump preconditions
@@ -368,7 +368,7 @@ These are existing instructions, quoted without adding a new bump requirement.
   newer `packaging` package than Checkov accepts.”
 - **P8: Snyk**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “change the version in `npm install -g snyk@<version>`”; “update the table”.
-  [Version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes that “npm chooses the packages that Snyk itself needs at run time”.
+  [Choose and pin a version](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes that “npm chooses the packages that Snyk itself needs at run time”.
 - **P9: hook runtime floors**, [What the hooks need](../HOOK-REFERENCE.md#what-the-hooks-need):
   “Bash 4.4 or later”; “Python 3.11 or newer, with PyYAML and `jsonschema`”. These describe compatibility,
   rather than an exact installed runtime.
@@ -472,7 +472,7 @@ CIS benchmark labels and TLS minima are not software freshness pins.
   automatic blanket bump of the review workflow.
 - Semgrep's reusable app scan defaults to `1.184.0`, and the standalone CI image
   records the same version. Local hooks have no exact Semgrep install selection.
-- [Reusable workflows](../REUSABLE-WORKFLOWS.md) describes the app secret scan as
+- [Workflow inputs and outputs](../REUSABLE-WORKFLOWS.md) describes the app secret scan as
   Trivy `0.71.0`; its workflow installs `0.75.0`. Its `scanning_repo_ref` table also
   says default `v2.0.0`, while the actual default is release-managed.
 - Presentation slides (archived) still show platform `v1.0.0` pins;

@@ -296,7 +296,7 @@ After template verification, restore reviewed customizations and set the full SH
 validate and test the final configuration separately. Review policy and schema
 migration, make a scanned commit, then check hosted checks on an adoption pull
 request. See [Upgrade to a newer release](UPGRADING.md) and
-[consumer migration](CONSUMER-MIGRATION.md).
+[Migrate an existing scan](CONSUMER-MIGRATION.md).
 
 Keep this in mind when a change alters vendored files, schemas or workflow inputs:
 record the consumer action as a Conventional Commit entry in the `BEGIN_COMMIT_OVERRIDE`

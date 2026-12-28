@@ -2,7 +2,7 @@
 
 This page is for maintainers of auto-code-scanning. It has the steps to move a scanner, or the
 action that runs the fix loop, to a new version. The versions in use are in
-[version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan), every place that
+[Choose and pin a version](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan), every place that
 holds a pin is in the [pin inventory](PIN-INVENTORY.md), and the release steps are in the
 [maintainer guide](../MAINTAINERS.md).
 
@@ -31,7 +31,7 @@ Change it in one release:
    `scan-snyk` job's `Install Snyk CLI` step in
    [reusable-scan.yml](../../.github/workflows/reusable-scan.yml) to the one
    `npm view snyk dist-tags.latest` reports, and update the
-   table in [version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan). `tests/python/test_workflow_pins.py` fails if the version is not exact.
+   table in [Choose and pin a version](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan). `tests/python/test_workflow_pins.py` fails if the version is not exact.
 
 ## Bump the claude-code-action pin
 
