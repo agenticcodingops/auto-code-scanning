@@ -364,6 +364,32 @@ def test_windows_refuses_the_npm_file_without_cmd(tmp_path, tool, trusted_reposi
     assert trusted_repository or flat(f"Use '{shim}.cmd'") in message
 
 
+@pytest.mark.parametrize('name, sibling, message', [
+    ('eslint', True, 'eslint.cmd'), ('eslint', False, 'Use the .cmd or .exe file'), ('eslint.js', False, 'Use the .cmd'),
+    ('eslint.cmd', False, None), ('eslint.CMD', False, None), ('eslint.exe', False, None), ('eslint.ps1', False, None),
+])
+def test_the_windows_check_itself_on_every_system(tmp_path, name, sibling, message):
+    """CI has no Windows runner, so run the check with its own platform condition taken out."""
+    source = (HOOKS / 'lib/common.ps1').read_text(encoding='utf-8')
+    function = source[source.index('function Assert-RunnableTool {'):source.index('function Get-TrustedAppTool {')]
+    condition = "if ([Environment]::OSVersion.Platform -ne 'Win32NT') { return }"
+    assert function.count(condition) == 1
+    if sibling:
+        (tmp_path / f'{name}.cmd').write_text('', encoding='utf-8')
+    script = tmp_path / 'check.ps1'
+    script.write_text('param($Tool)\n$ErrorActionPreference = "Stop"\n' + function.replace(condition, '')
+                      + '\nAssert-RunnableTool $Tool\n"accepted"\n', encoding='utf-8')
+    result = subprocess.run([interpreter('ps1'), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script),
+                             str(tmp_path / name)], capture_output=True, text=True, encoding='utf-8',
+                            errors='replace', timeout=120)
+    output = result.stdout + result.stderr
+    if message is None:
+        assert result.returncode == 0 and 'accepted' in output, output
+    else:
+        assert result.returncode != 0 and 'accepted' not in output, output
+        assert flat(message) in flat(output)
+
+
 @pytest.mark.parametrize('allowed', [False, True])
 @pytest.mark.parametrize('tool', TOOLS)
 def test_a_runner_without_an_exit_code_is_not_a_pass(tmp_path, tool, allowed):
