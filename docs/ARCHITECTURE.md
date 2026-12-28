@@ -113,18 +113,18 @@ The optional workflow `autonomous-fix.yml` lets an agent propose a fix on a pull
 ```mermaid
 flowchart TB
     subgraph platform["This platform, one release"]
-        wf["Shared workflows"]
-        files["hooks, scripts, schemas and settings for each cloud"]
+        workflows["Shared workflows"]
+        shipped["hooks, scripts, schemas and settings for each cloud"]
     end
     subgraph yours["Your repository"]
-        call["Your workflow files"]
-        copy["The copied files"]
-        own["scan-config.yaml and the file of your runner"]
+        callers["Your workflow files"]
+        copies["The copied files"]
+        settings["scan-config.yaml and the file of your runner"]
     end
-    wf -->|"called by commit SHA"| call
-    files -->|"copied by set-up"| copy
-    own --> call
-    own --> copy
+    workflows -->|"called by commit SHA"| callers
+    shipped -->|"copied by set-up"| copies
+    settings --> callers
+    settings --> copies
 ```
 
 - You call the shared workflows: `uses: …@<commit SHA>`. GitHub gets them for each run.
