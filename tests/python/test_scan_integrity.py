@@ -324,6 +324,44 @@ def test_healthy_clean_aggregate_passes(aggregate_run):
     assert report['health_errors'] == []
 
 
+# The shape Trivy 0.76.2 reports, with no AVDID; 0.75.0 already left it out.
+TRIVY_FINDING = dict(ID='AWS-0107', Title='Unrestricted ingress', Severity='HIGH', Status='FAIL',
+                     CauseMetadata=dict(Resource='aws_security_group.open', StartLine=1, EndLine=1))
+
+
+def test_reported_trivy_finding_can_be_approved(tmp_path, aggregate_run):
+    """Copy the rule ID and fingerprint the hosted report prints into the registry."""
+    (tmp_path / 'main.tf').write_text('# fixture\n')
+    (tmp_path / 'scan-artifacts/trivy-results/trivy-iac-results.json').write_text(json.dumps(
+        {'SchemaVersion': 2, 'Results': [dict(Target='main.tf', Misconfigurations=[TRIVY_FINDING])]}))
+    run = aggregate_run[0]
+    result, report = run(FAIL_ON_FINDINGS='true')
+    assert result.returncode == 1
+    [finding] = report['findings']
+    assert finding['rule_id'] == 'AWS-0107'
+
+    entry = registry(entry={key: finding[key] for key in ('tool', 'rule_id', 'severity', 'fingerprint')})
+    entry['trivy_suppressions'] = entry.pop('checkov_suppressions')
+    write_registry(tmp_path / '.scan-policy', entry)
+    result, report = run(FAIL_ON_FINDINGS='true')
+    assert report['health_errors'] == []
+    assert result.returncode == 0, result.stderr
+    assert report['suppressions_applied'] == 1
+
+
+@pytest.mark.parametrize('rule_id, valid', [
+    ('AWS-0107', True), ('AZU-0051', True), ('GCP-0027', True), ('KSV-0014', True), ('DS-0002', True),
+    ('AVD-AWS-0107', True), ('AVD-KSV-0014', True), ('aws-access-key-id', True),
+    ('AWS-', False), ('AWS-01x', False), ('-0107', False), ('AWS0107', False), ('AWS-*', False),
+    ('*', False), ('CKV_AWS_24', False), ('AVD-AWS-', False), ('AVD-AVD-AWS-0107', False),
+])
+def test_trivy_rule_id_formats(tmp_path, rule_id, valid):
+    data = dict(schema_version='2.0', trivy_suppressions=registry(
+        entry=dict(tool='trivy', rule_id=rule_id))['checkov_suppressions'])
+    errors = [error['rule'] for error in validator.validate_file(write_registry(tmp_path, data)).errors]
+    assert errors == ([] if valid else ['V-009'])
+
+
 @pytest.mark.parametrize('job', ['setup', 'scan-trivy', 'scan-checkov', 'scan-tflint'])
 def test_failed_job_cannot_pass_report_only_gate(aggregate_run, job):
     run, statuses = aggregate_run
