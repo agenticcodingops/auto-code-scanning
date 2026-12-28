@@ -34,6 +34,9 @@ The exceptions file is `.scan-suppressions.yaml` in the root of your repository.
 approves one finding, for at most 180 days. It is tied to the exact contents of the source
 file, so any change to that file ends the exception.
 
+**Do you have a `scan-config.yaml`?** If it sets `suppressions.file`, the scan reads that file
+instead. Use its path wherever this guide says `.scan-suppressions.yaml`.
+
 You need the [GitHub CLI](https://cli.github.com/) (`gh`), `jq` and, to check the file, Python
 3.11 or later. You do not need the local hooks.
 
@@ -126,7 +129,7 @@ creates the file. If `.scan-baseline/baseline.json` already exists, add the entr
 
 ```bash
 mkdir -p .scan-baseline
-jq --arg id "v1:<fingerprint from step 1>" '{schema_version: "2.0", entries: [.findings[]
+jq --arg id "<fingerprint from step 1>" '{schema_version: "2.0", entries: [.findings[]
      | select(.fingerprint == $id)
      | {fingerprint, tool, rule_id, file, resource, line, end_line, severity}]}' \
   scan-result/aggregated.json > .scan-baseline/baseline.json

@@ -95,7 +95,8 @@ git commit -m "fix: restrict security group egress to VPC CIDR"
 Follow [handle a false positive](FALSE-POSITIVES.md). It has the steps for each scanner.
 
 The local hooks and the pull request check keep separate exceptions. The registry,
-`.scan-suppressions.yaml`, applies to the Terraform CI gate and to `scripts/scan.py`. The hooks do
+`.scan-suppressions.yaml` or the path that `suppressions.file` in `scan-config.yaml` names, applies
+to the Terraform CI gate and to `scripts/scan.py`. The hooks do
 not read it when they scan, so an entry there does not unblock a commit or push. The format and
 the approval rules are in [suppression governance](SUPPRESSION-GOVERNANCE.md).
 
