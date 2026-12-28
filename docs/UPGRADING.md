@@ -40,7 +40,8 @@ The commands below use Bash, and the [GitHub CLI](https://cli.github.com/) (`gh`
    ```
 
 2. On a new branch, change the pins. In every workflow file that calls the platform, replace the
-   part after `@` with that line. Where the file has `scanning-repo-ref`, give it the same SHA:
+   part after `@` with that line. Where the file has `scanning-repo-ref`, or
+   `scanning_repo_ref` in the fix loop's `autonomous-fix.yml`, give it the same SHA:
 
    ```yaml
        uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<commit-sha> # <tag>
@@ -49,7 +50,7 @@ The commands below use Bash, and the [GitHub CLI](https://cli.github.com/) (`gh`
    ```
 
    **Dependabot changes only the `uses:` line.** If it opened the pull request, change
-   `scanning-repo-ref` there yourself.
+   `scanning-repo-ref` and `scanning_repo_ref` there yourself.
 
 3. Open a pull request and wait for the scan. **Expected result:** every scan job is green.
    Handle each new finding before you merge: fix it, or approve an exception as in
