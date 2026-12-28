@@ -1,181 +1,183 @@
-# Consumer operations reference
+# Look after the set-up
 
-For installation, use [Getting started](SETUP-GUIDE.md). This page covers controls
-and maintenance after adoption; it does not define a second setup path.
+This page is for the person who looks after a repository where the checks already run. First protect your main branch. The other parts
+are for later: regular tasks, credentials, and how to remove the checks.
 
-> **This guide uses the current release, `v3.1.7`.** <!-- x-release-please-version -->
+This page describes release `v3.1.7`. <!-- x-release-please-version -->
 
-## Branch protection
+## Protect your main branch
+<a id="branch-protection"></a>
 
-In **Settings → Branches → Branch protection rules** for `main`, require **every**
-security job emitted by the scan callers. For the app-code caller, select:
+Do this now, if you have not done it. A check that is not required does not stop a merge.
+
+You need administrator access, and one pull request where the checks have already run. In
+**Settings > Branches > Branch protection rules** for `main`, require each job of your scans. Take the names from the Checks tab of the pull
+request: the name of your own job comes first, for example `code-scan / Secret scan`.
+
+For application code, require:
 
 - `Detect languages`;
-- `Semgrep (csharp)` when C# is enabled;
-- `Semgrep (typescript)` when TypeScript/JavaScript is enabled;
-- `Secret scan` (keep `run-secret-scan: true`).
+- `Semgrep (csharp)`, if C# is on;
+- `Semgrep (typescript)`, if TypeScript or JavaScript is on;
+- `Secret scan`. Keep `run-secret-scan: true`.
 
-On the pull request each check is shown after the caller job's name, for example
-`code-scan / Detect languages` or `code-scan / Secret scan` with the shipped caller
-(its job is called `code-scan`). Copy each full name from the pull request's Checks
-tab after the first run. A passing language job does not cover another
-language or the independent secret scan. Add a required matrix context whenever
-you enable another language. Keep `fail-on-findings: true`; requiring a report-only
-job does not block findings. Require these callers on every pull request to `main`,
-without path filters that could prevent a required check from running.
+For Terraform, require:
 
-If Terraform scanning is enabled, also require `Setup Scanning Tools`, `Trivy IaC Scan`,
-`Checkov Policy Scan`, `TFLint Scan` and `Aggregate Results`, plus `Snyk IaC Scan (Optional)` if enabled.
-When Terraform SARIF delivery must block merging, also require `Upload SARIF`
-when uploads are enabled, and leave `allow-sarif-upload-errors: false`. Missing
-SARIF files can still skip individual uploads, so a successful check does not
-prove every expected category was delivered; inspect artifacts/categories too.
-App-code upload steps tolerate delivery failures, so
-their passing jobs do not guarantee delivered alerts; inspect upload logs separately.
-For first adoption, bootstrap base-approved configuration as described in
-[Getting started CI callers](SETUP-GUIDE.md#6-configure-ci-callers).
-Do not require optional fix-loop jobs: they do not run on every pull request.
+- `Setup Scanning Tools`;
+- `Trivy IaC Scan`;
+- `Checkov Policy Scan`;
+- `TFLint Scan`;
+- `Aggregate Results`;
+- `Snyk IaC Scan (Optional)`, if you use Snyk.
 
-## Optional fix workflow credentials
+Keep these rules:
 
-Scanning alone needs no secrets. The optional fix workflow needs `AUTOFIX_TOKEN`
-and one model credential (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`), passed
-by name as declared by the reusable workflow. See [the migration caller example](CONSUMER-MIGRATION.md#4-pin-the-callers-and-grant-their-permissions).
+- When you turn on another language, require its check too. A check for one language does not cover another language or the secrets.
+- Keep `fail-on-findings: true`. A job that only reports does not block findings.
+- Run the scans on every pull request to `main`, without path filters. Otherwise a required check may never run, and the pull request waits.
+- Do not require the jobs of the fix loop. They do not run on every pull request.
 
-Scope the push token to this repository only, with Contents read/write (see
-[FIX-LOOP.md](FIX-LOOP.md#secrets) for what the workflow uses it for), and a short
-expiry under your rotation policy. Store it through `gh secret set
-AUTOFIX_TOKEN`; enter its value at the hidden prompt. A push using the built-in
-workflow token does not start another scan workflow, which is why the fix loop uses
-a separate token. A suitably scoped installation token is another option; arrange
-its lifecycle separately rather than storing a long-lived installation token.
+If results must reach code scanning before a merge, also require `Upload SARIF` for Terraform, and keep
+`allow-sarif-upload-errors: false`. A green upload check can still have skipped a missing file, so look at the results too. The jobs for
+application code pass even when their upload fails: look at the log of the upload.
 
-Setup creates `ai-autofix` and `needs-human-review` labels only when requested.
-Who can apply the opt-in label is part of your trust boundary. Read
-[the security model](SECURITY-MODEL.md) before enabling the caller.
+If your settings are not on `main` yet, merge them first, as in
+[Complete set-up](SETUP-GUIDE.md#9-open-the-second-pull-request-with-the-workflow-files).
 
-## Acceptance and maintenance
+## Regular tasks
 
-Use [consumer acceptance tests](TESTING-GUIDE-CONSUMING-REPO.md) after installation
-and every upgrade. A clean install verifier does not replace a scanned commit,
-per-language hosted checks and merge protection.
+- After the installation and after each upgrade, [test your set-up](TESTING-GUIDE-CONSUMING-REPO.md). The set-up check alone does not prove that a commit
+  is scanned, that GitHub scans each language, or that a merge is blocked.
+- Upgrade the copied files and all pins together: see [Upgrade to a newer release](UPGRADING.md).
+- For C#, keep `solution` relative to working_dir. For example, use `working_dir: "api"` with `solution: "App.slnx"`, and do not
+  repeat `api/` in `solution`. Check both paths when you move a project.
 
-When maintaining C# settings, keep `solution` relative to working_dir: for example,
-`working_dir: "api"` with `solution: "App.slnx"`. Do not repeat `api/` in the
-solution value. Review these paths after moving projects or upgrading the platform.
+If you use the fix loop:
 
-- Rotate the push credential before expiry.
-- Keep the base-approved build command in a checked-in script under a gated path.
-- Assign an owner to `needs-human-review`. Read its comment, fix the problem and
-  review `.fix-attempts` before deliberately resetting the counter.
-- Upgrade vendored code and all workflow/helper pins together using
-  [Upgrade to a newer release](UPGRADING.md).
-- To remove scanning, follow [Uninstall](#uninstall).
+- Name a person who looks at pull requests with the `needs-human-review` label. That person reads the comment, corrects the problem, and looks at
+  `.fix-attempts` before setting it back.
+- Replace the push token before it expires.
+- Keep the build command in a script in a folder that the fix loop cannot change.
 
-## Manual installation inventory
+## Credentials for the fix loop
 
-If you maintain setup by hand, reproduce the files selected by
-`scripts/setup-scan-fix.py` at your chosen release, rather than an old partial list:
-complete `hooks/` (including `hooks/lib/`), `schemas/`, every script in its vendoring
-list, the provider policy, runner template and caller workflows. Include the
-optional editor bundle only if used. Render and validate `scan-config.yaml`,
-provision trusted external lint/formatter inputs, track push policy, and install
-the push transaction adapter for the alternative runner. Then repeat the canonical
-verification and first-commit steps. Keep shared files byte-identical to the release.
+Scanning needs no secrets. The optional fix loop needs two: `AUTOFIX_TOKEN` to push, and `ANTHROPIC_API_KEY` or
+`CLAUDE_CODE_OAUTH_TOKEN` for the model. Pass them by name, as in
+[Choose and pin a version](VERSION-PINNING.md#pin-the-workflow-files).
 
-## Uninstall
+- Limit `AUTOFIX_TOKEN` to this one repository, with read and write access to Contents, and give it a short life.
+  [Let an agent propose a fix](FIX-LOOP.md#create-the-secrets) says what it is used for.
+- Store it with `gh secret set AUTOFIX_TOKEN`, and type the value when the command asks for it. You do not see it on the screen.
+- A push with the built-in token of a workflow does not start other workflows. That is why the fix loop needs a token of its own. You can also use
+  the token of a GitHub App that you limit in the same way. Such a token has a short life, so renew it and do not store one for long.
+- Set-up creates the labels `ai-autofix` and `needs-human-review` only when you turn the fix loop on. The people who can add the first label can start the
+  loop. Read [Security model](SECURITY-MODEL.md) before you add the workflow file.
 
-To pause local hooks without removing anything, set `global.local_hooks_enabled: false`
-in `scan-config.yaml`. CI is not affected. Commit hooks read the setting from the working
-tree, but push hooks read it from each pushed commit: to pause push scans, commit the
-change in the commits you push. To remove scanning completely, work through
-the steps below in order. They undo what `scripts/setup-scan-fix.py` installs.
+## If you install without set-up
 
-1. **Branch protection first.** Remove the scan checks from the required status checks
-   of your protected branches (or rulesets). Otherwise open pull requests wait for
-   checks that will never run again.
+If you copy the files by hand, copy what `scripts/setup-scan-fix.py` copies at your release, not an older list:
 
-2. **Remove the local Git hooks.** Run from the repository root.
+- the whole `hooks/` folder with `hooks/lib/`, and `schemas/`;
+- every script in the list inside `setup-scan-fix.py`;
+- the settings for your cloud, the file of your runner and the workflow files;
+- the Claude Code hooks, if you use them.
 
-   Lefthook:
+Then create and check `scan-config.yaml`, prepare the ESLint and Prettier settings outside the repository, track the policy files in Git,
+and, for pre-commit, install the push hook. After that, do the checks and the first commit of [Complete set-up](SETUP-GUIDE.md#7-check-the-set-up).
+Do not change the shared files: they must be exactly those of the release.
 
-   ```bash
-   lefthook uninstall
-   ```
+## Remove the set-up
+<a id="uninstall"></a>
 
-   pre-commit: remove the commit hook, then the push transaction adapter (the
-   `.git/hooks/pre-push` script setup wrote) and the pre-commit push hook it saved.
-   `pre-commit uninstall` does not remove the adapter, because pre-commit did not
-   write it.
+If you only want to stop the local checks for a while, [pause them](LOCAL-HOOKS-TOGGLE.md). To remove everything, do these steps in this order.
 
-   ```bash
-   pre-commit uninstall
-   hooks_dir="$(git rev-parse --git-path hooks)"
-   rm -f "$hooks_dir/pre-push" "$hooks_dir/pre-push.pre-commit" "$hooks_dir/pre-push.legacy"
-   ```
+### 1. Remove the required checks
 
-   Check that `.git/hooks/` no longer contains `pre-commit` or `pre-push` files you do
-   not recognise. If you had your own `pre-push` hook before setup, restore it from your
-   backup.
+Take the scan checks out of the branch protection rules or rulesets first. Otherwise open pull requests wait for checks that never run
+again.
 
-3. **Remove the files setup added**, in a pull request so the change is reviewed:
+### 2. Remove the local hooks
 
-   ```bash
-   git rm -r --ignore-unmatch hooks schemas .scanning/configs scan-config.yaml \
-     lefthook.yml .pre-commit-config.yaml \
-     .github/workflows/code-security-scan.yml .github/workflows/terraform-scan.yml \
-     .github/workflows/autonomous-fix.yml \
-     .claude/hooks/posttooluse-scan.ps1 .claude/hooks/posttooluse-scan.sh \
-     .claude/hooks/stop-scan.ps1 .claude/hooks/stop-scan.sh
-   git rm --ignore-unmatch scripts/scan-and-fix.ps1 scripts/scan-and-fix.sh \
-     scripts/check-fix-allowlist.py scripts/validate-scan-config.py \
-     scripts/render-scan-config.py scripts/scan.py scripts/safe_io.py \
-     scripts/scan_policy.py scripts/scan_reports.py scripts/validate-suppressions.py \
-     scripts/create-baseline.ps1 scripts/finalize_baseline.py
-   ```
+Work in the root of the repository. With Lefthook:
 
-   Check the list before running it: keep any file with the same name that your
-   project owns (for example your own `lefthook.yml` entries or `hooks/` scripts).
-   Setup wrote `.claude/settings.json` only if it did not exist; remove it only if you
-   did not customise it. Remove `.scan-suppressions.yaml` and `.scan-baseline/` if you
-   created them, and the `.gitignore` and `.gitattributes` lines you added in
-   [step 5](SETUP-GUIDE.md#5-install-local-hooks). Delete the untracked `.scanning/`
-   and `.scan-results/` folders.
+```bash
+lefthook uninstall
+```
 
-4. **Fix loop only.** Delete the secrets and labels, and revoke the token itself in
-   your GitHub settings:
+With pre-commit, also remove the push hook that set-up wrote, and the one that it saved. `pre-commit uninstall` does not remove them:
 
-   ```bash
-   gh secret delete AUTOFIX_TOKEN
-   gh secret delete ANTHROPIC_API_KEY        # or CLAUDE_CODE_OAUTH_TOKEN
-   gh label delete ai-autofix --yes
-   gh label delete needs-human-review --yes
-   ```
+```bash
+pre-commit uninstall
+hooks_dir="$(git rev-parse --git-path hooks)"
+rm -f "$hooks_dir/pre-push" "$hooks_dir/pre-push.pre-commit" "$hooks_dir/pre-push.legacy"
+```
 
-5. **Environment variables.** Remove the `PATH` entries and `SCAN_*` variables you
-   saved. On Windows (user scope):
+Then look in `.git/hooks/`. There must be no `pre-commit` or `pre-push` file that you do not know. If you had a `pre-push` hook of your own
+before set-up, restore it from your backup.
 
-   ```powershell
-   foreach ($Name in 'SCAN_TFLINT_CONFIG', 'SCAN_TFLINT_PLUGIN_DIR', 'SCAN_PRETTIER_BIN',
-                     'SCAN_PRETTIER_CONFIG', 'SCAN_ESLINT_BIN', 'SCAN_ESLINT_CONFIG') {
-       [Environment]::SetEnvironmentVariable($Name, $null, 'User')
-   }
-   ```
+### 3. Remove the files
 
-   Then edit the user `Path` (System Properties > Environment Variables) to remove
-   the scanner entries. On macOS and Linux, delete the lines you added to
-   `~/.zprofile` or `~/.profile`.
+Do this in a pull request, so that somebody reviews it. Read the list before you run the commands, and keep each file that belongs to your
+project, for example your own scripts in `hooks/`:
 
-6. **External tools.** If no other repository uses them, delete the platform clone,
-   `~/.local-scanning-tools`, `~/.config/auto-code-scanning` and the virtual
-   environments under `~/.venvs/` (`auto-code-scanning`, `acs-pre-commit`, `acs-semgrep`).
+```bash
+git rm -r --ignore-unmatch hooks schemas .scanning/configs scan-config.yaml \
+  lefthook.yml .pre-commit-config.yaml \
+  .github/workflows/code-security-scan.yml .github/workflows/terraform-scan.yml \
+  .github/workflows/autonomous-fix.yml \
+  .claude/hooks/posttooluse-scan.ps1 .claude/hooks/posttooluse-scan.sh \
+  .claude/hooks/stop-scan.ps1 .claude/hooks/stop-scan.sh
+git rm --ignore-unmatch scripts/scan-and-fix.ps1 scripts/scan-and-fix.sh \
+  scripts/check-fix-allowlist.py scripts/validate-scan-config.py \
+  scripts/render-scan-config.py scripts/scan.py scripts/safe_io.py \
+  scripts/scan_policy.py scripts/scan_reports.py scripts/validate-suppressions.py \
+  scripts/create-baseline.ps1 scripts/finalize_baseline.py
+```
 
-7. **Code scanning alerts.** Optionally dismiss or delete the alerts the scans
-   uploaded, under Security > Code scanning.
+- Set-up wrote `.claude/settings.json` only if you had none. Remove it only if you did not change it.
+- Remove `.scan-suppressions.yaml` and `.scan-baseline/` if you created them.
+- Remove the lines in `.gitignore` and `.gitattributes` from [step 6 of the set-up](SETUP-GUIDE.md#6-track-the-policy-files).
+- Delete the folders `.scanning/` and `.scan-results/`, which Git does not track.
 
-## Further reading
+### 4. Remove the secrets and labels of the fix loop
 
-[Application configuration](APP-CODE-SCANNING.md), [workflow inputs](REUSABLE-WORKFLOWS.md),
-[suppression governance](SUPPRESSION-GOVERNANCE.md) and [migration](CONSUMER-MIGRATION.md)
-remain focused references. Report security problems in the platform privately, as
-described in [SECURITY.md](../SECURITY.md); do not put exploit details in public issues.
+Skip this step if you did not use it. Also cancel the token itself in your GitHub settings:
+
+```bash
+gh secret delete AUTOFIX_TOKEN
+gh secret delete ANTHROPIC_API_KEY        # or CLAUDE_CODE_OAUTH_TOKEN
+gh label delete ai-autofix --yes
+gh label delete needs-human-review --yes
+```
+
+### 5. Remove the environment variables
+
+Remove the `PATH` entries and the `SCAN_*` variables that you saved. On Windows:
+
+```powershell
+foreach ($Name in 'SCAN_TFLINT_CONFIG', 'SCAN_TFLINT_PLUGIN_DIR', 'SCAN_PRETTIER_BIN',
+                  'SCAN_PRETTIER_CONFIG', 'SCAN_ESLINT_BIN', 'SCAN_ESLINT_CONFIG') {
+    [Environment]::SetEnvironmentVariable($Name, $null, 'User')
+}
+```
+
+Then open System Properties > Environment Variables, and remove the scanner folders from your user `Path`. On macOS and Linux, delete the lines that
+you added to `~/.zprofile` or `~/.profile`.
+
+### 6. Remove the tools
+
+If no other repository uses them, delete your copy of the platform, `~/.local-scanning-tools`,
+`~/.config/auto-code-scanning`, and the folders `auto-code-scanning`, `acs-pre-commit` and `acs-semgrep` in `~/.venvs/`.
+
+### 7. Close the alerts
+
+If you want, dismiss or delete the alerts of the scans under Security > Code scanning.
+
+## Report a security problem
+
+If you find a security problem in this platform, report it in private, as [SECURITY.md](../SECURITY.md) says. Do not put details
+in a public issue.
+
+## Next step
+
+[Upgrade to a newer release](UPGRADING.md) when one is published.

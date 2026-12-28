@@ -1,177 +1,104 @@
-# Adoption Playbook
+# Roll out to a team
 
-A phased plan for rolling out the scan and fix platform across a team or organization.
+This plan brings the checks to many repositories and people without stopping their work. You start with the pull request check
+everywhere, then add local checks with a few developers, and make them stricter only when they work well.
 
-## A Two-Layer Platform
+Before you start, you need:
 
-The platform has two layers, and it scans application code as well as Terraform.
-Roll the layers out **independently** — Layer A first, Layer B only when a team is
-ready for autonomous code changes.
+- one repository where [the pull request check](CI-ONLY.md) already works;
+- somebody who answers questions, and who can approve exceptions: see [Approve an exception](SUPPRESSION-GOVERNANCE.md).
 
-| Layer | What it is | Rollout |
-|-------|------------|---------|
-| **Layer A — Scanning** | Detects issues across **Terraform *and* app-code** (C#/.NET, TypeScript/JS, SQL). Runs locally (Lefthook by default, or pre-commit) and in CI (SARIF to the Security tab). Security scanners report findings; formatters may edit code and build hooks execute project logic. | The tiered path below (starter → standard → strict) governs **Layer A** adoption. |
-| **Layer B — Agentic fix-loop** | **Optional.** An agent proposes a minimal fix: *in-session* via the Claude Code bundle (`templates/claude/`), which setup installs by default, and *in CI* via the hardened `autonomous-fix.yml`, which is off by default: once its caller is installed, a trusted review starts it only on a PR with the `ai-autofix` label, and a maintainer can dispatch it by hand without the label. | Layered **on top of** a mature Layer A — see [Layer B: Enabling the Fix-Loop](#layer-b-enabling-the-fix-loop). |
+Move to the next step when a team meets the conditions. The numbers and weeks on this page are suggestions for a start, not industry
+figures. Set your own after the first weeks.
 
-Install through [Getting started](SETUP-GUIDE.md), then use this page to plan
-team rollout. Tier defaults and actual runner manifests differ; use the canonical
-guide and [tier reference](TIER-UPGRADE-GUIDE.md) when deciding what to enable.
+## 1. Add the pull request check to every repository
 
-## Rollout Philosophy
+Follow [Make the check required](CI-ONLY.md) in each repository. Nobody has to install anything. Record or correct the old findings before you
+make the check required, so that it does not block everybody on the first day.
 
-The three tiers (starter, standard, strict) provide a progressive path from minimal friction to full enforcement of **Layer A scanning**. The timelines below are **guidelines, not deadlines** -- teams should advance when they meet the criteria for each phase, regardless of calendar time. **Layer B (the fix-loop) is a separate, opt-in decision** layered on a mature Layer A, covered after the tiers.
+## 2. Choose champions
 
-## Phase 1: Starter Tier
+A champion is a developer who uses the checks every day, helps the team and tells you what does not work. Choose people who work in
+the scanned languages, are at home on the command line, are trusted by the others, and have an hour or two a week for it.
 
-**Goal**: Build developer confidence with minimal friction
+In the first two weeks, a champion installs the checks in their own repository, does the whole way from commit to pull request, and
+writes down what was hard. After that, a champion:
 
-### Scope
+- helps others with the installation;
+- looks at false positives, and asks for a reviewed exception when it is right;
+- meets the other champions, for example once a month;
+- proposes better hooks and better pages.
 
-Start with the runner and starter configuration from Getting started. The Terraform
-pre-commit starter contains the Trivy secret gate, private-key detection and
-formatting; Lefthook has a broader fixed manifest. Do not promise identical hook
-sets merely because both installations are called starter.
+## 3. Start with the starter tier
 
-### Rollout Steps
+Goal: a few developers use the local checks and trust the results.
 
-1. Pick a few developers to act as [scanning champions](#scanning-champions)
-2. Deploy the starter tier to their repositories
-3. Run for at least 2 weeks before measuring
-4. Collect their feedback on speed, false positives and unclear messages
+1. Install the local checks with the starter tier in the repositories of the champions: see
+   [Scan on your own computer](QUICK-START-5MIN.md).
+2. Use them for at least two weeks before you measure.
+3. Ask for feedback about speed, false positives and messages that are not clear.
 
-### Transition Criteria (Move to Standard)
+With pre-commit, the starter tier has the Trivy secret check, a check for private keys, and format checks. Lefthook has all its hooks in every
+tier. So tell people which runner they have: "starter" alone does not say which hooks run.
 
-- Hook pass rate >95% (most commits pass without changes)
-- Zero complaints about hook speed (<10s pre-commit total)
-- Developer feedback is neutral-to-positive
-- At least 3 successful weeks of usage
+Move on when, over at least three good weeks:
 
-## Phase 2: Standard Tier
+- more than 95% of the commits pass the hooks;
+- nobody complains about speed, and all commit hooks together need less than 10 seconds;
+- the feedback is neutral or good.
 
-**Goal**: Add meaningful security value with broader coverage
+## 4. Move to the standard tier
 
-### Upgrade
+Goal: check Terraform as well as secrets on each computer.
 
-See [TIER-UPGRADE-GUIDE.md](TIER-UPGRADE-GUIDE.md) for step-by-step upgrade instructions.
+1. Record the old findings in a reviewed baseline: see [Exceptions and old findings](SETUP-GUIDE.md#exceptions-and-old-findings).
+2. Move the repositories of the champions first: see [Move to a stricter tier](TIER-UPGRADE-GUIDE.md). Turn on a new scanner only when its tool and its
+   settings are on every computer.
+3. Then move about half of the repositories of the team.
+4. [Measure](#measure).
 
-### Scope
+Move on when, after at least four weeks:
 
-Review the standard manifest changes in [tier upgrades](TIER-UPGRADE-GUIDE.md).
-Enable each new scanner only after prerequisites and trusted policy are provisioned.
+- fewer than 10% of the commits skip the hooks;
+- more than 80% of the commits pass the hooks;
+- fewer pull requests fail the scan than before;
+- the way to approve exceptions works.
 
-### Rollout Steps
+## 5. Move to the strict tier
 
-1. Create a reviewed schema-2.0 baseline using [Getting started](SETUP-GUIDE.md#9-suppressions-and-baselines).
-2. Upgrade advocate repos to standard tier
-3. Expand to about half of the team's repositories
-4. Track the metrics in [Collecting metrics](#collecting-metrics)
-5. Set up CI/CD integration with the reusable workflow
+Goal: the same limits on each computer as on the pull request, and more.
 
-### Transition Criteria (Move to Strict)
+With pre-commit, strict adds these hooks. With Lefthook, nothing changes.
 
-- Bypass rate <10% (developers rarely skip hooks)
-- Hook pass rate >80%
-- CI failure rate reduced vs. pre-scanning baseline
-- Suppression governance process established
-- At least 4 weeks of standard tier usage
-
-## Phase 3: Strict Tier
-
-**Goal**: Full security enforcement for mature teams
-
-### What's Added
-
-With the pre-commit runner, strict adds these hooks to standard. Lefthook runs the same
-hooks for every tier, so nothing changes there.
-
-| Hook | Stage | What It Does |
+| Hook | When | What it does |
 |------|-------|-------------|
-| checkov-strict | pre-push | Hard-fail on CRITICAL and HIGH findings; [no severity counts as HIGH](HOOK-REFERENCE.md#checkov-strict) |
-| trivy-iac-full | pre-push | Block Terraform findings of every severity |
-| validate-suppressions | pre-commit | Check the exceptions file |
-| terraform_docs | pre-commit | Generate Terraform documentation; needs `terraform-docs` |
-| check-added-large-files, check-merge-conflict | pre-commit | Refuse files over 500 KB and leftover conflict markers |
+| `checkov-strict` | Push | Blocks CRITICAL and HIGH. [No severity counts as HIGH](HOOK-REFERENCE.md#checkov-strict) |
+| `trivy-iac-full` | Push | Blocks Terraform findings of every severity |
+| `validate-suppressions` | Commit | Checks the exceptions file |
+| `terraform_docs` | Commit | Writes the Terraform documentation. It needs `terraform-docs` |
+| `check-added-large-files`, `check-merge-conflict` | Commit | Refuse files over 500 KB, and marks that are left from a merge conflict |
 
-The strict `scan-config.yaml` template also sets `fix_loop.enabled: true`. Set it to
-`false` if you want strict scanning only. The [tier guide](TIER-UPGRADE-GUIDE.md) has the
-exact entries.
+The strict `scan-config.yaml` also sets `fix_loop.enabled: true`. Set it to `false` if you want only the scans.
 
-### Rollout Steps
+1. Start with the repositories of the champions, and then move most of the others.
+2. Review all exceptions every three months. The Terraform scan on GitHub already refuses an exceptions file with an entry that is not valid or has expired.
+3. Ask the developers for feedback again.
 
-1. Upgrade to strict tier in advocate repos first
-2. Expand to most of the team's repositories
-3. Enable suppression validation in CI
-4. Run quarterly suppression reviews
-5. Ask developers for feedback again
+You are there when fewer than 5% of the commits skip the hooks, fewer pull requests fail for a security reason than before
+you had local checks, every exception has a valid reason, and the feedback is neutral or good.
 
-### Success Criteria
+## Measure
+<a id="collecting-metrics"></a>
 
-- Bypass rate <5%
-- Fewer security-related CI failures than before local scanning
-- All suppressions have a valid business justification
-- Developer feedback is neutral-to-positive
-
-## Layer B: Enabling the Fix-Loop
-
-Layer B is **optional**. Treat it as a deliberate, separate rollout on
-top of a team that already trusts Layer A scanning — not a tier upgrade. There are
-two independently adoptable surfaces. Setup installs the first by default; the second
-is opt-in:
-
-### Surface 1: In-session self-correction (lowest risk)
-
-The Claude Code bundle (`templates/claude/`, installed as `.claude/`) scans an
-agent's edits **inside the session** and lets Claude self-correct before anything is
-committed. **PostToolUse** scans each edited file by language (Semgrep `p/csharp` /
-`p/typescript`) plus a secret check and exits `2` to feed findings back; **Stop**
-runs the shared `scan-and-fix` secret gate as a final check (guarded by
-`stop_hook_active`, so it blocks at most once). If `.claude/settings.json` already exists,
-setup leaves it unchanged: add the hook entries yourself.
-No PR or push credential is needed; the session still runs with the developer's local permissions and needs trusted tools and configuration.
-
-### Surface 2: CI fix-loop (`autonomous-fix.yml`)
-
-Off by default. Enable it deliberately, per repo, once Layer A is mature:
-
-1. Set `fix_loop.enabled: true` in `scan-config.yaml`.
-2. Tune `fix_loop.allowlist_paths` (only these dirs are ever auto-fixed) and confirm
-   `fix_loop.gated_paths` covers your security-sensitive areas (`auth`, `payment`,
-   `crypto`, `.github/`, `.claude/`, `scripts/`, …). The gate fails **closed**.
-3. Provision the required secrets (`AUTOFIX_TOKEN`, `ANTHROPIC_API_KEY` or
-   `CLAUDE_CODE_OAUTH_TOKEN`); setup **verifies, never creates** them.
-4. **Opt in per PR** with the `ai-autofix` label. There is a hard `max_iterations`
-   cap; on cap (or any gate/failure) the PR is flagged `needs-human-review`.
-
-The loop's work is split into jobs with different rights: see
-[the job split](SECURITY-MODEL.md#3-the-job-split-autonomous-fixyml). Read
-[FIX-LOOP.md](FIX-LOOP.md) and [SECURITY-MODEL.md](SECURITY-MODEL.md) before enabling it.
-
-### Layer B Readiness Criteria
-
-- Team is at **standard or strict** tier with a stable Layer A pass rate.
-- `fix_loop.allowlist_paths` / `gated_paths` reviewed and signed off by a security owner.
-- Required secrets provisioned as fine-grained, repo-scoped tokens.
-- A human reviewer is assigned to `needs-human-review` PRs.
-- The team has read [SECURITY-MODEL.md](SECURITY-MODEL.md).
-
-## Metrics to Track
-
-These are suggested starting targets, not industry benchmarks. Set your own from the
-first weeks of data.
-
-| Metric | Starter Target | Standard Target | Strict Target |
+| Number | Starter | Standard | Strict |
 |--------|---------------|----------------|---------------|
-| Hook pass rate | >95% | >80% | >80% |
-| Bypass rate | N/A | <10% | <5% |
-| Pre-commit time | <10s | <10s | <10s |
-| Pre-push time | N/A | <60s | <60s |
+| Commits that pass the hooks | Over 95% | Over 80% | Over 80% |
+| Commits that skip the hooks | Not used | Under 10% | Under 5% |
+| Time for all commit hooks | Under 10 s | Under 10 s | Under 10 s |
+| Time for all push hooks | Not used | Under 60 s | Under 60 s |
 
-### Collecting metrics
-
-`scripts/collect-scan-metrics.ps1` (PowerShell 7) gathers rough adoption numbers for
-one repository. Setup does not copy it into your repository. Run it from your platform
-clone, with your repository root as the current directory. `$Platform` is the clone's path
-from [Getting started](SETUP-GUIDE.md#4-obtain-and-pin-the-release):
+`scripts/collect-scan-metrics.ps1` (PowerShell 7) gives rough numbers for one repository. Set-up does not copy it. Run it from your copy
+of the platform (`$Platform`, from [Complete set-up](SETUP-GUIDE.md#3-get-the-release-and-the-scanners)), in the root of your repository:
 
 ```powershell
 # Last 30 days (default), written to .scan-results/metrics/
@@ -184,68 +111,53 @@ from [Getting started](SETUP-GUIDE.md#4-obtain-and-pin-the-release):
 & "$Platform/scripts/collect-scan-metrics.ps1" -OutputPath ./metrics
 ```
 
-It writes `metrics-YYYY-MM-DD.json` and `metrics-latest.json`, and compares the result
-with the previous snapshot in the same directory. In GitHub Actions, `-UploadArtifact`
-writes the file path and an artifact name to the step outputs for an upload step.
-Know what the numbers mean before you act on them:
+It writes `metrics-YYYY-MM-DD.json` and `metrics-latest.json`, and compares them with the last ones in the same folder. In
+GitHub Actions, `-UploadArtifact` gives the path and a name to a later upload step.
 
-- **Bypass rate** is a heuristic: the share of commits in the period whose subject is
-  not a Conventional Commit. It does not detect `--no-verify` directly.
-- **Hook pass rate** comes from the pre-commit log in the user profile when it exists.
-  Otherwise the script estimates it from the bypass rate. Lefthook runs are not counted.
-- **Finding counts** come from `.scan-results/unified-results-latest.json`, which
-  `scripts/aggregate-scan-results.ps1` writes. Without it, finding counts are zero.
-  That script is also only in the platform clone.
+Know what the numbers mean:
 
-To find slow hooks, use `scripts/profile-hook-performance.ps1` from the platform clone and
-the [performance guide](PERFORMANCE-OPTIMIZATION.md).
+- Commits that skip the hooks: this is only a guess. The script counts the commits whose first line is not a Conventional Commit. It cannot see
+  `--no-verify`.
+- Commits that pass: the script reads the log of pre-commit in your user profile. Without that log, it calculates the number from the guess above. It does not
+  count Lefthook.
+- Findings: they come from `.scan-results/unified-results-latest.json`, which `scripts/aggregate-scan-results.ps1` writes. Without that file, the number is
+  zero. This script is also only in your copy of the platform.
 
-## Scanning champions
+To find a slow hook, see [Make slow checks faster](PERFORMANCE-OPTIMIZATION.md).
 
-A scanning champion is a developer in each team who uses the tools daily, helps
-teammates with setup, and passes feedback back to the platform owners.
+## Questions people ask
 
-**Choosing champions:** pick developers who are respected by their peers, work in the
-scanned languages regularly, are comfortable with command-line tools, and can spend an
-hour or two a week on it.
-
-**First two weeks:** install scanning in their own repository, go through the full
-workflow (commit, fix findings, push, read the CI result), and write down any friction.
-
-**Ongoing:**
-
-- Help teammates install and configure the hooks
-- Triage false positives, and request a reviewed exception when one is justified
-  (see [handle a false positive](FALSE-POSITIVES.md))
-- Meet the other champions regularly, for example monthly
-- Suggest improvements to hooks and documentation
-
-**Common issues they will see:**
-
-1. **A hook is too slow:** move the check to pre-push; see the [performance guide](PERFORMANCE-OPTIMIZATION.md).
-2. **A false positive:** follow [handle a false positive](FALSE-POSITIVES.md). The local hooks and the
-   pull request check read different files.
-3. **A tool is not installed:** install it, then retry; `setup-scan-fix` does not install
-   scanners. See [troubleshooting](TROUBLESHOOTING.md#commit-blocked-tool-not-found).
-4. **Someone wants to skip the hooks:** `git commit --no-verify` skips local hooks only.
-   CI still scans the pull request. Record why it was needed.
-
-## Handling Resistance
-
-Common objections and responses:
-
-| Objection | Response |
+| What people say | What you can answer |
 |-----------|----------|
-| "Hooks are too slow" | Pre-commit hooks target <10s. Profile with `scripts/profile-hook-performance.ps1` |
-| "Too many false positives" | Review exact occurrence exceptions under [suppression governance](SUPPRESSION-GOVERNANCE.md) |
-| "I need to commit quickly" | Fix the finding or failed prerequisite; follow the team's reviewed exception process |
-| "Suppressions are too bureaucratic" | Suppressions protect the team from audit findings. Start with LOW/MEDIUM self-service |
+| "The hooks are too slow." | The target is 10 seconds for a commit. [Measure the hooks](PERFORMANCE-OPTIMIZATION.md), and move a slow one to push |
+| "There are too many false positives." | [Handle a false positive](FALSE-POSITIVES.md) has the steps. The local hooks and the pull request check read different files |
+| "A tool is missing." | Install it and try again. Set-up does not install scanners. See [Fix a scanning problem](TROUBLESHOOTING.md#commit-blocked-tool-not-found) |
+| "I must commit now." | Correct the finding or the missing tool. In an emergency, `git commit --no-verify` skips the local hooks only. The pull request is still scanned. Write down why you needed it |
+| "Exceptions are too much paperwork." | An exception records a risk that somebody accepted, and for how long. [Who must approve it](SUPPRESSION-GOVERNANCE.md#who-approves-and-for-how-long) depends on the severity |
 
-## Rollback Plan
+## Go back a step
 
-If a tier upgrade causes excessive friction:
+If a stricter tier stops people from working:
 
-1. Restore the previously reviewed runner configuration and matching platform revision
-2. Reinstall its hooks and push transaction adapter if applicable, then verify
-3. Investigate root cause (false positives, performance, missing baselines)
-4. Address issues before re-attempting upgrade
+1. Restore the old file of your runner, and the copied files of the release that belong to it.
+2. Install the hooks again, with the push hook if you use pre-commit, and check them.
+3. Find the reason: false positives, speed, or old findings without a baseline.
+4. Correct it before you try again.
+
+## Add the fix loop later
+
+The fix loop is optional and separate. An agent proposes a small fix on a pull request, and it can push code. Do not turn it on for a team until:
+
+- the team uses the standard or strict tier, and most commits pass;
+- the person responsible for security has approved the folders that the loop may and may not change;
+- the secrets exist as tokens for one repository only;
+- somebody looks after pull requests with the label `needs-human-review`;
+- the team has read [Security model](SECURITY-MODEL.md).
+
+Then follow [Let an agent propose a fix](FIX-LOOP.md) in one repository. Set-up already installs the
+[Claude Code hooks](../templates/claude/README.md), which scan edits on a developer's computer. They need no pull request and no token that can push, but they run with the
+permissions of the developer.
+
+## Next step
+
+[Look after the set-up](consumer-repo-setup-guide.md) has the regular tasks for each repository.

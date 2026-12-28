@@ -1,32 +1,39 @@
-# Tier Upgrade Guide
+# Move to a stricter tier
 
-Install through [Getting started](SETUP-GUIDE.md) first. A **tier** (`starter`,
-`standard` or `strict`) is a starting configuration. It selects two things:
+A tier is a starting set of settings: `starter`, `standard` or `strict`. This page shows what each tier blocks, and how to move a
+repository to the next one.
 
-- the `scan-config.yaml` template that setup writes (`templates/scan-config/<tier>.yaml`);
-- with the pre-commit runner only, the `.pre-commit-config.yaml` template
-  (`templates/<tier>/pre-commit-config.yaml`).
+You need a repository where the checks are set up: see [Scan on your own computer](QUICK-START-5MIN.md).
 
-Lefthook uses **one manifest for every tier** (`templates/lefthook/lefthook.yml`).
-Changing the tier does not rewrite it.
+The tier matters mostly for pre-commit. It decides two things:
+
+- which `scan-config.yaml` set-up writes (`templates/scan-config/<tier>.yaml`);
+- with pre-commit only, which `.pre-commit-config.yaml` set-up writes (`templates/<tier>/pre-commit-config.yaml`).
+
+Lefthook, the default runner, has one file for every tier, `templates/lefthook/lefthook.yml`. If you use Lefthook, you already
+have all its hooks, and another tier changes none of them.
+
+| Tier | Good for |
+|---|---|
+| starter | Teams that begin: secrets, private keys, the Terraform format and simple file checks |
+| standard | Most teams: it adds Gitleaks, a check for CRITICAL Terraform findings, `terraform_validate`, TFLint and a JSON check |
+| strict | Projects with high security needs: it adds all severities at push, strict Checkov, a check of the exceptions file and Terraform documentation |
 
 ## What each tier blocks
 
-The hooks that run, by runner and tier. "Runs when" says which staged or pushed files
-start the hook; a hook with nothing to check passes. Every hook that runs blocks the
-commit or push when it reports a finding at its own threshold, and when its tool or
-trusted config is missing. See the [hook reference](HOOK-REFERENCE.md) for each hook.
+A hook starts when you stage or push a matching file. If it finds something at or above its own limit, it blocks. It also blocks when its
+tool or a required settings file is missing. [Local checks, one by one](HOOK-REFERENCE.md) describes each hook.
 
 | Hook | Stage | Runs when | Lefthook (all tiers) | pre-commit starter | pre-commit standard | pre-commit strict |
 |---|---|---|---|---|---|---|
-| `trivy-secrets` (Trivy secret scan) | commit | any staged file | yes | yes | yes | yes |
+| `trivy-secrets` | commit | any staged file | yes | yes | yes | yes |
 | `gitleaks` | commit | any staged file | yes | no | yes | yes |
 | `detect-private-key` | commit | any staged file | no | yes | yes | yes |
 | `trailing-whitespace`, `end-of-file-fixer`, `check-yaml` | commit | matching files | no | yes | yes | yes |
 | `check-json` | commit | `.json` | no | no | yes | yes |
 | `check-added-large-files` (over 500 KB), `check-merge-conflict` | commit | any staged file | no | no | no | yes |
 | `validate-scan-config` | commit | `scan-config.yaml` | yes | no | no | no |
-| `validate-suppressions` | commit | the suppression registry | no | no | no | yes |
+| `validate-suppressions` | commit | the exceptions file | no | no | no | yes |
 | `terraform_fmt` | commit | `.tf` | no | yes | yes | yes |
 | `terraform_validate` | commit | `.tf` | no | no | yes | yes |
 | `terraform_docs` | commit | `.tf` | no | no | no | yes |
@@ -42,58 +49,69 @@ trusted config is missing. See the [hook reference](HOOK-REFERENCE.md) for each 
 | `prettier` | commit | TS/JS, `.json`, `.css`, `.scss`, `.md` | yes | no | no | no |
 | `sqlfluff` | commit | `.sql` | yes | no | no | no |
 
-While a merge or rebase is in progress, the Lefthook manifest skips all of its commit
-hooks, including both secret scans. Its push hooks do not scan for secrets, so CI is the
-check for those commits.
+During a merge or a rebase, Lefthook skips all its commit hooks, both secret checks included. Its push hooks do not look for
+secrets. For those commits, the scan on GitHub is the check.
 
-The pre-commit templates are Terraform-focused. To run application hooks with
-pre-commit, add them deliberately from [the hook reference](HOOK-REFERENCE.md).
-`snyk-iac` is commented out in the standard and strict templates.
+The pre-commit templates are for Terraform. To run hooks for application code with pre-commit, add them yourself from
+[Local checks, one by one](HOOK-REFERENCE.md#app-code-hooks). `snyk-iac` is a comment in the standard and strict templates.
 
-### What the `scan-config.yaml` tier settings change
+## What the tier changes in the settings file
 
-Apart from comments, the three `scan-config.yaml` templates differ only in
-`fix_loop.enabled`. Configs from earlier releases can also carry severity settings
-(`blocking_severities`, `severity_levels`, `ci.fail_on`), per-tool settings and
-`global.performance`. These are still accepted, and **nothing reads them**: each hook has
-its own fixed threshold (for example `trivy-iac-critical` blocks CRITICAL only), and the
-Terraform CI gate always counts CRITICAL and HIGH. The settings that matter when you
-change tier:
+Apart from comments, the three `scan-config.yaml` templates differ in one value: `fix_loop.enabled`. The strict template sets it to
+`true`. If you want strict only for scanning, set `fix_loop.enabled: false`. The fix loop also needs its own workflow file and secrets, and a
+review starts it only on a pull request with the `ai-autofix` label. A person can start it by hand without the label.
 
-- `languages.<name>.enabled` decides which languages the **CI** app-code scan covers
-  (`csharp`, `typescript`). It does not stop local Lefthook hooks from running on
-  matching files.
-- `suppressions.file` names the suppression registry that hooks and CI read. The
-  other keys under `suppressions` are not read; approval levels and the expiry limit
-  come from the `settings` block of the registry file itself.
-- `fix_loop.enabled` turns the optional fix loop on. The **strict template sets it to
-  `true`**. If you choose strict for scanning only, set `fix_loop.enabled: false`.
-  The loop still needs its caller workflow and secrets. A review starts it only on a
-  pull request with the `ai-autofix` label; a manual dispatch needs no label.
+Two other settings do not depend on the tier, but matter when you compare files:
 
-## Starter to Standard
+- `languages.<name>.enabled` decides which application languages GitHub scans (`csharp`, `typescript`). It does not stop the local hooks.
+- `suppressions.file` names the exceptions file. Nothing reads the other keys under `suppressions`: who must approve and how long an exception lasts
+  come from the `settings` part of the exceptions file itself.
 
-**When to upgrade:** when the team commits through the starter hooks without
-friction and is ready for IaC security checks at commit and push. The time frame is
-yours; there is no deadline or automatic escalation.
+Settings files from older releases can also have `blocking_severities`, `severity_levels`, `ci.fail_on`, settings for single tools and
+`global.performance`. They are still accepted, but nothing reads them. Each hook has its own fixed limit, and the Terraform
+scan on GitHub always counts CRITICAL and HIGH.
 
-### Hooks to add (pre-commit runner)
+## When to move
 
-**pre-commit-hooks repo:**
+Move from starter to standard when your team commits through the starter hooks without trouble and is ready for Terraform security checks.
+Move from standard to strict when the standard checks pass on most days. There is no fixed time, and nothing moves you by itself.
+
+The next steps are for pre-commit.
+
+## 1. Save your work
+
+Set-up replaces files without asking, and Git is your backup. Commit everything first, and create a branch:
+
+```bash
+git status --short
+git switch -c chore/stricter-tier
+```
+
+The first command must print nothing.
+
+Also write down which lines you changed yourself in `.pre-commit-config.yaml`, `scan-config.yaml`, `.scanning/configs/`, the
+workflow files with their pinned commits, and the Claude Code hooks. You put them back in step 4.
+
+## 2. Take the template of the new tier
+
+The check at the end of set-up accepts only the shipped template. So use the template first, and put your own lines
+back later. `$PLATFORM` is your copy of the platform, from [Complete set-up](SETUP-GUIDE.md#3-get-the-release-and-the-scanners), at the
+release that your repository already uses:
+
+```bash
+TIER=standard   # the new tier: standard or strict
+cp "$PLATFORM/templates/$TIER/pre-commit-config.yaml" .pre-commit-config.yaml
+```
+
+From starter to standard, the file gets these new hooks:
 
 ```yaml
       - id: check-json
 ```
 
-`check-yaml` keeps its existing arguments.
-
-**pre-commit-terraform repo:**
-
 ```yaml
       - id: terraform_validate
 ```
-
-**auto-code-scanning repo:**
 
 ```yaml
       - id: tflint
@@ -104,20 +122,7 @@ yours; there is no deadline or automatic escalation.
         stages: [pre-commit]
 ```
 
-Keep the starter hooks: `trailing-whitespace`, `end-of-file-fixer`, `check-yaml`,
-`detect-private-key`, `terraform_fmt` and `trivy-secrets`.
-
----
-
-## Standard to Strict
-
-**When to upgrade:** when standard runs cleanly and the team wants full IaC
-severity at push, strict Checkov, suppression validation and generated Terraform
-docs.
-
-### Hooks to add (pre-commit runner)
-
-**pre-commit-hooks repo:**
+From standard to strict, it gets these. `terraform_docs` needs `terraform-docs` on your computer:
 
 ```yaml
       - id: check-added-large-files
@@ -125,13 +130,9 @@ docs.
       - id: check-merge-conflict
 ```
 
-**pre-commit-terraform repo** (needs `terraform-docs` installed):
-
 ```yaml
       - id: terraform_docs
 ```
-
-**auto-code-scanning repo:**
 
 ```yaml
       - id: trivy-iac-full
@@ -142,12 +143,41 @@ docs.
         stages: [pre-commit]
 ```
 
-Keep all standard hooks.
+All hooks of the lower tier stay.
 
-### Optional: Commitizen
+## 3. Run set-up
 
-Commitizen (conventional commit messages) is available, commented out, in the strict
-template. It is pinned to a full commit SHA, like every other external hook:
+Use the same options as the first time, with the new tier. For example, for Terraform on AWS:
+
+```bash
+python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider aws --tier "$TIER" --hooks-runner pre-commit
+```
+
+- Always write `--hooks-runner pre-commit`. Without it, set-up changes your repository to Lefthook, its default.
+- Do not add `--force`. It replaces your `scan-config.yaml`, and it does not replace an existing `.pre-commit-config.yaml`.
+
+The last lines contain `=== SETUP COMPLETE ===`. Set-up also installs its own push hook, `.git/hooks/pre-push`, which scans every
+branch that you push.
+
+## 4. Put your own lines back
+
+See what changed, and put back the lines that you want to keep:
+
+```bash
+git diff
+```
+
+- In `.pre-commit-config.yaml`: your own hooks from other repositories, and your `args`, `exclude` and `files`. Check each of them, because
+  [some have another effect here](HOOK-REFERENCE.md#change-the-hooks-in-pre-commit).
+- In `.pre-commit-config.yaml` and the workflow files: the full commit SHA in place of the release tag. See
+  [Choose and pin a version](VERSION-PINNING.md#pin-the-pre-commit-file).
+- In `.scanning/configs/` and the workflow files: your own settings, such as `cloud-provider`.
+- `scan-config.yaml` stays as it was. Compare it with `templates/scan-config/<tier>.yaml`, and add what you want.
+  `--enable-fix-loop` alone does not change it.
+
+The check in set-up refuses a file with your own lines. So do not run set-up again after this step.
+
+The strict template also has Commitizen, which checks the form of commit messages, as a comment. To use it, remove the comment signs:
 
 ```yaml
   # - repo: https://github.com/commitizen-tools/commitizen
@@ -157,47 +187,12 @@ template. It is pinned to a full commit SHA, like every other external hook:
   #       stages: [commit-msg]
 ```
 
----
+## 5. Test and merge
 
-## Preserving customizations
+Stage a real change, commit it and push it. The new hooks appear in the output. Then open a pull request, and merge it after a review.
 
-When upgrading, do NOT replace your entire `.pre-commit-config.yaml`. Instead:
+If the new hooks stop work, revert the pull request and run set-up again with the old tier and `--hooks-runner pre-commit`.
 
-1. Save reviewed `.scanning/configs/`, `scan-config.yaml`, `hooks/`, `schemas/`, `scripts/`,
-   caller workflows and runner configuration
-   (`lefthook.yml` or `.pre-commit-config.yaml`) externally, including full-SHA pins
-   and customized editor hooks, before making any of the changes below: this captures
-   the pre-upgrade state, not a copy already modified by them.
-2. Compare `scan-config.yaml` with the target tier's configuration defaults and
-   merge reviewed settings deliberately. Setup preserves an existing config unless
-   forced; `--enable-fix-loop` alone does not change an existing disabled setting.
-3. Open your current runner config and the target tier template side by side.
-4. Add only the new hooks listed above.
-5. Keep any custom `args`, `exclude`, or `files` overrides you have added.
-6. Keep any additional third-party hooks your team has added.
-7. Review custom settings against the current security contract; the setup verifier
-   checks exact shipped hook settings, so customized manifests need separate review.
-8. Begin setup and verification with the required entries from the new tier
-   template. With pre-commit, let setup reinstall the push transaction adapter (the
-   `.git/hooks/pre-push` script that scans every pushed ref; see
-   [Getting started](SETUP-GUIDE.md#5-install-local-hooks)).
-9. Compare overwritten policy and workflows, restore approved customizations and full
-   SHA pins after template verification, then stage a real change and make a scanned
-   commit as in [consumer acceptance](TESTING-GUIDE-CONSUMING-REPO.md).
+## Next step
 
-## Version pinning
-
-Every external hook `rev:` is a full 40-character commit SHA with the version in a
-comment, and [Getting started](SETUP-GUIDE.md#6-configure-ci-callers) asks you to pin
-the auto-code-scanning entry to a full SHA too. Keep that form when you update.
-
-- For the **auto-code-scanning** entry, do not use `pre-commit autoupdate`. Resolve the
-  target release's commit, set `rev:` to it, and upgrade the vendored hooks, scripts,
-  schemas and workflow pins together: [Upgrade to a newer release](UPGRADING.md).
-- For **other** hook repositories, `pre-commit autoupdate --freeze --repo <url>` writes
-  the newest tag's commit SHA with a `# frozen: vX.Y.Z` comment. Plain
-  `pre-commit autoupdate` writes a tag name instead, which breaks the SHA rule. Read the
-  upstream release notes and review the diff before committing.
-
-The setup verifier compares the runner file with the shipped template, so run it
-before you change pins and review the pin change separately.
+[Test your set-up](TESTING-GUIDE-CONSUMING-REPO.md) again, to see that the new hooks block.
