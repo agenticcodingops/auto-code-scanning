@@ -486,7 +486,7 @@ discipline in your own workflows when you copy the caller templates.
 5. **Upgrade regularly**: Stay within 1-2 minor versions of latest for security patches
 6. **Keep the `claude-code-action` pin and `fix_loop.claude_code_action_ref` in sync**: see above
 7. **Use the same scanner versions locally as in CI**: after an upgrade, install the scanners of the
-   new release again, as in [step 2 of the upgrade](UPGRADING.md#workflow-files-and-local-hooks)
+   new release again, as in [step 2 of the upgrade](UPGRADING.md#2-move-the-platform-clone-and-the-scanners)
 
 ## Checking Current Version
 
