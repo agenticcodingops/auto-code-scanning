@@ -384,6 +384,7 @@ that actually adds them.
 
 - [TROUBLESHOOTING.md](TROUBLESHOOTING.md) -- Common issues and fixes
 - [HOOK-REFERENCE.md](HOOK-REFERENCE.md) -- Detailed hook documentation
+- [FALSE-POSITIVES.md](FALSE-POSITIVES.md) -- What to do when a finding is wrong
 - [SUPPRESSION-GOVERNANCE.md](SUPPRESSION-GOVERNANCE.md) -- Full suppression process
 - [SEVERITY-MAPPING.md](SEVERITY-MAPPING.md) -- How severities map across tools
 - [Getting started](SETUP-GUIDE.md) -- Canonical installation path

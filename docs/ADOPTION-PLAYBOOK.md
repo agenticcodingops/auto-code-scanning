@@ -206,14 +206,14 @@ workflow (commit, fix findings, push, read the CI result), and write down any fr
 
 - Help teammates install and configure the hooks
 - Triage false positives, and request a reviewed exception when one is justified
-  (see [suppression governance](SUPPRESSION-GOVERNANCE.md))
+  (see [handle a false positive](FALSE-POSITIVES.md))
 - Meet the other champions regularly, for example monthly
 - Suggest improvements to hooks and documentation
 
 **Common issues they will see:**
 
 1. **A hook is too slow:** move the check to pre-push; see the [performance guide](PERFORMANCE-OPTIMIZATION.md).
-2. **A false positive:** request an exact-occurrence exception in `.scan-suppressions.yaml`.
+2. **A false positive:** follow [handle a false positive](FALSE-POSITIVES.md).
 3. **A tool is not installed:** install it, then retry; `setup-scan-fix` does not install
    scanners. See [troubleshooting](TROUBLESHOOTING.md#commit-blocked-tool-not-found).
 4. **Someone wants to skip the hooks:** `git commit --no-verify` skips local hooks only.

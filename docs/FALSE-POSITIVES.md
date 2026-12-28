@@ -203,8 +203,12 @@ the root of your repository. `path` is a regular expression:
 allow-rules:
   - id: documented-sample-key
     description: Sample key from the vendor's public documentation
-    path: docs/sample\.ini
+    path: ^docs/sample\.ini$
 ```
+
+Keep `^` and `$`: without them the rule also covers every longer path that contains this one. The
+path starts at the root of your repository. If your workflow sets `scan-directory`, the pull request
+check starts at that folder instead, so add a second entry with the path from there.
 
 Trivy then reports no secret in that file, so name one file, not a folder. Your commits use the
 file at once. The pull request check uses it after it is merged to the base branch.
