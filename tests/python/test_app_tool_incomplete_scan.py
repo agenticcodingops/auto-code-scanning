@@ -364,6 +364,44 @@ def test_windows_refuses_the_npm_file_without_cmd(tmp_path, tool, trusted_reposi
     assert trusted_repository or flat(f"Use '{shim}.cmd'") in message
 
 
+NOT_COVERED = 'File ignored because no matching configuration was supplied'
+OUTSIDE_BASE = 'File ignored because outside of base path'
+EXCLUDED = 'File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings'
+
+
+@pytest.mark.parametrize('shell', SHELLS)
+@pytest.mark.parametrize('reasons, warned, passed', [
+    ((NOT_COVERED, None), ['one.ts'], True),
+    ((NOT_COVERED, OUTSIDE_BASE), ['one.ts', 'two.ts'], False),
+    ((EXCLUDED, None), [], True),
+    ((EXCLUDED, NOT_COVERED), ['two.ts'], True),
+    ((EXCLUDED, EXCLUDED), [], True),
+    ((None, None), [], True),
+])
+def test_eslint_names_files_that_its_configuration_does_not_cover(tmp_path, shell, reasons, warned, passed):
+    """ESLint 9 exits 0 and only warns about such a file, and the hook used to drop that output."""
+    program = interpreter(shell)
+    repo = make_repo(tmp_path)
+    for name in ('one.ts', 'two.ts'):
+        (repo / name).write_text('debugger;\n', encoding='utf-8')
+    subprocess.run(['git', 'rm', '-q', '--cached', 'gone/app.ts'], cwd=repo, check=True, timeout=120)
+    subprocess.run(['git', 'add', 'one.ts', 'two.ts'], cwd=repo, check=True, timeout=120)
+    env = make_environment(tmp_path, 'eslint', shell, 'trusted')
+    # The layout of ESLint's default report.
+    report = ''.join(f'\n/repo/{name}\n  0:0  warning  {reason}\n'
+                     for name, reason in zip(('one.ts', 'two.ts'), reasons) if reason)
+    env['SCAN_ESLINT_BIN'] = str(application(tmp_path / 'reporting', 'eslint', f'print({report!r})\n'))
+    options = [] if shell == 'sh' else ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File']
+    result = subprocess.run([program, *options, (HOOKS / f'eslint.{shell}').as_posix()], cwd=repo, env=env,
+                            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert ('PASS' in output) == passed, output
+    assert ('notlinted' in flat(output)) == bool(warned), output
+    for name in ('one.ts', 'two.ts'):
+        assert (f'/repo/{name}' in output) == (name in warned), output
+
+
 @pytest.mark.parametrize('name, sibling, message', [
     ('eslint', True, 'eslint.cmd'), ('eslint', False, 'Use the .cmd or .exe file'), ('eslint.js', False, 'Use the .cmd'),
     ('eslint.cmd', False, None), ('eslint.CMD', False, None), ('eslint.exe', False, None), ('eslint.ps1', False, None),
