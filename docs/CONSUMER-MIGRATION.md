@@ -372,10 +372,10 @@ file changes it.
 
 ### Semgrep hook parse errors are warnings
 
-Since 3.2.0. The local `semgrep-csharp` and `semgrep-typescript` hooks used to block on every error in
-Semgrep's report. `PartialParsing`, `Syntax error` and `Internal matching error` entries
-that name a file are now warnings, so a commit can pass although such a file was only
-partly scanned, or not at all. Findings and every other error still block.
+From version 3.2.0. In versions 3.0.0 to 3.1.7, the local `semgrep-csharp` and `semgrep-typescript` hooks
+block on every error in Semgrep's report. From 3.2.0, `PartialParsing`, `Syntax error` and
+`Internal matching error` entries that name a file are warnings, so a commit can pass although such a
+file was only partly scanned, or not at all. Findings and every other error still block.
 
 To keep blocking on these errors, pass `--strict` to both hooks (`args: [--strict]` in
 `.pre-commit-config.yaml`). The hook then reports only a tool error, and
