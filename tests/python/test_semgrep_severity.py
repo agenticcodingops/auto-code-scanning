@@ -26,6 +26,8 @@ BY_LEVEL[''] = set().union(*BY_LEVEL.values())
 STUB = '''
 import json, os, pathlib, sys
 arguments = sys.argv[1:]
+if '--disable-nosem' not in arguments:
+    sys.exit(9)
 report = json.loads(pathlib.Path(os.environ['STUB_REPORT']).read_text(encoding='utf-8'))
 results = report['runs'][0]['results']
 if '--severity' in arguments:
@@ -51,7 +53,7 @@ def hosted(tmp_path):
     work = tmp_path / 'work'
     work.mkdir()
 
-    def run(severity, report=None, **extra):
+    def run(severity, report=None, names=('Run Semgrep -> SARIF', 'Gate on findings'), **extra):
         source = tmp_path / 'source.sarif'
         source.write_text(json.dumps(report or json.loads((FIXTURE / 'report.sarif').read_text(encoding='utf-8'))),
                           encoding='utf-8')
@@ -59,7 +61,7 @@ def hosted(tmp_path):
                    STUB_REPORT=str(source), SG_CONFIG='p/typescript', SG_SEVERITY=severity,
                    SG_LANG='typescript', SCAN_DIRECTORY='.', PYTHONUTF8='1', **extra)
         exits, output = [], ''
-        for name in ('Run Semgrep -> SARIF', 'Gate on findings'):
+        for name in names:
             result = subprocess.run([bash, '-e', '-c', steps[name]['run']], cwd=work, env=env,
                                     capture_output=True, text=True, encoding='utf-8', timeout=120)
             exits.append(result.returncode)
@@ -94,6 +96,13 @@ def test_report_holds_every_rule_of_the_level(hosted, severity):
 def test_default_gate_fails_on_one_finding_of_any_error_severity(hosted, rule):
     exits, output, _ = hosted('ERROR', only(rule))
     assert exits == [0, 1], output
+
+
+def test_the_report_step_alone_writes_the_filtered_report(hosted):
+    """With fail-on-findings: false the gate step does not run, and the upload uses this report."""
+    exits, output, sarif = hosted('ERROR', names=('Run Semgrep -> SARIF',))
+    assert exits == [0], output
+    assert rules(sarif) == BY_LEVEL['ERROR']
 
 
 def test_default_gate_passes_with_only_lower_findings(hosted):
