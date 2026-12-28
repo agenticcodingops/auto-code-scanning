@@ -149,7 +149,10 @@ If a stricter tier stops people from working:
 The fix loop is optional and separate. An agent proposes a small fix on a pull request, and it can push code. Do not turn it on for a team until:
 
 - the team uses the standard or strict tier, and most commits pass;
-- the person responsible for security has approved the folders that the loop may and may not change;
+- the person responsible for security has approved both lists in `scan-config.yaml`: `allowlist_paths`, the folders that the loop may
+  change, and `gated_paths`, the sensitive paths that it must never change, such as `auth`, `payment`, `crypto`, `.github/`, `.claude/`
+  and `scripts/`. If the check of these paths cannot decide, it refuses the fix
+  ([Which files the loop may change](SECURITY-MODEL.md#which-files-the-loop-may-change));
 - the secrets exist as tokens for one repository only;
 - somebody looks after pull requests with the label `needs-human-review`;
 - the team has read [Security model](SECURITY-MODEL.md).

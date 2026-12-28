@@ -17,10 +17,14 @@ In the root of your repository, run the verifier from your copy of the platform,
 
 ```bash
 pwsh -NoProfile -File "$PLATFORM/scripts/verify-scanning.ps1" -HooksRunner lefthook -Tier starter
-python scripts/validate-scan-config.py
+STRICT=1 python scripts/validate-scan-config.py
 ```
 
-Both end with exit code 0, and the verifier shows no failed checks. In PowerShell, write `$Platform` in place of `$PLATFORM`.
+Both end with exit code 0, and the verifier shows no failed checks. Without `STRICT=1`, the second command only gives a warning and
+ends with 0 when the schema or a Python package is missing.
+
+In PowerShell, write `$Platform` in place of `$PLATFORM`, and `$env:STRICT = '1'; python scripts/validate-scan-config.py` for the
+second command.
 
 ## 2. Test a commit
 

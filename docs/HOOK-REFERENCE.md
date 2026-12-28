@@ -193,7 +193,8 @@ To run Snyk on GitHub too, see [Workflow inputs and outputs](REUSABLE-WORKFLOWS.
 
 These hooks run when they are in the file of your runner and matching files change.
 `languages.<name>.enabled` in `scan-config.yaml` does not turn them on or off. It chooses the languages that GitHub
-scans with Semgrep (`csharp`, `typescript`) and the C# part of a scan on demand, and it tells the set-up check what to look for.
+scans with Semgrep (`csharp`, `typescript`), unless your workflow file has its own `languages:` line. It also
+chooses the C# part of a scan on demand, and it tells the set-up check what to look for.
 
 ### semgrep-csharp
 

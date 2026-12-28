@@ -27,7 +27,7 @@ people can skip them. The scan on GitHub decides.
 | Setting | Who reads it | What it does |
 |---|---|---|
 | `global.local_hooks_enabled` | The local hooks | `false` pauses the local scans. The scan on GitHub and the fix loop go on. See [Pause the local checks](LOCAL-HOOKS-TOGGLE.md) |
-| `languages.<name>.enabled` | The scan on GitHub, the set-up check and the C# scan on demand | Chooses the languages for Semgrep on GitHub. It does not turn a local hook on or off |
+| `languages.<name>.enabled` | The scan on GitHub, the set-up check and the C# scan on demand | Chooses the languages for Semgrep on GitHub, unless the workflow file names them in its `languages` input. It does not turn a local hook on or off |
 | `languages.<name>.build` | The .NET, ESLint and Prettier hooks | Says where your project is. `solution` is relative to `working_dir` |
 | `ci.sarif.category_prefix` | The scan on GitHub | The first part of the names in code scanning |
 | `suppressions.file` | The scan on GitHub, `scan.py` and the check of that file | Where your exceptions file is |

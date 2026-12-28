@@ -272,7 +272,7 @@ To skip generated files, use
 `scan-config.yaml`. It works from version 3.2.0. With v3.1.7 or older it has no effect.
 
 If you have many old findings at once, do not write an entry for each one. Create a baseline, as
-[Old findings](SETUP-GUIDE.md#exceptions-and-old-findings) shows.
+[Exceptions and old findings](SETUP-GUIDE.md#exceptions-and-old-findings) shows.
 
 ## Next step
 

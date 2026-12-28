@@ -106,7 +106,9 @@ jobs:
 ```
 
 The workflow reads the languages from `scan-config.yaml`, runs Semgrep once for each language, and runs a secret scan. To
-name the languages in the workflow file instead, add `languages: csharp,typescript`.
+name the languages in the workflow file instead, add `languages: csharp,typescript`. The workflow then ignores
+`languages.<name>.enabled`, so a language that you leave out of this line is not scanned. If you turn on another language later,
+add it to this line too, or remove the line.
 
 - Pin the full commit SHA in place of the tag, as in [Choose and pin a version](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to).
 - If you copied this file from release 2.3.1 or earlier, it says `@v2.0.0`. Change that to the current release.

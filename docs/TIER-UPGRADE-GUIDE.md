@@ -72,7 +72,8 @@ review starts it only on a pull request with the `ai-autofix` label. A person ca
 
 Two other settings do not depend on the tier, but matter when you compare files:
 
-- `languages.<name>.enabled` decides which application languages GitHub scans (`csharp`, `typescript`). It does not stop the local hooks.
+- `languages.<name>.enabled` decides which application languages GitHub scans (`csharp`, `typescript`), unless your workflow file has its own
+  `languages:` line. It does not stop the local hooks.
 - `suppressions.file` names the exceptions file. Nothing reads the other keys under `suppressions`: who must approve and how long an exception lasts
   come from the `settings` part of the exceptions file itself.
 

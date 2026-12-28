@@ -486,7 +486,8 @@ then passes the same input to pre-commit's own push hook, which it keeps as
 `pre-commit install --hook-type pre-push`.
 
 If you add a language later, merge the change that turns it on before you add code in that language. The scan on
-GitHub reads the languages from the branch that you merge into.
+GitHub reads the languages from the branch that you merge into. If your workflow file has a `languages:` line, add the
+new language there too: that line replaces the choice in `scan-config.yaml`.
 
 ### Undo set-up before you commit
 
@@ -658,6 +659,9 @@ file, the two scans can cancel each other.
 
 1. If you had a workflow file before, run `git diff .github/workflows` to see what set-up changed. Put back your
    `cloud-provider`, your other settings and your pins.
+
+   Does your file for application code have a `languages:` line? Remove it, or name every language there that you use.
+   GitHub then follows this line and not `scan-config.yaml`, so it does not scan a language that is missing there.
 2. In each file, replace the release tag on the `uses:` line with the full SHA from step 3. In the Terraform file, set
    `scanning-repo-ref` to the same SHA. Change these lines and leave the rest as it is
    ([templates](../templates/workflows/)):
