@@ -1,13 +1,13 @@
 # Setup from a clean machine
 
 These commands follow the Bash quick start for macOS, Linux or Git Bash, and the repository gives separate PowerShell directions in the full guide ([quick start](../QUICK-START-5MIN.md), [setup guide](../SETUP-GUIDE.md)).
-The required floors are Git 2.0, Bash 4.4, Python 3.11, PowerShell 7, Lefthook 1.6 or pre-commit 3.2.0, and tool floors that vary by repository type ([setup guide](../SETUP-GUIDE.md#1-prerequisites)).
+The required floors are Git 2.0, Bash 4.4, Python 3.11, PowerShell 7, Lefthook 1.6 or pre-commit 3.2.0, and tool floors that vary by repository type ([setup guide](../SETUP-GUIDE.md#tool-versions)).
 Install Terraform to match the consumer's `required_version`, and install a supported Node.js LTS release when Lefthook or application hooks require it ([prerequisites](../PREREQUISITES.md#tools-by-repository-type)).
 **Not verified here:** operating-system package installation is not specified as one portable command, and this pack did not provision a separate clean machine ([prerequisites by OS](../PREREQUISITES.md#by-operating-system)).
 
 ## 1. Create the external Python environment
 
-The release docs pin PyYAML 6.0.3, jsonschema 4.26.0 and Checkov 3.4.5 ([setup guide](../SETUP-GUIDE.md#1-prerequisites)).
+The release docs pin PyYAML 6.0.3, jsonschema 4.26.0 and Checkov 3.4.5 ([setup guide](../SETUP-GUIDE.md#tool-versions)).
 
 ```bash
 python3 -m venv "$HOME/.venvs/auto-code-scanning"
@@ -15,8 +15,8 @@ python3 -m venv "$HOME/.venvs/auto-code-scanning"
 python -m pip install PyYAML==6.0.3 jsonschema==4.26.0 checkov==3.4.5
 ```
 
-Windows Git Bash uses `. "$HOME/.venvs/auto-code-scanning/Scripts/activate"` instead ([quick start](../QUICK-START-5MIN.md#1-install-the-prerequisites)).
-C#, TypeScript and JavaScript also need Semgrep in an environment of its own, and C# needs the .NET SDK; setup does not check either ([quick start](../QUICK-START-5MIN.md#1-install-the-prerequisites)).
+Windows Git Bash uses `. "$HOME/.venvs/auto-code-scanning/Scripts/activate"` instead ([quick start](../QUICK-START-5MIN.md#1-install-the-tools)).
+C#, TypeScript and JavaScript also need Semgrep in an environment of its own, and C# needs the .NET SDK; setup does not check either ([quick start](../QUICK-START-5MIN.md#1-install-the-tools)).
 
 ## 2. Check out the release and install locked scanners
 
@@ -36,7 +36,7 @@ export PATH="$HOME/.local-scanning-tools/bin:$PATH"
 
 ## 3. Create trusted external configuration
 
-By default, the TFLint, ESLint and Prettier hooks require configuration outside the consumer checkout ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
+By default, the TFLint, ESLint and Prettier hooks require configuration outside the consumer checkout ([quick start](../QUICK-START-5MIN.md#3-add-the-settings-files-for-the-tools)).
 
 ```bash
 TRUSTED="$HOME/.config/auto-code-scanning/aws"
@@ -46,7 +46,7 @@ export SCAN_TFLINT_CONFIG="$TRUSTED/tflint.hcl"
 export SCAN_TFLINT_PLUGIN_DIR="$TRUSTED/plugins"
 ```
 
-Lefthook needs Prettier and Node.js with npm, including in Terraform-only repositories. With pre-commit on a Terraform-only repository, skip the formatter block below and add `--hooks-runner pre-commit` to the setup command in step 4 ([prerequisites](../PREREQUISITES.md#tools-by-repository-type), [setup guide](../SETUP-GUIDE.md#5-install-local-hooks)).
+Lefthook needs Prettier and Node.js with npm, including in Terraform-only repositories. With pre-commit on a Terraform-only repository, skip the formatter block below and add `--hooks-runner pre-commit` to the setup command in step 4 ([prerequisites](../PREREQUISITES.md#tools-by-repository-type), [setup guide](../SETUP-GUIDE.md#4-add-the-settings-files-outside-your-repository)).
 
 ```bash
 FORMAT_TOOLS="$HOME/.config/auto-code-scanning/formatters"
@@ -58,13 +58,13 @@ export SCAN_PRETTIER_BIN="$FORMAT_TOOLS/node_modules/.bin/prettier"
 export SCAN_PRETTIER_CONFIG="$FORMAT_TOOLS/prettier.json"
 ```
 
-Windows Git Bash must use the `prettier.cmd` file for `SCAN_PRETTIER_BIN` ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
-Replace `aws` with `azure` or `gcp`; TypeScript also needs external ESLint 9 or later and `SCAN_ESLINT_BIN` plus `SCAN_ESLINT_CONFIG` ([quick start](../QUICK-START-5MIN.md#3-provide-the-trusted-external-configs)).
+Windows Git Bash must use the `prettier.cmd` file for `SCAN_PRETTIER_BIN` ([quick start](../QUICK-START-5MIN.md#3-add-the-settings-files-for-the-tools)).
+Replace `aws` with `azure` or `gcp`; TypeScript also needs external ESLint 9 or later and `SCAN_ESLINT_BIN` plus `SCAN_ESLINT_CONFIG` ([quick start](../QUICK-START-5MIN.md#3-add-the-settings-files-for-the-tools)).
 Persist these variables before using a new terminal, IDE or Git client ([setup guide](../SETUP-GUIDE.md#keep-the-settings-for-new-terminals-ides-and-git-clients)).
 
 ## 4. Run setup in the consumer repository
 
-The consumer must already be a Git repository, and setup overwrites its generated and vendored files without prompting ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
+The consumer must already be a Git repository, and setup overwrites its generated and vendored files without prompting ([quick start](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up)).
 
 ```bash
 # Application repository
@@ -81,11 +81,11 @@ required hooks, settings and revisions from the [starter template](../../templat
 into the existing file, then rerun the same setup command. The guide documents the
 preserved runner file and exact template requirements ([prepare the pre-commit file](../UPGRADING.md#3-prepare-the-pre-commit-file)).
 
-Success ends with `=== SETUP COMPLETE ===`; `SETUP COMPLETED WITH ERRORS` requires correction before adoption ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
-Merge the documented report paths into `.gitignore` and LF rules into `.gitattributes` ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
+Success ends with `=== SETUP COMPLETE ===`; `SETUP COMPLETED WITH ERRORS` requires correction before adoption ([quick start](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up)).
+Merge the documented report paths into `.gitignore` and LF rules into `.gitattributes` ([quick start](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up)).
 
 ## 5. Adopt in two reviewed changes
 
-First commit policy and vendored files without `.github/workflows`, then merge that pull request ([quick start](../QUICK-START-5MIN.md#5-make-the-first-scanned-commit)).
-Next replace every workflow release tag and `scanning-repo-ref` with `SCAN_SHA`, set the provider, add the callers in a second pull request, and require their successful checks ([quick start](../QUICK-START-5MIN.md#6-add-the-ci-scan)).
-**Not verified here:** this pack did not push those two pull requests into a separate consumer repository ([example adoption sequence](../../examples/terraform-repo/README.md#two-pull-requests-config-first-callers-second)).
+First commit policy and vendored files without `.github/workflows`, then merge that pull request ([quick start](../QUICK-START-5MIN.md#5-commit-the-settings-and-open-the-first-pull-request)).
+Next replace every workflow release tag and `scanning-repo-ref` with `SCAN_SHA`, set the provider, add the callers in a second pull request, and require their successful checks ([quick start](../QUICK-START-5MIN.md#6-add-the-workflow-files-in-a-second-pull-request)).
+**Not verified here:** this pack did not push those two pull requests into a separate consumer repository ([example adoption sequence](../../examples/terraform-repo/README.md#add-the-files-in-two-pull-requests)).

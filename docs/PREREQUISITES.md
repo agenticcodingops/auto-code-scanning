@@ -51,7 +51,7 @@ The supported versions are in one table, in [Complete set-up](SETUP-GUIDE.md#too
 Set-up does not check Semgrep, the .NET SDK, Prettier, ESLint or SQLFluff.
 It can end with `SETUP COMPLETE` while one of them is missing. The first commit with a
 matching file is then blocked. Check them yourself with
-[these commands](SETUP-GUIDE.md#check-the-tools-that-setup-does-not-check).
+[these commands](SETUP-GUIDE.md#check-the-tools-that-set-up-does-not-check).
 
 **Note 1.** The set-up check (`scripts/verify-scanning.ps1`)
 always looks for Trivy, the hook manager, Python and Git. It skips Terraform, TFLint,

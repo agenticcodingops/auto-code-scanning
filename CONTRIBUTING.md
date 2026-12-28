@@ -2,7 +2,7 @@
 
 Thank you for helping. This guide is for people who change auto-code-scanning itself.
 If you want to **use** it in your own repository, start with the
-[documentation index](docs/README.md) and the [5-minute quick start](docs/QUICK-START-5MIN.md)
+[documentation index](docs/README.md) and the [Add one file](README.md#start-here-add-one-file)
 instead.
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -15,13 +15,13 @@ Do not report security vulnerabilities in public issues or pull requests: see th
 - For a new feature or a behaviour change, open a feature request first so the design can be
   agreed before you write code.
 - Read the reference for the part you change: [hooks](docs/HOOK-REFERENCE.md),
-  [reusable workflows](docs/REUSABLE-WORKFLOWS.md) or the
+  [shared workflows](docs/REUSABLE-WORKFLOWS.md) or the
   [security model](docs/SECURITY-MODEL.md).
 
 ## Set up a contributor checkout
 
 Install Git, Python 3.11+, Bash 4.4+, PowerShell 7 and the scanners listed in
-[Getting started prerequisites](docs/SETUP-GUIDE.md#1-prerequisites). On Windows use Git
+[Complete set-up](docs/SETUP-GUIDE.md#tool-versions). On Windows use Git
 for Windows and Git Bash, not the WSL launcher named `bash`. On macOS run
 `brew install bash` and put `$(brew --prefix bash)/bin` first on PATH. On Linux use
 the supported packages for your distribution, including Python venv support and
@@ -93,7 +93,7 @@ export CHECKOV_PYTHON="$HOME/.venvs/acs-checkov/bin/python"
 The CI parity loop below uses this explicit interpreter. On Windows, Checkov's
 `.cmd` launcher selects Python from PATH, so adding its directory after the test
 environment is not enough. Use the module command above for contributor checks;
-consumer hooks use the active scanner environment from Getting started. Install
+consumer hooks use the active scanner environment from Complete set-up. Install
 Semgrep, .NET and Node tooling when you exercise their integration suites. The exact
 hosted dependency versions live in `.github/workflows/ci.yml`.
 

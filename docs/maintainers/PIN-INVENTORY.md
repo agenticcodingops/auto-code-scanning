@@ -1,7 +1,7 @@
 # Pin inventory (maintainers)
 
 This page is for maintainers of this repository. Adopters only need
-[version pinning](../VERSION-PINNING.md). It moved here from `VERSION-PINNING.md`.
+[Choose and pin a version](../VERSION-PINNING.md).
 
 The inventory below is a **dated snapshot**: any row may have drifted since it was
 taken. Trivy, TFLint, Checkov, Semgrep and Snyk rows were refreshed on 2026-11-19;
@@ -337,45 +337,45 @@ The audit also records `45a4248ad8d7522e6462255c94b3d228f43e1fb2`, while
 
 These are existing instructions, quoted without adding a new bump requirement.
 
-- **P1 — review action**, [.github/workflows/claude-code-review.yml](../../.github/workflows/claude-code-review.yml):
+- **P1: review action**, [.github/workflows/claude-code-review.yml](../../.github/workflows/claude-code-review.yml):
   “Re-measure before bumping this pin, and before loosening the guard step above: the
   plugin's `gh pr comment` grant is honoured on every CLI version measured, so the
   PR boundary rests on that guard, not on --allowedTools.” Maintainer lane.
-- **P2 — fix action**, [the deliberate bump procedure](SCANNER-MAINTENANCE.md#bump-the-claude-code-action-pin):
+- **P2: fix action**, [the deliberate bump procedure](SCANNER-MAINTENANCE.md#bump-the-claude-code-action-pin):
   “change it in every place that names it together, in the same commit”; “When you
   bump, check the `@anthropic-ai/claude-agent-sdk` version locked in that action
   release's `bun.lock`”; “It must be 1.0.93 or later.” That last floor refers to the
   bundled CLI. The procedure also requires strict validation of all four configs.
-- **P3 — Checkov**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
+- **P3: Checkov**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “choose the `checkov-action` tag whose `action.yml` names the Checkov image you
   want, and pin that tag's commit SHA.” The image
   `ghcr.io/bridgecrewio/checkov:3.4.5` is transitive through the action; it is not
   a container image literal in this repository's workflows.
-- **P4 — verified scanner downloads**, [download policy](../VERSION-PINNING.md#release-managed-references-and-verified-downloads):
+- **P4: verified scanner downloads**, [pins that release-please moves](SCANNER-MAINTENANCE.md#pins-that-release-please-moves):
   “Verify new hashes against the publisher's checksum source before updating this
   lock.” The [Trivy procedure](SCANNER-MAINTENANCE.md#bump-a-scanner) says
   “change `TRIVY_VERSION` and `TRIVY_SHA256` together on every `Install Trivy` step”
   and “the `trivy` entry in `scripts/scanner-downloads.json` in the same change”.
-- **P5 — TFLint and rulesets**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
+- **P5: TFLint and rulesets**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “change `tflint_version:`, and replace `checksums:` with the SHA-256 of
   `tflint_linux_amd64.zip` and `tflint_linux_arm64.zip` from that release's
   `checksums.txt`”; “change the `version` in every `configs/<cloud>/.tflint.hcl`
   that uses the plugin.” The workflow also says “exact pin; bump deliberately”.
-- **P6 — Semgrep image**, [.github/workflows/semgrep.yml](../../.github/workflows/semgrep.yml):
+- **P6: Semgrep image**, [.github/workflows/semgrep.yml](../../.github/workflows/semgrep.yml):
   “Dependabot does not update a workflow's container image, so renew the digest
   deliberately.” The comment records “semgrep 1.184.0, resolved 2026-11-09.”
-- **P7 — Python environments**, [Getting started](../SETUP-GUIDE.md):
+- **P7: Python environments**, [Getting started](../SETUP-GUIDE.md):
   “If choosing pre-commit instead, keep it in a separate external environment: its
   virtualenv dependency can require a newer `packaging` package than Checkov accepts.”
-- **P8 — Snyk**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
+- **P8: Snyk**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “change the version in `npm install -g snyk@<version>`”; “update the table”.
   [Version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes “npm still resolves that package's own dependencies at run time”.
-- **P9 — hook runtime floors**, [Hook reference](../HOOK-REFERENCE.md):
+- **P9: hook runtime floors**, [Hook reference](../HOOK-REFERENCE.md):
   “Shell hooks require **Bash 4.4 or later**”; “Local hooks require **Python 3.11 or
   newer**, with PyYAML and jsonschema available”. These describe compatibility,
   rather than an exact installed runtime.
 
-- **P10 — Bun**, [.github/workflows/autonomous-fix.yml](../../.github/workflows/autonomous-fix.yml):
+- **P10: Bun**, [.github/workflows/autonomous-fix.yml](../../.github/workflows/autonomous-fix.yml):
   “The agent action would otherwise restore its Bun binary from the Actions cache,
   which a job running the PR's code can write to. Download the release the action
   pins and check it against a recorded SHA-256 instead.” Maintainer runtime lane.

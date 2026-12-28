@@ -46,9 +46,8 @@ place that names it together, in the same commit, then re-pin consumers to the n
    `scan-config.yaml`, the three files under `templates/scan-config/`, both example
    configs and `FIX-LOOP.md`.
 3. Run `git grep -n -e <old-sha> -e <old-version>` and update every hit except history
-   (`CHANGELOG.md`, `MIGRATION-ANALYSIS.md`, `ROADMAP.md`). Today that also covers
-   `VERSION-PINNING.md`, `FIX-LOOP.md`, `consumer-repo-setup-guide.md`, `ADOPTION-PLAYBOOK.md`,
-   `AI-AGENT-GUIDE.md`, `SECURITY-MODEL.md` and `TESTING-GUIDE-CONSUMING-REPO.md`.
+   (`CHANGELOG.md`, `MIGRATION-ANALYSIS.md`, `ROADMAP.md`). In the documentation, that
+   is today `FIX-LOOP.md`, `SECURITY-MODEL.md` and `maintainers/PIN-INVENTORY.md`.
 4. With `pyyaml` and `jsonschema` installed, run
    `STRICT=1 python scripts/validate-scan-config.py <file>` on `scan-config.yaml` and on
    each file in `templates/scan-config/`. Each must print `VALID`. This rejects a non-SHA
