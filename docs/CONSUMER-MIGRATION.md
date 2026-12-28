@@ -87,7 +87,7 @@ This is what set-up does, in this order:
    `render-scan-config.py`, `scan.py`, `safe_io.py`, `scan_policy.py`, `scan_reports.py`, `validate-suppressions.py`,
    `create-baseline.ps1` and `finalize_baseline.py`.
 3. It replaces `lefthook.yml` and runs `lefthook install`. With pre-commit, it writes `.pre-commit-config.yaml` if there is none, runs `pre-commit install`, and
-   installs its own push hook, which scans every branch that you push.
+   installs its own push hook, which scans every branch and tag that you push.
 4. It replaces the four scan hooks in `.claude/hooks/`, and keeps an existing `.claude/settings.json`.
 5. It replaces `code-security-scan.yml`, `terraform-scan.yml` (only for Terraform) and `autonomous-fix.yml` (only with the fix loop) in `.github/workflows/`.
 6. With the fix loop, it creates the labels and looks for the secrets. It does not see secrets of your organisation.
@@ -295,7 +295,7 @@ Then change your runner:
 - Lefthook: replace the `pre-push` block with the one in `templates/lefthook/lefthook.yml`. It is one command with `use_stdin: true` and without a `glob`. In `--hooks`, name the push hooks
   that you use.
 - pre-commit: install its push hook, and then run `python hooks/pre-push.py --install-pre-commit` in the root of the repository. The current set-up does this itself; the old
-  `setup-scanning` scripts do not. This hook runs all push scanners of the platform for every branch in the push, and then gives the same input to pre-commit for your other hooks. Run the command again if
+  `setup-scanning` scripts do not. This hook runs all push scanners of the platform for every branch and tag in the push, and then gives the same input to pre-commit for your other hooks. Run the command again if
   something replaces the push hook. It needs Python and PyYAML. It knows the entries with the address of the platform, and local entries that call the copied
   `hooks/dispatcher.sh`. Your other hooks and your `SKIP` settings still work.
 

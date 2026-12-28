@@ -139,7 +139,7 @@ Put the TFLint settings outside your repository and set both variables, as in [T
 
 A push passes without a scan, or the check of set-up reports `pre-commit pre-push hook NOT installed`.
 
-Set-up writes a script of its own to `.git/hooks/pre-push`. It scans every branch in the push, and then starts the hook of pre-commit, which it saved as `.git/hooks/pre-push.pre-commit`. If someone runs
+Set-up writes a script of its own to `.git/hooks/pre-push`. It scans every branch and tag in the push, and then starts the hook of pre-commit, which it saved as `.git/hooks/pre-push.pre-commit`. If someone runs
 `pre-commit install --hook-type pre-push`, the script is replaced by a hook that does not scan what you push.
 
 In the root of your repository, install the script again:

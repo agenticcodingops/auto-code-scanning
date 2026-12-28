@@ -168,7 +168,7 @@ python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provi
 - Do not add `--force`. It replaces your `scan-config.yaml`, and it does not replace an existing `.pre-commit-config.yaml`.
 
 The last lines contain `=== SETUP COMPLETE ===`. Set-up also installs its own push hook, `.git/hooks/pre-push`, which scans every
-branch that you push.
+branch and tag that you push.
 
 ## 4. Put your own lines back
 
