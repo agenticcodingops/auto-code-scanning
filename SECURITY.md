@@ -9,8 +9,8 @@ Security fixes are released for the latest minor release line only.
 
 | Version | Supported |
 | --- | --- |
-| 3.2.x | Yes |
-| 3.1.x and older | No |
+| The minor release line of the [latest release](https://github.com/agenticcodingops/auto-code-scanning/releases/latest) | Yes |
+| Every older line | No |
 
 Fixes ship as a new patch release. Upgrade to it as described in
 [Upgrade to a newer release](docs/UPGRADING.md).
