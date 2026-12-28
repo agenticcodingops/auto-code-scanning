@@ -1,172 +1,88 @@
-# Severity Normalization Mapping
+# Severity levels
 
-How each scanner's severity is turned into one of four levels. The 5 core tools (Trivy, Checkov, tflint, Gitleaks, Snyk) are used by hooks; Snyk is optional and requires a license. PSScriptAnalyzer, ShellCheck and hadolint are mapped only by the local PowerShell aggregator (`scripts/aggregate-scan-results.ps1`); no hook runs them yet.
+Every scanner has its own words for how serious a finding is. The platform turns them into four levels: CRITICAL, HIGH, MEDIUM and LOW. This page
+shows what each level blocks, and how the words of each tool are changed.
 
-The Python entry points share `scripts/scan_reports.py`. PowerShell aggregation, baseline creation and hook summaries use the same table, with the compatibility exceptions below.
+## What blocks
+<a id="blocking-thresholds"></a>
 
-| Where | Used by | Tools covered |
-|---|---|---|
-| `scripts/aggregate_scan.py` | CI: the aggregate step of `reusable-scan.yml` | Trivy (IaC and secrets), Checkov, tflint, Snyk |
-| `scripts/scan.py` | Local on-demand scans and AI agents | Trivy, Checkov, Snyk |
-| `scripts/aggregate-scan-results.ps1` | Local PowerShell aggregation | All tools on this page |
+| Where | What blocks |
+|---------|-----------|
+| Commit: starter, with pre-commit | Every Trivy secret finding |
+| Commit: Lefthook, or standard and strict with pre-commit | Every secret finding from Trivy or Gitleaks, and CRITICAL Trivy findings in Terraform. With Lefthook, every Semgrep finding too |
+| Push: Lefthook | Every failed Checkov check and every TFLint finding |
+| Push: standard, with pre-commit | Every TFLint finding |
+| Push: strict, with pre-commit | Every Trivy finding in Terraform, CRITICAL and HIGH Checkov findings, and every TFLint finding |
+| Terraform scan on GitHub, every tier | CRITICAL and HIGH findings, unless an exception or the baseline covers them |
+| Application code scan on GitHub, every tier | Semgrep findings of level `ERROR` (you can change this with `severity`), and CRITICAL and HIGH secrets |
 
-## Normalized Levels
+A Checkov finding without a severity counts as HIGH. This table is about security scanners. Hooks for formatting, files and builds have their own rules: see
+[Local checks, one by one](HOOK-REFERENCE.md).
 
-All tools map to four levels: **CRITICAL**, **HIGH**, **MEDIUM**, **LOW**
+## How each tool is mapped
 
-## Tool Mappings
-
-### Trivy
-
-| Source Value | Normalized |
-|-------------|------------|
-| CRITICAL | CRITICAL |
-| HIGH | HIGH |
-| MEDIUM | MEDIUM |
-| LOW | LOW |
-| UNKNOWN | LOW |
-
-Trivy provides native four-level severity. `UNKNOWN` maps to LOW in every reporting path. CI, `scan.py` and baseline scanner validation still reject absent, null, empty, lowercase and other invalid Trivy values. The local aggregator and hook summaries retain their permissive LOW fallback.
-
-### Checkov
-
-| Source Value | Normalized |
-|-------------|------------|
-| CRITICAL | CRITICAL |
-| HIGH | HIGH |
-| MEDIUM | MEDIUM |
-| LOW | LOW |
-| (missing, null or empty) | HIGH |
-| Any other string, including INFO and NONE | MEDIUM |
-
-Checkov 3.0+ provides native severity levels that map directly. Many Checkov checks carry no severity unless a Prisma Cloud API key is configured. The CI aggregator and `scan.py` treat a missing severity as HIGH, so missing metadata cannot weaken the gate. Unrecognized Checkov strings map to MEDIUM. Hook summary lines and the threshold of the `checkov-strict` push hook also count a missing severity as HIGH.
-
-### tflint
-
-| Source Value | Normalized |
-|-------------|------------|
-| error | HIGH |
-| warning | MEDIUM |
-| info, notice | LOW |
-| Missing or other value | MEDIUM |
-
-tflint uses a 3-level system. No tflint finding maps to CRITICAL since tflint focuses on linting rather than security vulnerabilities.
-
-### Gitleaks
-
-| Source Value | Normalized |
-|-------------|------------|
-| (all secrets) | HIGH |
-
-Gitleaks does not provide severity levels. The PowerShell aggregator normalizes all Gitleaks findings to HIGH because leaked credentials are a significant security risk. The local `gitleaks` hook blocks on any finding, and the reusable CI workflows scan for secrets with Trivy rather than Gitleaks.
-
-### Snyk
-
-| Source Value | Normalized |
-|-------------|------------|
-| critical | CRITICAL |
-| high | HIGH |
-| medium | MEDIUM |
-| low | LOW |
-
-Snyk IaC provides native four-level severity (lowercase). CI and `scan.py` retain validation that rejects invalid or absent values. Hook summaries and the local aggregator count absent or unknown values as MEDIUM. Snyk is optional and requires a license.
-
-### PSScriptAnalyzer
-
-| Source Value | Normalized |
-|-------------|------------|
-| Error | HIGH |
-| Warning | MEDIUM |
-| Information | LOW |
-
-PSScriptAnalyzer is used for PowerShell script quality. No finding maps to CRITICAL.
-
-### ShellCheck
-
-| Source Value | Normalized |
-|-------------|------------|
-| error | HIGH |
-| warning | MEDIUM |
-| info | LOW |
-| style | LOW |
-
-ShellCheck is used for shell script quality. Both `info` and `style` map to LOW.
-
-### hadolint
-
-| Source Value | Normalized |
-|-------------|------------|
-| error | HIGH |
-| warning | MEDIUM |
-| info | LOW |
-| style | LOW |
-
-hadolint is used for Dockerfile quality. Same mapping pattern as ShellCheck.
-
-## Summary Table
+The hooks and workflows use Trivy, Checkov, TFLint, Gitleaks and Snyk. Snyk is optional and needs a licence. PSScriptAnalyzer, ShellCheck and hadolint are used only by the
+local result collector, `scripts/aggregate-scan-results.ps1`. No hook runs them.
 
 | Tool | CRITICAL | HIGH | MEDIUM | LOW |
 |------|----------|------|--------|-----|
-| **Trivy** | CRITICAL | HIGH | MEDIUM | LOW, UNKNOWN |
-| **Checkov** | CRITICAL | HIGH, missing/null/empty | MEDIUM, other strings | LOW |
-| **tflint** | -- | error | warning, missing/other | info, notice |
-| **Gitleaks** | -- | (all secrets) | -- | -- |
-| **Snyk** | critical | high | medium | low |
-| **PSScriptAnalyzer** | -- | Error | Warning | Information |
-| **ShellCheck** | -- | error | warning | info, style |
-| **hadolint** | -- | error | warning | info, style |
+| Trivy | `CRITICAL` | `HIGH` | `MEDIUM` | `LOW`, `UNKNOWN` |
+| Checkov | `CRITICAL` | `HIGH`, or no value | `MEDIUM`, or any other text, such as `INFO` or `NONE` | `LOW` |
+| TFLint | none | `error` | `warning`, no value or any other value | `info`, `notice` |
+| Gitleaks | none | every secret | none | none |
+| Snyk | `critical` | `high` | `medium` | `low` |
+| PSScriptAnalyzer | none | `Error` | `Warning` | `Information` |
+| ShellCheck | none | `error` | `warning` | `info`, `style` |
+| hadolint | none | `error` | `warning` | `info`, `style` |
 
-## Blocking Thresholds
+### Trivy
 
-Different contexts block at different severity levels:
+The scan on GitHub, `scan.py` and the baseline script refuse a report whose severity is missing, empty, in lower case or not one of the five words
+above. The local result collector and the summary of a hook count such a finding as LOW.
 
-| Context | Blocks On | Rationale |
-|---------|-----------|-----------|
-| Commit (starter with pre-commit) | Any Trivy secret finding, at any severity | Minimal friction, catch leaked secrets |
-| Commit (Lefthook, or standard and strict with pre-commit) | Any Trivy or Gitleaks secret finding; CRITICAL Trivy IaC findings; with Lefthook, any Semgrep finding | Catch the worst issues early |
-| Push (Lefthook) | Any failed Checkov check; any TFLint issue | Broader coverage at push time |
-| Push (standard with pre-commit) | Any TFLint issue | Broader coverage at push time |
-| Push (strict with pre-commit) | Any Trivy IaC finding; CRITICAL and HIGH Checkov findings (one with no severity counts as HIGH); any TFLint issue | Strict enforcement for mature teams |
-| Terraform CI workflow | CRITICAL and HIGH findings left after suppressions and the baseline | One gate for every tier |
-| Application CI workflow | Semgrep `ERROR` findings (the default `severity` input); CRITICAL and HIGH Trivy secret findings | One gate for every tier |
+### Checkov
 
-This table covers the security scanners. Formatting, file hygiene and build hooks block on their own rules.
+Many Checkov findings have no severity, unless you use an API key for Prisma Cloud. The platform counts them as HIGH, so that missing data cannot let a finding pass.
+The hook `checkov-strict` and the summaries of the hooks do the same.
 
-## Cross-Tool Deduplication
+### TFLint
 
-The PowerShell aggregator merges findings that share the same file, resource and category. The CI aggregator does not merge findings across tools. When findings are merged, severity is resolved as follows:
-1. Each tool's native severity is normalized using the mappings above
-2. The **highest** normalized severity across tools is used for the merged finding
-3. The original tool-specific severity is preserved in the `original_severity` field
+TFLint checks for mistakes more than for security problems, so nothing from it is CRITICAL.
 
-Example: If Trivy reports a finding as HIGH and Checkov reports the same finding as CRITICAL, the merged finding severity is CRITICAL.
+### Gitleaks
 
-## Implementation reference
+Gitleaks has no severity. The local result collector counts every secret as HIGH, and the `gitleaks` hook blocks on every one. The workflows on GitHub look for secrets with
+Trivy, not with Gitleaks.
 
-The scripts that normalise severities are listed in
-[severity implementation](maintainers/SEVERITY-IMPLEMENTATION.md). If this page and the code
-disagree, the code wins: please open an issue.
+### Snyk
 
-## Compatibility exceptions
+The scan on GitHub and `scan.py` refuse a report without a valid severity. The summary of a hook and the local result collector count such a finding as MEDIUM.
 
-Letter case and non-text severities are handled slightly differently in each script. This
-matters only if you change those scripts or feed them your own reports: see
-[severity implementation](maintainers/SEVERITY-IMPLEMENTATION.md).
+## Which script does the work
 
-## Upgrade
+| Script | Used by | Tools |
+|---|---|---|
+| `scripts/aggregate_scan.py` | The Terraform scan on GitHub | Trivy, Checkov, TFLint, Snyk |
+| `scripts/scan.py` | A scan that you start yourself, and coding agents | Trivy, Checkov, Snyk |
+| `scripts/aggregate-scan-results.ps1` | The local result collector | Every tool on this page |
 
-Labels and `by_severity` counts change once when you upgrade from a release before 3.1.4: Checkov missing values
-are HIGH, unrecognized strings are MEDIUM, Trivy UNKNOWN is LOW, and TFLint info
-is LOW. Scripts that read `by_severity` may see different numbers. Re-vendor
-`scan.py` and `scan_reports.py` together, and upgrade the shared hook libraries
-with their wrappers. Baseline and suppression identities remain unchanged.
+The two Python scripts share `scripts/scan_reports.py`. The scripts treat upper and lower case, and values that are not text, in slightly different ways. This matters only if you change the scripts or give them
+reports of your own: see [severity implementation](maintainers/SEVERITY-IMPLEMENTATION.md). If this page and the code disagree, the code is right: please open an issue.
 
-The PowerShell aggregator's `total_findings` is corrected when there is exactly one
-finding: it used to report that finding's field count (for example 18) and now
-reports 1, and `findings` is always an array. Scripts that read either may need
-adjusting.
+## When two tools find the same problem
+<a id="cross-tool-deduplication"></a>
 
-`aggregate-scan-results.ps1` and `create-baseline.ps1` need `hooks/lib/common.ps1`
-from the same release. They stop with an error if it is older, so re-vendor them
-together. Re-vendor `hooks/` as a whole directory: a new hook beside an older
-`hooks/lib` still blocks on findings, but its counts are wrong.
+The local result collector joins findings with the same file, resource and category. The joined finding gets the highest level. For example, HIGH from Trivy and CRITICAL from Checkov become CRITICAL. The field
+`original_severity` keeps the word of the tool. The scan on GitHub does not join findings of different tools.
+
+## If you upgrade from an older release
+<a id="upgrade"></a>
+
+If your release is older than 3.1.4, the levels and the counts in `by_severity` change once:
+
+- A Checkov finding without a severity is HIGH, and one with an unknown text is MEDIUM. Trivy `UNKNOWN` and TFLint `info` are LOW. If a script of yours reads `by_severity`, it can see other numbers.
+- `total_findings` from the local result collector is now 1 when there is exactly one finding. Before, it was the number of fields of that finding, for example 18. `findings` is now always a list.
+- Copy `scan.py` and `scan_reports.py` together. Copy `aggregate-scan-results.ps1` and `create-baseline.ps1` with `hooks/lib/common.ps1` from the same release: they stop with an error if it is older.
+- Copy `hooks/` as a complete folder. A new hook with an older `hooks/lib` still blocks on findings, but its counts are wrong.
+
+The fingerprints in your exceptions and baseline do not change.
