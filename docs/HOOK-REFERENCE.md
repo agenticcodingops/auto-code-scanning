@@ -348,9 +348,10 @@ Checks staged `.sql` files with `sqlfluff lint`. Any issue blocks. An error of t
 | `1` | Findings, or the hook could not prepare the scan: wrong input from Git, wrong settings, a file type that is not safe, or a missing policy file | Stops |
 | `2` or higher from a scanner | The tool failed or could not read a file. At push, the hook turns this into `1` | Stops |
 
-An unfinished scan also stops the commit or the push. There are two exceptions. `trivy-secrets`
+An unfinished scan also stops the commit or the push. There are exceptions. `trivy-secrets`
 gives a warning and skips a staged file that it cannot copy, so the commit can pass without a check of that file. From version 3.2.0, some
-errors of Semgrep in a file are [only warnings](#semgrep-warnings) too. `SCAN_ALLOW_TOOL_ERRORS=1` turns some failures of local tools into warnings, where the hook
+errors of Semgrep in a file are [only warnings](#semgrep-warnings) too. The hooks [`eslint`](#eslint) and [`prettier`](#prettier) can skip
+files with a warning. `SCAN_ALLOW_TOOL_ERRORS=1` turns some failures of local tools into warnings, where the hook
 allows it. It never skips the input from Git, the form of the settings, the safety of the files or the required policy. It
 has no effect on GitHub.
 

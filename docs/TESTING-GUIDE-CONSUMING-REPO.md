@@ -45,7 +45,9 @@ see [the secret scanner evaluation](../archive/SECRET-SCANNER-EVALUATION.md).
 
 ## 3. Test a scan on demand
 
-For Terraform, first add a finding on purpose: the first example in [Work with the checks every day](DEVELOPER-WORKFLOW.md#fix-the-finding).
+This part is for Terraform. For application code, go to [part 5](#5-test-application-code).
+
+First add a finding on purpose: the first example in [Work with the checks every day](DEVELOPER-WORKFLOW.md#fix-the-finding).
 You need not stage it. Then run:
 
 ```bash
