@@ -310,7 +310,8 @@ you already have an ignore file there. The trusted formatter runs from this exte
 directory, so a consumer's own `.prettierignore` does not supply this protection.
 
 On Windows, `SCAN_PRETTIER_BIN` and `SCAN_ESLINT_BIN` must end in `.cmd`, also in Git Bash.
-Without it, the hook reports `PASS` without checking the file.
+Without it, the hook stops with an error from version 3.2.0. In version 3.1.7 and earlier it
+reports `PASS` without checking the file, so an ESLint error does not block the commit.
 
 **ESLint, for TypeScript or JavaScript.** This config starts with the recommended rules; add
 your team's reviewed rules and plugins to it. PowerShell:

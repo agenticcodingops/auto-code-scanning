@@ -128,8 +128,9 @@ export SCAN_ESLINT_CONFIG="$LINT_TOOLS/eslint.config.mjs"
 [ -f "$SCAN_ESLINT_BIN.cmd" ] && SCAN_ESLINT_BIN="$SCAN_ESLINT_BIN.cmd"   # Windows
 ```
 
-On Windows, keep the `.cmd` ending. Without it, the two hooks report `PASS` without
-checking the file, so an ESLint error does not block the commit.
+On Windows, keep the `.cmd` ending. Without it, the two hooks stop with an error from version
+3.2.0. In version 3.1.7 and earlier they report `PASS` without checking the file, so an ESLint
+error does not block the commit.
 
 These settings last only for this terminal. Before you commit from an IDE or a new
 terminal, make them permanent:

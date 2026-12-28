@@ -251,7 +251,7 @@ The dispatcher sets these environment variables for hook scripts:
   - All required fields present per entry
   - `expires_date` is valid ISO date and within 180-day maximum
   - `approved_by` present when severity is HIGH or CRITICAL
-  - `rule_id` format matches expected pattern for declared tool (for example AVD-* or a lowercase secret rule ID for Trivy, CKV_* or CKV2_* for Checkov)
+  - `rule_id` format matches expected pattern for declared tool (for example `AVD-*`, a lowercase secret rule ID or, from version 3.2.0, `AWS-0107` for Trivy; `CKV_*` or `CKV2_*` for Checkov)
   - No duplicate `(rule_id, tool, fingerprint)` entries
 - **Expiry behavior**: This hook does not report expired entries. `python scripts/validate-suppressions.py --ci` and the Terraform CI workflow reject them
 
@@ -475,6 +475,8 @@ Hosted scans do not read `semgrep_hook_exclude`; use `.semgrepignore` there.
   existing directory written differently (for example `./web`, blank or in another
   letter case), a warning says when nothing under it was selected, and the exit code
   stays 0. Write `web`, or `.` for the repository root.
+- **Files that were not linted** (from version 3.2.0): a warning names staged files that no part
+  of the ESLint configuration covers. They do not block the commit.
 - **Upgrade note**: Earlier releases exited 0 for a missing `working_dir` and for a
   missing runner in trusted-repository mode. Check both before upgrading.
 - **Behavior**: Auto-fixes in place. Remaining errors -> exit 1 (re-stage and
