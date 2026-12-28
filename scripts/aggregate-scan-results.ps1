@@ -176,7 +176,7 @@ function Get-RemediationUrl {
             }
         }
         "trivy" {
-            if ($RuleId -and $RuleId -match "^AVD-") {
+            if ($RuleId -and $RuleId -cmatch '^(?:AVD-)?[A-Z]+-\d+$') {
                 return "https://avd.aquasec.com/misconfig/$($RuleId.ToLower())"
             }
         }

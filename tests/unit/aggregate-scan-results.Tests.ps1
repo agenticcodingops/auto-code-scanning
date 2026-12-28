@@ -12,6 +12,10 @@ BeforeAll {
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-NormalizedSeverity'
     }, $true)
     . ([scriptblock]::Create($mapping.Extent.Text))
+    $remediation = $ast.Find({ param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-RemediationUrl'
+    }, $true)
+    . ([scriptblock]::Create($remediation.Extent.Text))
 }
 
 Describe "aggregate-scan-results.ps1" {
@@ -94,6 +98,16 @@ Describe "aggregate-scan-results.ps1" {
     }
 
     Describe "Remediation URLs" {
+
+        It "Links Trivy rule <Id>" -ForEach @(
+            @{ Id = 'AWS-0107'; Url = 'https://avd.aquasec.com/misconfig/aws-0107' }
+            @{ Id = 'KSV-0014'; Url = 'https://avd.aquasec.com/misconfig/ksv-0014' }
+            @{ Id = 'AVD-AWS-0107'; Url = 'https://avd.aquasec.com/misconfig/avd-aws-0107' }
+            @{ Id = 'aws-access-key-id'; Url = $null }
+            @{ Id = ''; Url = $null }
+        ) {
+            Get-RemediationUrl 'trivy' $Id | Should -Be $Url
+        }
 
         It "Should define Get-RemediationUrl function" {
             $ScriptContent | Should -Match "function Get-RemediationUrl"
