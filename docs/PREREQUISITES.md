@@ -12,37 +12,44 @@ Install every tool **outside** the repository you are protecting. The hooks refu
 tool or Python environment that lives inside the checkout, even with
 `SCAN_ALLOW_TOOL_ERRORS=1`.
 
-The versions below are for release `v3.1.6`. [Getting started](SETUP-GUIDE.md#1-prerequisites)
-is the source of truth for floors and exact pins; if the two pages disagree, follow
-Getting started and report the difference.
+This page says which tools you need and why. The supported versions are in one table:
+[Getting started, step 1](SETUP-GUIDE.md#1-prerequisites).
+
+Only the pull request check in GitHub? Then you need none of these: see
+[add one file](../README.md#start-here-add-one-file).
 
 ## Tools every repository needs
 
-| Tool | Version | Why |
-|---|---|---|
-| Git | 2.0 or later | Repository, index and hooks. |
-| Bash | 4.4 or later | The hook dispatcher (`hooks/dispatcher.sh`) and shell hooks. On Windows use Git Bash, not the WSL `bash` launcher. On macOS the system `/bin/bash` is too old: install one with Homebrew. |
-| Python | 3.11 or later, with PyYAML 6.0.3 and jsonschema 4.26.0 | Setup, config validation, and the snapshots the hooks scan. Keep it in a virtual environment outside the repository. |
-| PowerShell (`pwsh`) | 7 or later | Setup runs `scripts/verify-scanning.ps1` on every OS. Without `pwsh`, the Python setup skips that check and can still print `SETUP COMPLETE`. On Windows the dispatcher also runs the PowerShell version of each hook. |
-| Trivy | 0.76.2 (installed by `scripts/install-scanner.py`; floor 0.48.0) | The `trivy-secrets` hook runs on every commit in every tier and runner. |
-| Gitleaks | 8.30.1 (installed by `scripts/install-scanner.py`) | Lefthook runs `gitleaks` on every commit. With pre-commit, the standard and strict templates run it. |
-| Lefthook **or** pre-commit | Lefthook 1.6.0 or later (`min_version` in `templates/lefthook/lefthook.yml`); pre-commit 4.7.0 (floor 3.2.0) | Runs the hooks. Install pre-commit in its own virtual environment, separate from the scanner environment: its `virtualenv` dependency can need a newer `packaging` than Checkov accepts. |
+| Tool | Why |
+|---|---|
+| Git | Repository, index and hooks. |
+| Bash | The hook dispatcher (`hooks/dispatcher.sh`) and shell hooks. On Windows use Git Bash, not the WSL `bash` launcher. On macOS the system `/bin/bash` is too old: install one with Homebrew. |
+| Python, with PyYAML and jsonschema | Setup, config validation, and the snapshots the hooks scan. Keep it in a virtual environment outside the repository. |
+| PowerShell (`pwsh`) | Setup runs `scripts/verify-scanning.ps1` on every OS. Without `pwsh`, the Python setup skips that check and can still print `SETUP COMPLETE`. On Windows the dispatcher also runs the PowerShell version of each hook. |
+| Trivy | Installed by `scripts/install-scanner.py`. The `trivy-secrets` hook runs on every commit in every tier and runner. |
+| Gitleaks | Installed by `scripts/install-scanner.py`. Lefthook runs `gitleaks` on every commit. With pre-commit, the standard and strict templates run it. |
+| Lefthook **or** pre-commit | Runs the hooks. Install pre-commit in its own virtual environment, separate from the scanner environment: its `virtualenv` dependency can need a newer `packaging` than Checkov accepts. |
 
 ## Tools by repository type
 
-| Tool | Version | Terraform only | App only | Both | Why |
-|---|---|---|---|---|---|
-| Terraform CLI | Your project's `required_version` | Yes | No, see note 1 | Yes | Formatting and validation hooks; the setup verifier checks it. |
-| TFLint | 0.66.0 (installed by `scripts/install-scanner.py`; floor 0.50.0) | Yes | No, see note 1 | Yes | Push-time lint. Needs a trusted config outside the repository (`SCAN_TFLINT_CONFIG`, `SCAN_TFLINT_PLUGIN_DIR`). |
-| Checkov | 3.4.5 (floor 3.0.0), in the scanner virtual environment | Yes | No, see note 1 | Yes | Push-time policy scan; the setup verifier checks it. |
-| terraform-docs | 0.12.0 or later | pre-commit strict, aws, azure and gcp templates only | No | Same as Terraform only | The `terraform_docs` hook in those templates. Lefthook does not use it. |
-| Semgrep | 1.60 or later (CI uses 1.184.0) | No | Yes | Yes | Lefthook runs `semgrep-csharp` on staged `.cs` files and `semgrep-typescript` on staged TS/JS files. |
-| .NET SDK | 8 or later, or your project's SDK | No | C# only | C# only | Lefthook runs `dotnet-format` on staged `.cs`/`.csproj` files and `dotnet-build` at push. |
-| Node.js and npm | A supported LTS release | Lefthook only, see note 2 | Lefthook | Lefthook | Installs Prettier and ESLint outside the repository. |
-| Prettier | 3.6.2, outside the repository | Lefthook only, see note 2 | Lefthook | Lefthook | Lefthook formats staged TS/JS, JSON, CSS, SCSS and Markdown. Set `SCAN_PRETTIER_BIN` and `SCAN_PRETTIER_CONFIG`. |
-| ESLint | 9 or later, outside the repository | No | TypeScript with Lefthook | TypeScript with Lefthook | Lefthook lints staged TS/JS. Set `SCAN_ESLINT_BIN` and `SCAN_ESLINT_CONFIG`. |
-| SQLFluff | 3 or later | Only if you commit `.sql` files with Lefthook | Same | Same | Lefthook runs `sqlfluff` on staged `.sql` files. |
-| GitHub CLI (`gh`) | A current release | Optional | Optional | Optional | Only for the optional fix loop: setup uses it to create labels and to check that secrets exist. |
+| Tool | Terraform only | App only | Both | Why |
+|---|---|---|---|---|
+| Terraform CLI | Yes | No, see note 1 | Yes | Formatting and validation hooks; the setup verifier checks it. |
+| TFLint | Yes | No, see note 1 | Yes | Push-time lint. Installed by `scripts/install-scanner.py`. Needs a trusted config outside the repository (`SCAN_TFLINT_CONFIG`, `SCAN_TFLINT_PLUGIN_DIR`). |
+| Checkov | Yes | No, see note 1 | Yes | Push-time policy scan; the setup verifier checks it. Install it in the scanner virtual environment. |
+| terraform-docs | pre-commit strict, aws, azure and gcp templates only | No | Same as Terraform only | The `terraform_docs` hook in those templates. Lefthook does not use it. |
+| Semgrep | No | Yes | Yes | Lefthook runs `semgrep-csharp` on staged `.cs` files and `semgrep-typescript` on staged TS/JS files. Install it in [an environment of its own](SETUP-GUIDE.md#1-prerequisites). |
+| .NET SDK | No | C# only | C# only | Lefthook runs `dotnet-format` when you stage `.cs` or `.csproj` files, and `dotnet-build` at push. |
+| Node.js and npm | Lefthook only, see note 2 | Lefthook | Lefthook | Installs Prettier and ESLint outside the repository. |
+| Prettier | Lefthook only, see note 2 | Lefthook | Lefthook | Lefthook formats staged TS/JS, JSON, CSS, SCSS and Markdown. Set `SCAN_PRETTIER_BIN` and `SCAN_PRETTIER_CONFIG`. |
+| ESLint | No | TypeScript with Lefthook | TypeScript with Lefthook | Lefthook lints staged TS/JS. Set `SCAN_ESLINT_BIN` and `SCAN_ESLINT_CONFIG`. |
+| SQLFluff | Only if you commit `.sql` files with Lefthook | Same | Same | Lefthook runs `sqlfluff` on staged `.sql` files. |
+| GitHub CLI (`gh`) | Optional | Optional | Optional | Only for the optional fix loop: setup uses it to create labels and to check that secrets exist. |
+
+**The setup verifier does not check Semgrep, the .NET SDK, Prettier, ESLint or SQLFluff.**
+Setup can end with `SETUP COMPLETE` while one of them is missing. The first commit with a
+matching file is then blocked. Check them yourself with
+[these commands](SETUP-GUIDE.md#check-the-tools-that-setup-does-not-check).
 
 **Note 1: what counts as app-only.** The setup verifier (`scripts/verify-scanning.ps1`)
 always checks Trivy, the hook manager, Python and Git. It skips Terraform, TFLint,
@@ -103,7 +110,11 @@ outside the repository.
 | `SCAN_TFLINT_CONFIG` | Terraform push hook, and the setup verifier while Terraform is in scope (note 1) | `~/.config/auto-code-scanning/<provider>/tflint.hcl` |
 | `SCAN_TFLINT_PLUGIN_DIR` | Same as above | `~/.config/auto-code-scanning/<provider>/plugins` |
 | `SCAN_PRETTIER_BIN`, `SCAN_PRETTIER_CONFIG` | Lefthook, whenever formatted files are staged | `~/.config/auto-code-scanning/formatters/...` |
-| `SCAN_ESLINT_BIN`, `SCAN_ESLINT_CONFIG` | Lefthook with TypeScript or JavaScript | Your external ESLint install and config |
+| `SCAN_ESLINT_BIN`, `SCAN_ESLINT_CONFIG` | Lefthook with TypeScript or JavaScript | `~/.config/auto-code-scanning/eslint/...` |
+
+On Windows, `SCAN_PRETTIER_BIN` and `SCAN_ESLINT_BIN` must name the `.cmd` file, also when you
+set them in Git Bash. Without `.cmd`, the hook reports `PASS` before the tool has run, so an
+ESLint error does not block the commit.
 
 Variables set with `export` or `$env:` last only for the current terminal. A commit
 from a new terminal, an IDE or a GUI Git client then fails. Make them permanent with
@@ -115,9 +126,9 @@ the commands in [Getting started: keep the settings for new terminals](SETUP-GUI
   use your Actions minutes. How many depends on repository size, how many directories
   hold Terraform, which languages and optional jobs (such as Snyk) you enable, and how
   often you push. Measure your own first runs; this project publishes no estimate.
-- **Local hook time.** [The hook reference](HOOK-REFERENCE.md#performance-targets)
-  lists time targets per stage. The hooks do not enforce them: a slow hook is not stopped. This
-  repository's own CI checks its hooks against the per-hook target on its test fixtures.
+- **Local hook time.** [The performance guide](PERFORMANCE-OPTIMIZATION.md#performance-targets)
+  has the time targets and says how they are checked. The hooks do not enforce them: a slow
+  hook is not stopped.
 - **First runs download data.** Trivy downloads its checks bundle and TFLint downloads
   its rulesets on first use, so the first commit or push is slower than later ones.
 - **The optional fix loop spends model tokens** on your Anthropic account (the
@@ -125,4 +136,5 @@ the commands in [Getting started: keep the settings for new terminals](SETUP-GUI
   `fix_loop.max_turns` and each pull request by `fix_loop.max_iterations`. See
   [the fix loop](FIX-LOOP.md).
 
-Next: [Getting started](SETUP-GUIDE.md) or the shorter [Quickstart](QUICK-START-5MIN.md).
+Next: the [Quickstart](QUICK-START-5MIN.md), or [Getting started](SETUP-GUIDE.md) for every
+option.
