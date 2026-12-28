@@ -43,8 +43,8 @@
   <rect class="box good" x="10" y="642" width="400" height="44" rx="4"/>
   <text class="head" x="26" y="671">The fix is on the pull request</text>
   <rect class="box stop" x="448" y="370" width="182" height="116" rx="4"/>
-  <text class="head" x="462" y="400">If a job fails</text>
-  <text class="" x="462" y="428">the label</text>
+  <text class="head" x="462" y="400">If one of these</text>
+  <text x="462" y="428">fails: the label</text>
   <text class="mono" x="462" y="454">needs-human-</text>
   <text class="mono" x="462" y="476">review</text>
   <path class="arrow" d="M412 428H445m-8-7l8 7-8 7"/>

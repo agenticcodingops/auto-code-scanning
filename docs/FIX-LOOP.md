@@ -19,7 +19,7 @@ Before you start, you need:
 <a id="3-ci-loop--the-split-job-workflow"></a>
 
 <p align="center">
-  <img src="images/fix-loop-run.svg" width="520" alt="How the fix loop runs. A trusted review on a labelled pull request starts the run. The config job reads the settings from the base branch. The analyze job lets the agent write a fix; it cannot push. The verify job runs your build command and has no secrets. The apply-and-push job checks the paths and scans for secrets, then pushes, and runs no project code. If a job fails, the pull request gets the label needs-human-review.">
+  <img src="images/fix-loop-run.svg" width="520" alt="How the fix loop runs. A trusted review on a labelled pull request starts the run. The config job reads the settings from the base branch. The analyze job lets the agent write a fix; it cannot push. The verify job runs your build command and has no secrets. The apply-and-push job checks the paths and scans for secrets, then pushes, and runs no project code. If analyze, verify or apply-and-push fails, the pull request gets the label needs-human-review.">
 </p>
 
 | Job | What it may use | Runs code of the pull request | What it gives to the next job |
