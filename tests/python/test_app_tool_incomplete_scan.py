@@ -328,6 +328,58 @@ def test_existing_working_dir_works_through_a_launcher_that_takes_one_line_argum
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def run_powershell_hook(repo, env, tool):
+    program = interpreter('ps1')
+    subprocess.run(['git', 'add', 'other/other.ts'], cwd=repo, check=True, timeout=120)
+    return subprocess.run([program, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+                           (HOOKS / f'{tool}.ps1').as_posix()],
+                          cwd=repo, env=env, capture_output=True, text=True, encoding='utf-8',
+                          errors='replace', timeout=300)
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows hands a file it cannot execute to its file association')
+@pytest.mark.parametrize('allowed', [False, True])
+@pytest.mark.parametrize('trusted_repository', [False, True])
+@pytest.mark.parametrize('tool', TOOLS)
+def test_windows_refuses_the_npm_file_without_cmd(tmp_path, tool, trusted_repository, allowed):
+    """PowerShell returned at once with the exit code of an earlier command, which the hook read as a pass."""
+    repo = make_repo(tmp_path)
+    env = make_environment(tmp_path, tool, 'ps1', 'trusted')
+    env.update(APP_TRACE=str(tmp_path / 'trace'), SCAN_ALLOW_TOOL_ERRORS='1' if allowed else '0')
+    shim = tmp_path / 'tools' / tool
+    if trusted_repository:
+        env['SCAN_TRUST_REPO_CODE'] = '1'
+        shim = repo / 'node_modules/.bin' / tool
+        shim.parent.mkdir(parents=True)
+        shutil.copyfile(tmp_path / 'tools' / tool, shim)
+    else:
+        env[f'SCAN_{tool.upper()}_BIN'] = str(shim)
+    result = run_powershell_hook(repo, env, tool)
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert 'PASS' not in output
+    assert not (tmp_path / 'trace').exists()
+    message = flat(output)
+    assert flat(f"Windows cannot run '{shim}'") in message
+    assert trusted_repository or flat(f"Use '{shim}.cmd'") in message
+
+
+@pytest.mark.parametrize('allowed', [False, True])
+@pytest.mark.parametrize('tool', TOOLS)
+def test_a_runner_without_an_exit_code_is_not_a_pass(tmp_path, tool, allowed):
+    """A script that never sets $LASTEXITCODE must not inherit the 0 of an earlier git call."""
+    repo = make_repo(tmp_path)
+    env = make_environment(tmp_path, tool, 'ps1', 'trusted')
+    runner = tmp_path / 'tools' / f'{tool}.ps1'
+    runner.write_text("Write-Output 'started'\n", encoding='utf-8')
+    env.update({f'SCAN_{tool.upper()}_BIN': str(runner), 'SCAN_ALLOW_TOOL_ERRORS': '1' if allowed else '0'})
+    result = run_powershell_hook(repo, env, tool)
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert 'PASS' not in output
+    assert 'returnednoexitcode;scanincomplete' in flat(output)
+
+
 def test_working_dir_check_imports_nothing_from_the_vendored_library_directory(tmp_path):
     library = tmp_path / 'hooks/lib'
     library.mkdir(parents=True)

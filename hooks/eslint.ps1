@@ -80,7 +80,7 @@ $localBinCmd = Join-Path $workingDirPath 'node_modules/.bin/eslint.cmd'   # Wind
 $localBinPosix = Join-Path $workingDirPath 'node_modules/.bin/eslint'     # macOS/Linux
 $runner = $null; $runnerArgs = @()
 if (Test-Path $localBinCmd) { $runner = $localBinCmd }
-elseif (Test-Path $localBinPosix) { $runner = $localBinPosix }
+elseif (Test-Path $localBinPosix) { Assert-RunnableTool $localBinPosix; $runner = $localBinPosix }
 elseif (Get-Command eslint -ErrorAction SilentlyContinue) { $runner = 'eslint' }
 elseif (Get-Command npx -ErrorAction SilentlyContinue) { $runner = 'npx'; $runnerArgs = @('--no-install', 'eslint') }
 else {
@@ -116,11 +116,14 @@ if (-not (Test-Path -LiteralPath $workingDirPath -PathType Container)) {
 
 Push-Location -LiteralPath $workingDirPath
 try {
+    # Without this reset, a runner that sets no exit code would inherit an earlier 0.
+    $global:LASTEXITCODE = $null
     $output = & $runner @eslintArgs 2>&1
     $exitCode = $LASTEXITCODE
 } finally {
     Pop-Location
 }
+if ($null -eq $exitCode) { throw 'eslint: the runner returned no exit code; scan incomplete' }
 $durationMs = Stop-ScanTimer
 
 if ($exitCode -eq 0) {
