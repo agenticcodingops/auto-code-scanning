@@ -79,7 +79,7 @@ without adding the template hooks. If required hooks are missing, verification r
 when `pwsh` is installed and setup ends with `SETUP COMPLETED WITH ERRORS`. Merge the
 required hooks, settings and revisions from the [starter template](../../templates/starter/pre-commit-config.yaml)
 into the existing file, then rerun the same setup command. The guide documents the
-preserved runner file and exact template requirements ([upgrade between releases](../SETUP-GUIDE.md#10-upgrade-between-releases)).
+preserved runner file and exact template requirements ([prepare the pre-commit file](../UPGRADING.md#3-prepare-the-pre-commit-file)).
 
 Success ends with `=== SETUP COMPLETE ===`; `SETUP COMPLETED WITH ERRORS` requires correction before adoption ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
 Merge the documented report paths into `.gitignore` and LF rules into `.gitattributes` ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
