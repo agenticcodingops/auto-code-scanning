@@ -345,7 +345,8 @@ and tells setup verification what to check.
 
 ##### Semgrep warnings
 
-The handling below is new in 3.2.0. Earlier hooks also pass `--strict` on to Semgrep.
+This section applies from version 3.2.0. In versions 3.0.0 to 3.1.7, every error in Semgrep's report
+blocks the commit, with the message `Incomplete scanner report`.
 
 Both Semgrep hooks read the `errors` list of Semgrep's report. `PartialParsing`,
 `Syntax error` and `Internal matching error` entries that name a file are warnings: the hook
@@ -354,7 +355,7 @@ Such a file may be only partly scanned, or not at all: one syntax error can hide
 in it. Semgrep often reports a parse error without a rule; the hook then prints
 `rule: not given by Semgrep`.
 
-Up to 3.1.7, these errors blocked the commit. To block them again, pass `--strict`
+To block the commit on these errors, as v3.1.7 does, pass `--strict`
 to the hook; in `.pre-commit-config.yaml`:
 
 ```yaml
@@ -373,7 +374,8 @@ even if its report holds only warnings, unless `SCAN_ALLOW_TOOL_ERRORS=1` is set
 
 ##### Excluding staged files from Semgrep
 
-Since 3.2.0. Use this for generated files, for example EF Core migrations on which a ruleset times out:
+This setting works from version 3.2.0. With v3.1.7 or older it has no effect: the hooks still scan the
+file. Use it for generated files, for example EF Core migrations on which a ruleset times out:
 
 ```yaml
 languages:
