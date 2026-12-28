@@ -370,15 +370,18 @@ EXCLUDED = 'File ignored because of a matching ignore pattern. Use "--no-ignore"
 
 
 @pytest.mark.parametrize('shell', SHELLS)
-@pytest.mark.parametrize('reasons, warned, passed', [
-    ((NOT_COVERED, None), ['one.ts'], True),
-    ((NOT_COVERED, OUTSIDE_BASE), ['one.ts', 'two.ts'], False),
-    ((EXCLUDED, None), [], True),
-    ((EXCLUDED, NOT_COVERED), ['two.ts'], True),
-    ((EXCLUDED, EXCLUDED), [], True),
-    ((None, None), [], True),
+@pytest.mark.parametrize('reasons, code, warned, passed', [
+    ((NOT_COVERED, None), 0, ['one.ts'], True),
+    ((NOT_COVERED, OUTSIDE_BASE), 0, ['one.ts', 'two.ts'], False),
+    ((EXCLUDED, None), 0, [], True),
+    ((EXCLUDED, NOT_COVERED), 0, ['two.ts'], True),
+    ((EXCLUDED, EXCLUDED), 0, [], True),
+    ((None, None), 0, [], True),
+    # A real error in the other file still blocks; ESLint's own report is shown instead.
+    ((NOT_COVERED, 'a real error'), 1, [], False),
+    ((NOT_COVERED, NOT_COVERED), 1, [], False),
 ])
-def test_eslint_names_files_that_its_configuration_does_not_cover(tmp_path, shell, reasons, warned, passed):
+def test_eslint_names_files_that_its_configuration_does_not_cover(tmp_path, shell, reasons, code, warned, passed):
     """ESLint 9 exits 0 and only warns about such a file, and the hook used to drop that output."""
     program = interpreter(shell)
     repo = make_repo(tmp_path)
@@ -390,16 +393,19 @@ def test_eslint_names_files_that_its_configuration_does_not_cover(tmp_path, shel
     # The layout of ESLint's default report.
     report = ''.join(f'\n/repo/{name}\n  0:0  warning  {reason}\n'
                      for name, reason in zip(('one.ts', 'two.ts'), reasons) if reason)
-    env['SCAN_ESLINT_BIN'] = str(application(tmp_path / 'reporting', 'eslint', f'print({report!r})\n'))
+    env['SCAN_ESLINT_BIN'] = str(application(tmp_path / 'reporting', 'eslint', f'print({report!r})\nraise SystemExit({code})\n'))
     options = [] if shell == 'sh' else ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File']
     result = subprocess.run([program, *options, (HOOKS / f'eslint.{shell}').as_posix()], cwd=repo, env=env,
                             capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
     output = result.stdout + result.stderr
-    assert result.returncode == 0, output
+    assert result.returncode == code, output
     assert ('PASS' in output) == passed, output
+    assert ('FAIL' in output) == bool(code), output
+    # As for the hook's other "nothing was linted" exits, no report claims a pass.
+    assert (repo / '.scanning' / 'last-scan.json').exists() == (passed or bool(code)), output
     assert ('notlinted' in flat(output)) == bool(warned), output
     for name in ('one.ts', 'two.ts'):
-        assert (f'/repo/{name}' in output) == (name in warned), output
+        assert (f'/repo/{name}' in output) == (name in warned or bool(code)), output
 
 
 @pytest.mark.parametrize('name, sibling, message', [
