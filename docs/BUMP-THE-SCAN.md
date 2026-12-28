@@ -1,9 +1,9 @@
 # Runbook: Bump the Scan
 
 Move a repository's Terraform scan caller to a new release of this platform, and record
-what changes in its results. For installed local hooks, also follow
-[Getting started upgrades](SETUP-GUIDE.md#10-upgrade-between-releases): re-vendor
-shared files and move every local and hosted pin together.
+what changes in its results. This is the long form, for a team that must be able to show why each
+new finding was accepted. For a normal upgrade, or for one with local hooks, use
+[Upgrade to a newer release](UPGRADING.md).
 
 The current release is `v3.1.7`. <!-- x-release-please-version -->
 
@@ -45,14 +45,14 @@ the change merges.
 - A second maintainer to review the pull request.
 
 Roles: the **Operator** is the maintainer doing the bump. The **Reviewer** approves the
-pull request. **CI** is GitHub Actions.
+pull request. **CI** is GitHub Actions. A step marked **Stop** needs a person's decision before you
+go on.
 
 ## Steps
 
 ### 1. Read what changed
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 In a clone of this platform, list what the scan installs and reads between your current
 pin and the target release, and note every changed scanner version, config and rule:
@@ -81,7 +81,6 @@ current release are also in
 ### 2. Find the commit of the target release
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 Pin the commit the release tag points to, as described in
 [VERSION-PINNING.md](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to):
@@ -96,7 +95,6 @@ same commit exists in the reviewed platform or explicitly selected mirror.
 ### 3. Record the failed checks before the bump
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 Run the scan on the default branch at the current pin, then save its findings. The
 `aggregated-results` artifact is kept for one day only (`retention-days` on the
@@ -135,7 +133,6 @@ category. Scanner health is a separate mandatory gate.
 ### 4. Move both pins in one commit
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 On a new branch, change the `uses:` commit and `scanning-repo-ref` together, in the same
 commit:
@@ -143,7 +140,7 @@ commit:
 ```yaml
 jobs:
   terraform-scan:
-    uses: OWNER/auto-code-scanning/.github/workflows/reusable-scan.yml@<commit-sha> # vX.Y.Z
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<commit-sha> # vX.Y.Z
     with:
       # Keep your other inputs, including the required cloud-provider.
       scanning-repo-ref: <commit-sha>
@@ -184,14 +181,12 @@ there.
 ### 5. Open the pull request
 
 - **Who:** Operator, then CI
-- **Operator STOP:** no
 
 Push the branch and open a pull request. CI runs the scan with the new pins.
 
 ### 6. Record the failed checks after the bump
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 Take the scan run of the pull request, and compare it with the run from step 3:
 
@@ -237,7 +232,7 @@ versions from both runs' job summaries. Compare the `trivy-secrets` alerts too.
 ### 7. Decide how each newly failing check is handled
 
 - **Who:** Operator and Reviewer
-- **Operator STOP:** yes. Do not merge until every line of `new.tsv` has a recorded
+- **Stop:** Do not merge until every line of `new.tsv` has a recorded
   decision and every line of `gone.tsv` has a recorded reason.
 
 For **v3.0.0 and later**, active CRITICAL and HIGH findings fail when
@@ -275,7 +270,6 @@ weaken scanner health or finding gates to make the upgrade pass.
 ### 8. Review and merge
 
 - **Who:** Reviewer, then Operator
-- **Operator STOP:** no
 
 The Reviewer checks that every workflow/helper/local pin names the same commit, that every new failing check
 has a decision and that every line of `gone.tsv` has a reason. The Operator merges. CI

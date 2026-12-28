@@ -193,7 +193,7 @@ the auto-code-scanning entry to a full SHA too. Keep that form when you update.
 
 - For the **auto-code-scanning** entry, do not use `pre-commit autoupdate`. Resolve the
   target release's commit, set `rev:` to it, and upgrade the vendored hooks, scripts,
-  schemas and workflow pins together: [Getting started upgrades](SETUP-GUIDE.md#10-upgrade-between-releases).
+  schemas and workflow pins together: [Upgrade to a newer release](UPGRADING.md).
 - For **other** hook repositories, `pre-commit autoupdate --freeze --repo <url>` writes
   the newest tag's commit SHA with a `# frozen: vX.Y.Z` comment. Plain
   `pre-commit autoupdate` writes a tag name instead, which breaks the SHA rule. Read the

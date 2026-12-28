@@ -679,23 +679,13 @@ findings. See [inline skip migration](CONSUMER-MIGRATION.md#trusted-base-inline-
 
 ## 10. Upgrade between releases
 
-Read the release notes and [CHANGELOG.md](../CHANGELOG.md), especially breaking
-changes. Resolve the new tag's full SHA into a clean external clone.
-Re-vendor hooks, their complete library, scripts and schemas **byte for byte** from
-that revision. For pre-commit, save the current runner config externally, then
-prepare the new tier template with its tag-based `rev:` before setup: an existing
-runner file is preserved, and the verifier requires exact template settings.
-Run setup and template verification before restoring custom runner settings or
-full-SHA hook pins. Setup also overwrites provider policy and caller templates;
-save those files first and compare them afterwards.
-Review and restore consumer-specific settings afterwards; do not silently preserve
-modified shared code. Move every platform `uses:`, hook `rev:`, `scanning-repo-ref`
-and optional `scanning_repo_ref` together to the new SHA. Review config/schema changes
-and verify the generated template before applying full-SHA hook pins and reviewed
-customizations. Validate and exercise the final configuration with a scanned
-commit and hosted checks before merging; customized manifests need separate review.
-[Migration](CONSUMER-MIGRATION.md), [version pinning](VERSION-PINNING.md) and
-[BUMP-THE-SCAN.md](BUMP-THE-SCAN.md) cover older installations and rollback.
+Follow [Upgrade to a newer release](UPGRADING.md#workflow-files-and-local-hooks). In short: read
+the [changelog](../CHANGELOG.md), move the platform clone to the new release, run setup again, put
+your own settings back, and set every pin to the same new commit. Do not edit the copied `hooks/`,
+`schemas/` and `scripts/`: they must match the release byte for byte.
+
+Installations from version 2 or early version 3 also need the
+[migration notes](CONSUMER-MIGRATION.md#version-specific-migration-notes).
 
 ## 11. Troubleshooting
 
