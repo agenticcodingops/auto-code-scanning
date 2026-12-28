@@ -132,7 +132,9 @@ run the [local transaction test](TESTING-GUIDE-CONSUMING-REPO.md#push-transactio
 
 ## How Version Pinning Works
 
-Consuming repos pin to a specific version via the `rev:` field in `.pre-commit-config.yaml`:
+Consuming repos pin to a specific version via the `rev:` field in `.pre-commit-config.yaml`. The
+template names the release tag, as below. After setup's verification, replace the tag with
+[the commit it points to](#pin-the-commit-a-release-tag-points-to):
 
 ```yaml
 repos:
