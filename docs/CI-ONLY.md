@@ -128,9 +128,8 @@ without merging it, and delete the branch.
 
 ## Move to a newer release
 
-Read the [changelog](../CHANGELOG.md) from your version to the new one. Then repeat
-[step 3](#3-pin-the-exact-commit) in a pull request. A newer release can report findings that the
-old one did not. To go back, revert that pull request.
+Follow [Upgrade to a newer release: workflow files only](UPGRADING.md#workflow-files-only). It
+changes the two pins of step 3 in a pull request.
 
 ## Remove it
 

@@ -90,7 +90,7 @@ must retain access to worktree dialect configuration, macros and templates.
 The platform's own regressions are contributor tests, run from the platform clone:
 
 ```bash
-python -m pytest tests/python/test_hook_integrity.py -q
+python -m pytest tests/python/test_hook_integrity.py tests/python/test_dotnet_format_path.py tests/python/test_check_fix_allowlist.py -q
 bash tests/integration/test-app-code-hooks.sh
 ```
 

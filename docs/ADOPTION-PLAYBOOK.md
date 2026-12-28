@@ -142,10 +142,9 @@ Off by default. Enable it deliberately, per repo, once Layer A is mature:
 4. **Opt in per PR** with the `ai-autofix` label. There is a hard `max_iterations`
    cap; on cap (or any gate/failure) the PR is flagged `needs-human-review`.
 
-The CI loop confines file tools to the source checkout, keeps trusted helpers and
-settings outside it, scans a text-only patch before publication, runs builds in a
-separate job without secrets, and gates fix paths and secret-scans changed files from the exact tree before pushing.
-Read [FIX-LOOP.md](FIX-LOOP.md) and [SECURITY-MODEL.md](SECURITY-MODEL.md) before enabling it.
+The loop's work is split into jobs with different rights: see
+[the job split](SECURITY-MODEL.md#3-the-job-split-autonomous-fixyml). Read
+[FIX-LOOP.md](FIX-LOOP.md) and [SECURITY-MODEL.md](SECURITY-MODEL.md) before enabling it.
 
 ### Layer B Readiness Criteria
 
@@ -224,9 +223,8 @@ workflow (commit, fix findings, push, read the CI result), and write down any fr
 **Common issues they will see:**
 
 1. **A hook is too slow:** move the check to pre-push; see the [performance guide](PERFORMANCE-OPTIMIZATION.md).
-2. **A false positive:** for the Terraform CI check, request an exact-occurrence exception in
-   `.scan-suppressions.yaml`. The local hooks do not read that file: see
-   [suppress the finding](DEVELOPER-WORKFLOW.md#option-2-suppress-the-finding).
+2. **A false positive:** follow [handle a false positive](FALSE-POSITIVES.md). The local hooks and the
+   pull request check read different files.
 3. **A tool is not installed:** install it, then retry; `setup-scan-fix` does not install
    scanners. See [troubleshooting](TROUBLESHOOTING.md#commit-blocked-tool-not-found).
 4. **Someone wants to skip the hooks:** `git commit --no-verify` skips local hooks only.

@@ -59,6 +59,7 @@ the platform's installer downloads. The scanner versions that CI uses are in
 | Semgrep | 1.60+; the commands below install the version that CI uses |
 | .NET SDK | 8+ or your project's required SDK |
 | ESLint | 9+ |
+| Prettier | The commands below install 3.6.2 |
 | SQLFluff | 3+ |
 | GitHub CLI (`gh`) | Current supported release |
 
@@ -623,8 +624,9 @@ STRICT=1 python scripts/validate-scan-config.py
 ```
 
 Expect exit 0 and zero failed verifier checks. An optional missing `.trivyignore`
-can produce a warning. If setup stopped while it showed the verifier's output, see
-[verification output troubleshooting](TROUBLESHOOTING.md#setup-verification-output).
+can produce a warning. PowerShell setup shows only the first 30 lines of the verifier's output, but
+it waits for the verifier to finish and reports its result. To see every line, run the verifier
+yourself; see [verification output troubleshooting](TROUBLESHOOTING.md#setup-verification-output).
 
 The verifier
 skips Terraform, TFLint and Checkov tools, their configuration checks and TFLint

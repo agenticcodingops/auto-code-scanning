@@ -92,7 +92,7 @@ defaults to the published platform; select a reviewed mirror explicitly with
   that input to the same tag or commit as `uses:`.
 - `code-security-scan.yml` packages its policy helper from its own file, so it has no
   repository or ref input.
-- To move to a new release, follow [BUMP-THE-SCAN.md](BUMP-THE-SCAN.md).
+- To move to a new release, follow [Upgrade to a newer release](UPGRADING.md).
 
 ### Grant permissions on the calling job
 

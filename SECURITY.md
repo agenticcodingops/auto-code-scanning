@@ -13,7 +13,7 @@ Security fixes are released for the latest minor release line only.
 | Every older line | No |
 
 Fixes ship as a new patch release. Upgrade to it as described in
-[VERSION-PINNING](docs/VERSION-PINNING.md).
+[Upgrade to a newer release](docs/UPGRADING.md).
 
 ## Reporting a vulnerability
 

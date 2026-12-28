@@ -206,34 +206,9 @@ if build verification is required.
 
 ### Per-job capabilities
 
-```mermaid
-flowchart LR
-    subgraph config["config"]
-        c1["reads fix_loop from the<br/>BASE ref (trusted)"]
-    end
-    subgraph analyze["analyze"]
-        a1["untrusted PR / review text: YES"]
-        a2["write token: NO"]
-        a3["network access: YES<br/>agent tools restricted"]
-        a4["output: a patch artifact"]
-    end
-    subgraph verify["verify"]
-        v1["base-sourced build command<br/>no secrets"]
-    end
-    subgraph apply["apply-and-push"]
-        p1["vetted artifacts; no project execution"]
-        p2["re-checkout exact SHA"]
-        p3["gate fix paths + secret-scan changed files"]
-        p4["AUTOFIX_TOKEN: only on the push URL"]
-    end
-    subgraph flag["flag-human-review"]
-        f1["label needs-human-review<br/>on gate / cap / failure"]
-    end
-    config --> analyze --> verify --> apply
-    analyze -. on cap / gate / failure .-> flag
-    verify -. on failure .-> flag
-    apply -. on failure .-> flag
-```
+The table in [the fix loop](FIX-LOOP.md#3-ci-loop--the-split-job-workflow) shows each job's token
+and whether it runs the pull request's code. The reasons are in the
+[security model](SECURITY-MODEL.md#3-the-job-split-autonomous-fixyml).
 
 ### Sequence
 
