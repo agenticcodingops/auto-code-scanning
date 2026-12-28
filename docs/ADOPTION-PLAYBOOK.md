@@ -213,7 +213,7 @@ workflow (commit, fix findings, push, read the CI result), and write down any fr
 **Common issues they will see:**
 
 1. **A hook is too slow:** move the check to pre-push; see the [performance guide](PERFORMANCE-OPTIMIZATION.md).
-2. **A false positive:** follow [handle a false positive](FALSE-POSITIVES.md).
+2. **A false positive:** request an exact-occurrence exception in `.scan-suppressions.yaml`.
 3. **A tool is not installed:** install it, then retry; `setup-scan-fix` does not install
    scanners. See [troubleshooting](TROUBLESHOOTING.md#commit-blocked-tool-not-found).
 4. **Someone wants to skip the hooks:** `git commit --no-verify` skips local hooks only.
