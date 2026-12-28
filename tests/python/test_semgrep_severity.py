@@ -119,6 +119,29 @@ def test_a_result_without_a_known_level_stays_in_the_gate(hosted):
     assert rules(sarif) == {'level-info'}
 
 
+def test_the_level_of_a_result_wins_over_the_level_of_its_rule(hosted):
+    report = only('level-info', 'level-error')
+    for result in report['runs'][0]['results']:
+        result['level'] = 'error' if result['ruleId'] == 'level-info' else 'note'
+    exits, output, sarif = hosted('ERROR', report)
+    assert exits == [0, 1], output
+    assert rules(sarif) == {'level-info'}
+
+
+def test_a_result_without_details_still_fails_the_gate(hosted):
+    report = only('level-error')
+    report['runs'][0]['results'] = [{'ruleId': 'level-error'}]
+    exits, output, _ = hosted('ERROR', report)
+    assert exits == [0, 1], output
+    assert '- unknown file:0 level-error:' in output
+
+
+def test_the_gate_step_follows_the_fail_on_findings_input():
+    workflow = yaml.safe_load((ROOT / '.github/workflows/code-security-scan.yml').read_text(encoding='utf-8'))
+    gate = next(step for step in workflow['jobs']['semgrep']['steps'] if step.get('name') == 'Gate on findings')
+    assert gate['if'] == 'inputs.fail-on-findings'
+
+
 @pytest.mark.parametrize('severity', ['HIGH', 'CRITICAL', 'error', 'ERROR,WARNING', '--config'])
 def test_other_severity_inputs_still_fail(hosted, severity):
     exits, output, _ = hosted(severity)
