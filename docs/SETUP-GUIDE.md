@@ -56,7 +56,7 @@ the platform's installer downloads. The scanner versions that CI uses are in
 | Terraform | Match your project's `required_version` |
 | terraform-docs | 0.12.0+ |
 | Node.js / npm | Supported long-term support (LTS) release |
-| Semgrep | 1.60+ |
+| Semgrep | 1.60+; the commands below install the version that CI uses |
 | .NET SDK | 8+ or your project's required SDK |
 | ESLint | 9+ |
 | SQLFluff | 3+ |
@@ -171,7 +171,8 @@ view. For a private repository, check that code scanning is available and enable
 not, set `upload-sarif: false` on **both** callers; the scans and their gates still run.
 
 An upload can fail while the scan passes. In the Terraform workflow, the separate Upload SARIF
-job fails by default: require that check if delivery must block merging. In the application
+job fails by default: if delivery must block merging, require that check and keep
+`allow-sarif-upload-errors: false`. In the application
 workflow, a failed upload does not fail the job, so read its log. In both, a missing report can
 skip one upload, so check the expected categories too.
 
@@ -308,7 +309,7 @@ you already have an ignore file there. The trusted formatter runs from this exte
 directory, so a consumer's own `.prettierignore` does not supply this protection.
 
 On Windows, `SCAN_PRETTIER_BIN` and `SCAN_ESLINT_BIN` must end in `.cmd`, also in Git Bash.
-Without it, the hook reports `PASS` before the tool has run.
+Without it, the hook reports `PASS` without checking the file.
 
 **ESLint, for TypeScript or JavaScript.** This config starts with the recommended rules; add
 your team's reviewed rules and plugins to it. PowerShell:
