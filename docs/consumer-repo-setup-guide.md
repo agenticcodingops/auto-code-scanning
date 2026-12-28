@@ -168,7 +168,7 @@ the steps below in order. They undo what `scripts/setup-scan-fix.py` installs.
 
 6. **External tools.** If no other repository uses them, delete the platform clone,
    `~/.local-scanning-tools`, `~/.config/auto-code-scanning` and the virtual
-   environments under `~/.venvs/` (`auto-code-scanning`, `acs-pre-commit`).
+   environments under `~/.venvs/` (`auto-code-scanning`, `acs-pre-commit`, `acs-semgrep`).
 
 7. **Code scanning alerts.** Optionally dismiss or delete the alerts the scans
    uploaded, under Security > Code scanning.
