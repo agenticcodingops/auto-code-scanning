@@ -86,6 +86,7 @@ fix_loop:
   build_verify_cmd: "cd api && dotnet build App.slnx --nologo"   # runs in the verify job, which has no secrets
 ```
 
+- `enabled` must be `true`, or the loop does nothing. The example shows the default.
 - `allowlist_paths` has the only folders that the loop may change.
 - `gated_paths` has words that a path must not contain, also inside an allowed folder. Read the list, and add your own sensitive areas.
 - `build_verify_cmd` is the command that builds or tests the fix. If it is empty, as in the standard template, `verify` passes without

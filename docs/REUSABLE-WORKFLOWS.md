@@ -23,7 +23,7 @@ platform.
 
 ### Pin the version
 
-- Pin `uses:` to the full commit SHA of a release. A release tag also works, but `@main` is not safe. See
+- Pin `uses:` to the full commit SHA of a release. A release tag also works. Never use `@main`. See
   [Choose and pin a version](VERSION-PINNING.md).
 - `uses:` selects only the workflow file. The Terraform scan reads its settings and scripts from `scanning-repository` at
   `scanning-repo-ref`. The fix loop reads its scripts from `scanning_repo` at `scanning_repo_ref`. Set this input to the same commit as `uses:`.
@@ -309,6 +309,10 @@ changes only its own issue, and does not close or reopen it. In this repository 
 - [GitHub Docs: GITHUB_TOKEN][gh-token]
 - [GitHub Docs: Control the concurrency of workflows and jobs][gh-concurrency]
 - [GitHub Docs: Uploading a SARIF file to GitHub][gh-sarif]
+
+## Next step
+
+Before you change a workflow file, [pin the release](VERSION-PINNING.md#pin-the-workflow-files) that it calls.
 
 [gh-reuse]: https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations
 [gh-token]: https://docs.github.com/en/actions/concepts/security/github_token

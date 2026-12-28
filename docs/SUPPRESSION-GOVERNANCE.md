@@ -69,7 +69,8 @@ These fields are required: `rule_id`, `tool`, `fingerprint`, `severity`, `reason
 
 `approved_by` is required for HIGH and CRITICAL, and for any other level in
 `settings.require_security_approval`. That setting can add levels, but it cannot remove HIGH and CRITICAL.
-An entry cannot avoid the approver by declaring a lower severity than the finding has.
+A finding that the scan reports as HIGH or CRITICAL needs the approver even if its entry declares a lower severity.
+The levels that you add are compared only with the severity in the entry.
 
 Trivy entries accept the built-in lowercase secret rules, such as `aws-access-key-id`, and
 Terraform rules that start with `AVD-`. From version 3.2.0 they also accept Terraform

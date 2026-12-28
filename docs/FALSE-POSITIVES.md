@@ -18,6 +18,8 @@ for one does not unblock the other.
 | C#, TypeScript or JavaScript | [Skip the file](#c-typescript-and-javascript-in-the-pull-request-check) | [Add a comment](#c-typescript-and-javascript-on-your-computer) |
 | A secret | [Allow the file](#secrets) | [Allow the file](#secrets) |
 
+If your message is not about a finding, see [Fix a scanning problem](TROUBLESHOOTING.md).
+
 ## Merge the exception first
 
 The pull request check reads exceptions from the base branch, usually `main`. So an exception
@@ -248,7 +250,7 @@ repository. An entry hides every finding of that rule, so remove it when you no 
 | `checkov`, `checkov-strict` | `.scanning/configs/.checkov.yaml` | The rule name in the `skip-check:` list |
 | `tflint` | The external file that `SCAN_TFLINT_CONFIG` names | A `rule` block with `enabled = false` |
 
-Commit the change: the push checks read these files from the commits you push. Setup replaces
+Commit the change: the push checks read these files from the commits you push. Set-up replaces
 `.checkov.yaml` each time it runs, so check your entries after an upgrade.
 
 ## C#, TypeScript and JavaScript on your computer

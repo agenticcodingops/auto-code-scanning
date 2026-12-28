@@ -186,7 +186,8 @@ git diff
 
 The check in set-up refuses a file with your own lines. So do not run set-up again after this step.
 
-The strict template also has Commitizen, which checks the form of commit messages, as a comment. To use it, remove the comment signs:
+The strict template also has Commitizen, which checks the form of commit messages, as a comment. To use it, remove the comment signs, and run
+`pre-commit install --hook-type commit-msg` once in each copy of the repository. Set-up does not install that hook:
 
 ```yaml
   # - repo: https://github.com/commitizen-tools/commitizen
@@ -200,7 +201,8 @@ The strict template also has Commitizen, which checks the form of commit message
 
 Stage a real change, commit it and push it. The new hooks appear in the output. Then open a pull request, and merge it after a review.
 
-If the new hooks stop work, revert the pull request and run set-up again with the old tier and `--hooks-runner pre-commit`.
+If the new hooks stop your work, revert the pull request. The next commit then uses the old list of hooks. Do not run set-up again for this:
+its check refuses a file with your own lines.
 
 ## Next step
 

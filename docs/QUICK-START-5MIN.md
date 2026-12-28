@@ -256,7 +256,8 @@ Set-up wrote `code-security-scan.yml` into `.github/workflows/` for every reposi
 
 1. Make a new branch from your updated `main`.
 2. If you had a workflow file before, run `git diff .github/workflows` to see what set-up changed. Put back your
-   `cloud-provider` and your other settings. You can also keep your own file: `git restore <file>` brings it back.
+   `cloud-provider` and your other settings. You can also keep your own file, if it
+   names the same release: `git restore <file>` brings it back.
 3. Replace the release tag on each `uses:` line with the full SHA from step 2. In `terraform-scan.yml`, replace
    the value of `scanning-repo-ref` too:
 

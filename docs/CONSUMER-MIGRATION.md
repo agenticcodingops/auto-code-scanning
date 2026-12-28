@@ -227,7 +227,7 @@ from the new release, as in [Upgrade to a newer release](UPGRADING.md).
 
 Two terms come back in these notes:
 
-- The base commit is the exact commit that a pull request starts from. It is already reviewed and merged, so the scan reads its rules from there.
+- The base commit is the commit of the target branch, usually `main`, that GitHub records for a run of the pull request. It is already reviewed and merged, so the scan reads its rules from there.
 - A fingerprint is the value that starts with `v1:` in a scan report. It names exactly one finding. Any change to the source file changes it.
 
 ### Semgrep errors are warnings

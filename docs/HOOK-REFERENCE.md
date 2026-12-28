@@ -10,8 +10,8 @@ To install the hooks, follow [Scan on your own computer](QUICK-START-5MIN.md). I
 
 | Hook | What it checks | When | What blocks |
 |---|---|---|---|
-| [`trivy-secrets`](#trivy-secrets) | Secrets in every file | Commit | Any secret |
-| [`gitleaks`](#gitleaks) | Secrets in every file | Commit | Any match |
+| [`trivy-secrets`](#trivy-secrets) | Secrets in the staged files | Commit | Any secret |
+| [`gitleaks`](#gitleaks) | Secrets in the staged files | Commit | Any match |
 | [`trivy-iac-critical`](#trivy-iac-critical) | Terraform | Commit | CRITICAL |
 | [`validate-suppressions`](#validate-suppressions) | The exceptions file | Commit | An entry that is not valid |
 | [`validate-scan-config`](#validate-scan-config) | `scan-config.yaml` | Commit | A file that is not valid |
@@ -183,7 +183,7 @@ ignore:
   SNYK-CC-TF-63:
     - "*":
         reason: "Accepted risk: egress required for NAT gateway"
-        expires: "2026-06-01T00:00:00.000Z"
+        expires: "YYYY-MM-DDT00:00:00.000Z"   # the last day that you accept the risk
 ```
 
 To run Snyk on GitHub too, see [Workflow inputs and outputs](REUSABLE-WORKFLOWS.md#add-snyk).
@@ -395,7 +395,7 @@ application code.
 | `SCAN_PRETTIER_BIN`, `SCAN_PRETTIER_CONFIG` | `prettier` | Paths outside the repository |
 | `SCAN_TRUST_REPO_CODE` | `eslint`, `prettier` | `1` allows the packages and settings of a repository that you trust |
 
-The dispatcher sets `SCAN_HOOK_ID` (the name of the hook) and `SCAN_CONFIG_DIR` (the path to `.scanning/configs/`) for each hook.
+The dispatcher sets `SCAN_HOOK_ID` (the name of the hook) for each hook. It also sets `SCAN_CONFIG_DIR` to `.scanning/configs`, unless you have set it.
 
 The hooks for Claude Code have settings of their own: see [Check edits in Claude Code](../templates/claude/README.md#settings).
 
@@ -530,4 +530,7 @@ Upgrade the file of your runner and the copied files together. In particular, co
 
 The targets are 5 seconds for each hook, 10 seconds for all commit hooks and 60 seconds for all push hooks. The hooks do not enforce
 them: a slow hook is not stopped. Lefthook runs the commit hooks at the same time.
-[Make slow checks faster](PERFORMANCE-OPTIMIZATION.md#performance-targets) shows how to measure yours.
+
+## Next step
+
+If a hook is slow, [Make slow checks faster](PERFORMANCE-OPTIMIZATION.md) shows how to measure it.

@@ -150,8 +150,8 @@ release before your first commit, because pre-commit cannot get the hooks until 
 grep -rnE 'auto-code-scanning|scanning-repo-ref|scanning_repo_ref' .github/workflows
 grep "rev:" .pre-commit-config.yaml
 
-# The version of your copy of the platform
-cat version.txt
+# The version of your copy of the platform ($PLATFORM is its folder)
+cat "$PLATFORM/version.txt"
 
 # All releases
 git ls-remote --tags https://github.com/agenticcodingops/auto-code-scanning

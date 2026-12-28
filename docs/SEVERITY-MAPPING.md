@@ -86,3 +86,7 @@ If your release is older than 3.1.4, the levels and the counts in `by_severity` 
 - Copy `hooks/` as a complete folder. A new hook with an older `hooks/lib` still blocks on findings, but its counts are wrong.
 
 The fingerprints in your exceptions and baseline do not change.
+
+## Next step
+
+If a finding blocks you and it is wrong, see [Handle a false positive](FALSE-POSITIVES.md).

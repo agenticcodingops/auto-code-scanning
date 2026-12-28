@@ -2,7 +2,7 @@
 
 Thank you for helping. This guide is for people who change auto-code-scanning itself.
 If you want to **use** it in your own repository, start with the
-[documentation index](docs/README.md) and the [Add one file](README.md#start-here-add-one-file)
+[documentation index](docs/README.md) and [Add one file](README.md#start-here-add-one-file)
 instead.
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

@@ -58,7 +58,8 @@ hooks that are installed stay the same.
 
 ### Languages
 
-- For Terraform, choose `--languages terraform --cloud-provider aws` (or `azure`, or `gcp`).
+- For Terraform, choose `--languages terraform --cloud-provider aws` (or `azure`, or `gcp`). Without `--cloud-provider`,
+  set-up copies the settings for AWS.
 - For application code, choose `--languages csharp,typescript`, or one of them.
 - For both, name all three languages.
 - For SQL, `sql` adds a check on your computer.
@@ -610,9 +611,10 @@ output "example" {
 }
 ```
 
-Then commit. The first command leaves out the workflow files, because they belong in the second pull request:
+Then make a branch and commit. `git add` leaves out the workflow files, because they belong in the second pull request:
 
 ```bash
+git switch -c adopt-scanning
 git add -- . ':(exclude).github/workflows'
 git diff --cached --name-only
 git commit -m "chore: adopt security scanning"
@@ -629,7 +631,7 @@ The secret checks run, and the commit succeeds. The output looks like this:
   language that you staged, for example `[semgrep-csharp]`.
 - Lefthook, and pre-commit in the standard and strict tiers, also check Terraform security at
   commit. In the starter tier, pre-commit only formats Terraform. Use the command below as well.
-- If a formatter changed files, with pre-commit, read the changes, `git add` them and
+- If you use pre-commit and a formatter changed files, read the changes, `git add` them and
   commit again.
 - If the commit is blocked, see [Fix a scanning problem](TROUBLESHOOTING.md).
 - Hooks that report results write `.scanning/last-scan.json`. They run at the same time and share

@@ -1,9 +1,11 @@
 # Fix a scanning problem
 
 Do you use only the pull request check? Then start with [Make the check required](CI-ONLY.md#1-read-the-result), which shows how to read a red check. On this
-page, only [A pull request check fails](#a-pull-request-check-fails) and [An upload fails](#ci-sarif-upload-fails) are for you.
+page, these parts are for you: [A pull request check fails](#a-pull-request-check-fails),
+[The first pull request fails before the scan](#ci-language-detection-or-the-secret-scan-fails-on-the-first-pull-request),
+[The exceptions file is refused](#suppression-validation-errors) and [An upload fails](#ci-sarif-upload-fails).
 
-The rest of the page is about the checks on your computer. Find your message in this table:
+The other parts are about the checks on your computer. Find your message in this table:
 
 | What you see | Go to |
 |---|---|
@@ -15,7 +17,7 @@ The rest of the page is about the checks on your computer. Find your message in 
 | `Python is required ...`, or `No module named 'yaml'` | [A Python error](#commit-blocked-python-errors) |
 | A push is blocked, or is not scanned at all | [A push is blocked](#push-blocked) |
 | `FAIL: 1 findings ...` | [A finding blocks you](#commit-or-push-blocked-by-a-finding) |
-| `V-003`, `V-007`, `V-009` or `V-010` | [The exceptions file is refused](#suppression-validation-errors) |
+| `V-003`, `V-007` or another code that starts with `V-` | [The exceptions file is refused](#suppression-validation-errors) |
 | `SETUP COMPLETED WITH ERRORS` | [Set-up reports an error](#setup-verification-output) |
 | `Resource not accessible by integration` | [An upload fails](#ci-sarif-upload-fails) |
 
@@ -72,12 +74,12 @@ your `PATH`. Do not use `SCAN_ALLOW_TOOL_ERRORS` for this.
 
 You see `Set SCAN_PRETTIER_BIN and SCAN_PRETTIER_CONFIG to external trusted paths`, `Set SCAN_ESLINT_BIN and SCAN_ESLINT_CONFIG ...`, or `Trusted tool/config missing`.
 
-With Lefthook, a staged TypeScript, JavaScript, JSON, CSS, SCSS or Markdown file is checked by Prettier, and TypeScript and JavaScript also by ESLint. This is so in every repository, also with only Terraform, because
+With Lefthook, Prettier formats each staged TypeScript, JavaScript, JSON, CSS, SCSS or Markdown file, and ESLint checks TypeScript and JavaScript. This is so in every repository, also with only Terraform, because
 `lefthook.yml` is the same for all tiers. Set-up itself adds JSON files, so you can meet this at your first commit.
 
 Install Prettier outside the repository, and ESLint too if you have TypeScript. Then set the variables, as in
 [Complete set-up](SETUP-GUIDE.md#4-add-the-settings-files-outside-your-repository), and
-[keep the settings](SETUP-GUIDE.md#keep-the-settings-for-new-terminals-ides-and-git-clients). If you do not want to check the format of files, use pre-commit, which does not run Prettier.
+[keep the settings](SETUP-GUIDE.md#keep-the-settings-for-new-terminals-ides-and-git-clients). If you do not want your files formatted, use pre-commit, which does not run Prettier.
 
 ## ESLint or Prettier does nothing on Windows
 <a id="windows-eslint-or-prettier-passes-but-did-nothing"></a>

@@ -26,7 +26,7 @@ Both end with exit code 0, and the verifier shows no failed checks. In PowerShel
 
 1. Stage a small, clean change to a file in your language, and commit it. The secret checks run, and the
    commit succeeds. With Lefthook, or with pre-commit in the standard or strict tier, a Terraform change also runs `trivy-iac-critical`.
-2. Add a finding on purpose. For Terraform, use the "BEFORE" example in
+2. Add a finding on purpose. For Terraform, use the first example in
    [Work with the checks every day](DEVELOPER-WORKFLOW.md#fix-the-finding). For application code, see
    [Test application code](#5-test-application-code). Stage it and commit. Git stops the commit, and the
    hook names the file and the rule.

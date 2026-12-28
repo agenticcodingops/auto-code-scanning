@@ -46,7 +46,8 @@ new release. The versions of the current release are also in
 git ls-remote https://github.com/agenticcodingops/auto-code-scanning 'refs/tags/vX.Y.Z*'
 ```
 
-If you see two lines, use the commit on the line that ends in `^{}`. If you use a mirror, check that it has the same commit.
+If you see two lines, use the commit on the line that ends in `^{}`. If you use a mirror, check that it has the same commit, and keep
+`scanning-repository` set to the mirror in your workflow file.
 
 ## 3. Record the findings before the change
 
