@@ -123,8 +123,8 @@ comment, **Suppressions applied** has gone up by one, and the finding is gone.
 `AWS-0107`. Copy it from step 1. If an old entry says `AVD-AWS-0107` and the finding is still
 there, replace its `rule_id` and `fingerprint` with the values from step 1.
 
-**In version 3.1.7 and earlier,** the exceptions file accepts only names that start with `AVD-`,
-and those do not match what Trivy 0.76.2 reports. Upgrade, or record the finding in the
+**In version 3.1.7 and earlier,** the exceptions file accepts a Terraform rule name only if it
+starts with `AVD-`, which does not match what Trivy 0.76.2 reports. Upgrade, or record the finding in the
 **baseline**: a list of findings that you have reviewed and accepted.
 
 A baseline entry has no owner, approver or expiry date, so write those in the pull request. This

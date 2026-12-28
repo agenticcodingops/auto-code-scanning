@@ -65,10 +65,10 @@ Required entry fields: `rule_id`, `tool`, `fingerprint`, `severity`, `reason`
 floor. A lower declared severity cannot approve a HIGH/CRITICAL occurrence
 without an approver. `file_pattern` and `ticket` are optional.
 
-From version 3.2.0, Trivy entries accept Terraform rule IDs as Trivy reports them
-(`AWS-0107`, or `AVD-AWS-0107` from older Trivy versions) and built-in lowercase secret
-rule IDs such as `aws-access-key-id`. Each needs the exact fingerprint. Version 3.1.7 and
-earlier reject `AWS-0107`: there, record
+Trivy entries accept built-in lowercase secret rule IDs such as `aws-access-key-id` and
+Terraform rule IDs that start with `AVD-`. From version 3.2.0 they also accept Terraform
+rule IDs as current Trivy reports them, such as `AWS-0107`. Each entry needs the exact
+fingerprint. Version 3.1.7 and earlier reject `AWS-0107`: there, record
 [the finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings). Null tool
 sections are empty registries. The standalone validator supports `--warning-days`
 and the PowerShell wrapper preserves its `WarningDays` parameter.
