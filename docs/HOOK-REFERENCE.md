@@ -251,7 +251,7 @@ The dispatcher sets these environment variables for hook scripts:
   - All required fields present per entry
   - `expires_date` is valid ISO date and within 180-day maximum
   - `approved_by` present when severity is HIGH or CRITICAL
-  - `rule_id` format matches expected pattern for declared tool (for example `AWS-0107`, `AVD-*` or a lowercase secret rule ID for Trivy, CKV_* or CKV2_* for Checkov)
+  - `rule_id` format matches expected pattern for declared tool (for example `AVD-*` or a lowercase secret rule ID for Trivy, and `AWS-0107` from version 3.2.0, CKV_* or CKV2_* for Checkov)
   - No duplicate `(rule_id, tool, fingerprint)` entries
 - **Expiry behavior**: This hook does not report expired entries. `python scripts/validate-suppressions.py --ci` and the Terraform CI workflow reject them
 

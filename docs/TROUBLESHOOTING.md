@@ -234,8 +234,9 @@ under `trivy_suppressions`, `checkov_suppressions` or `tflint_suppressions` need
 - an expiry no more than 180 days after approval (or the registry's shorter
   `max_expiry_days`).
 
-`V-009` on a Trivy entry such as `AWS-0107` means version 3.1.7 or earlier: upgrade to 3.2.0, or
-record [that finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings).
+`V-009` means that the `rule_id` does not have the form that the tool uses. Copy it from the scan
+report. Version 3.1.7 and earlier also reject correct Trivy IDs such as `AWS-0107`: upgrade to
+3.2.0, or record [that finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings).
 
 Take fingerprints from [the hosted scan's result](FALSE-POSITIVES.md#1-get-the-findings-fingerprint),
 or with the local scripts:
