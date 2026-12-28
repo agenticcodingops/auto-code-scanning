@@ -30,12 +30,13 @@ second command.
 
 1. Stage a small, clean change to a file in your language, and commit it. The secret checks run, and the
    commit succeeds. With Lefthook, or with pre-commit in the standard or strict tier, a Terraform change also runs `trivy-iac-critical`.
+   The starter tier of pre-commit has no such check at commit, so for Terraform go on with [part 3](#3-test-a-scan-on-demand).
 2. Add a finding on purpose. For Terraform, use the first example in
    [Work with the checks every day](DEVELOPER-WORKFLOW.md#fix-the-finding). For application code, see
    [Test application code](#5-test-application-code). Stage it and commit. Git stops the commit, and the
    hook names the file and the rule.
 3. Keep the finding staged, and correct the file on disk without staging it. Commit again. The commit is still blocked,
-   because the security scanners read what you staged. SQLFluff and the formatters read the file on disk.
+   because the security scanners read what you staged. ESLint, SQLFluff and the formatters read the file on disk.
 4. Remove the finding, stage the file and commit. The commit succeeds.
 
 Do not test the secret scan with a well-known sample key. It does not have to match every scanner:
@@ -106,6 +107,10 @@ printf 'refs/heads/main %s refs/heads/main %040d\n' "$tip" 0 |
   [Local checks, one by one](HOOK-REFERENCE.md) covers a push of more than one branch.
 
 ## 5. Test application code
+
+Lefthook has these hooks. The templates for pre-commit do not. With pre-commit, first add the lines for your languages to
+`.pre-commit-config.yaml`, as in [this example](VERSION-PINNING.md#pin-the-pre-commit-file). For the C# format check, also add
+`- id: dotnet-format`. Otherwise these tests check nothing.
 
 1. For JavaScript or TypeScript, stage the file with `eval` from
    [Make the check required, step 4](CI-ONLY.md#4-merge-then-require-the-check). For C#, use a line that a rule

@@ -127,7 +127,7 @@ Give all four, also when you turn the upload or the comment off:
 ### Which findings fail the scan
 <a id="the-gate-counts-critical-and-high-only"></a>
 
-Active CRITICAL and HIGH findings fail the job `Aggregate Results`. MEDIUM and LOW findings are in the comment and in code scanning, but never fail
+With `fail-on-findings: true`, the default, active CRITICAL and HIGH findings fail the job `Aggregate Results`. MEDIUM and LOW findings are in the comment and in code scanning, but never fail
 it. TFLint findings are not sent to code scanning. This is the severity that counts for each tool:
 
 | Tool | Severity |
@@ -222,7 +222,7 @@ This is `code-security-scan.yml`. Its jobs are `Detect languages`, one `Semgrep`
 | `severity` | string | no | `ERROR` | One level of Semgrep: `INFO`, `WARNING` or `ERROR`. Semgrep reports rules of exactly this level, not of the levels above it. An empty text means every level. Do not write two levels: with `ERROR,WARNING`, Semgrep stops and the job fails |
 | `category-prefix` | string | no | `scan-` | The start of the names in code scanning: `<prefix>semgrep-<language>` and `<prefix>trivy-secrets`. An empty text gives `scan-`. If you leave `languages` empty and `scan-config.yaml` sets `ci.sarif.category_prefix`, that value replaces this input |
 | `semgrep-version` | string | no | `1.184.0` | The version of Semgrep to install |
-| `scan-directory` | string | no | `.` | The folder or file to scan, for Semgrep and Trivy. It must exist in your repository. A path that starts with `-` or `/`, or contains `..`, a backslash or a control character, is refused, and so is a link that leaves the repository |
+| `scan-directory` | string | no | `.` | The folder or file to scan, for Semgrep and Trivy. It must exist in your repository. A path that starts with `-` or `/`, or has `..` as one of its parts (such as `../app`), a backslash or a control character, is refused, and so is a link that leaves the repository |
 | `run-secret-scan` | boolean | no | `true` | Runs the Secret scan job: Trivy 0.76.2 looks for CRITICAL and HIGH secrets in `scan-directory`, without `node_modules`, `dist`, `build`, `bin`, `obj` and `.terraform` |
 | `fail-on-findings` | boolean | no | `true` | With `true`, a Semgrep finding at `severity`, or a CRITICAL or HIGH secret, fails its job |
 | `upload-sarif` | boolean | no | `true` | Uploads each result to code scanning. An upload that fails does not fail the job |

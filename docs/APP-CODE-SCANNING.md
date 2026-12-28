@@ -78,7 +78,8 @@ set.
 Lefthook also runs Prettier on JSON and Markdown, in a repository with only Terraform too. Keep the ignore rule for
 `schemas` from the set-up guide, so that the copied schemas stay the same as in the release.
 
-When you stage a matching file, both hooks block if `languages.typescript.build.working_dir` is not an existing folder.
+When you stage a matching file, both hooks block if `languages.typescript.build.working_dir` is not an existing folder. With
+`SCAN_ALLOW_TOOL_ERRORS=1` they only give a warning, and your files are not checked.
 Releases before 3.1.4 let the commit through. Correct the folder before you upgrade. The rules for the path are in
 [Local checks, one by one](HOOK-REFERENCE.md#eslint).
 
@@ -89,7 +90,8 @@ hooks use the packages and settings in the repository. Never set it for a reposi
 trust. It does not change the rules for the other scanners.
 
 In this mode, Prettier runs from `working_dir` and does not read the ignore file outside the repository. If that folder holds the
-copied schemas, add `**/schemas/**` to `.prettierignore` there. If a hook finds no ESLint or Prettier in the repository, it blocks.
+copied schemas, add `**/schemas/**` to `.prettierignore` there. If a hook finds no ESLint or Prettier in the repository, it blocks. With
+`SCAN_ALLOW_TOOL_ERRORS=1` it only gives a warning, and your files are not checked.
 See also [the notes for older releases](CONSUMER-MIGRATION.md#trusted-execution-and-output-migration).
 
 ## 4. Add the workflow file
@@ -148,7 +150,7 @@ Semgrep reads what you staged. ESLint, Prettier, the .NET format check and SQLFl
 own settings, macros and templates. The .NET build reads the commits that you push.
 
 A hook ends with 0 when it passes, 1 when it has findings, and 2 or more when a tool failed. An unfinished scan
-blocks. `SCAN_ALLOW_TOOL_ERRORS=1` lets some failures of local tools through. It does not
+blocks, but from version 3.2.0 some errors of Semgrep in a file are [only warnings](HOOK-REFERENCE.md#semgrep-warnings). `SCAN_ALLOW_TOOL_ERRORS=1` lets some failures of local tools through. It does not
 skip the copy of the staged files, the policy checks or a wrong settings file.
 
 On Windows, Semgrep runs without WSL, and the hooks set `PYTHONUTF8=1` so that the text of the console cannot break a scan.

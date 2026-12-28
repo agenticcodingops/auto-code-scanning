@@ -107,7 +107,8 @@ each record covers one finding.
 
 For scripts that must compute the same value: it is `v1:` and the SHA-256 of canonical JSON in UTF-8
 (`sort_keys=True`, `separators=(",", ":")`, `ensure_ascii=True`) with exactly the keys `tool`, `rule_id`,
-`file`, `resource`, `line`, `end_line` and `content_sha256`. `scripts/scan_policy.py` is the one implementation. The
+`file`, `resource`, `line`, `end_line` and `content_sha256`. If the scanner gives no last line, `end_line` is the same as `line`, and without
+a resource, `resource` is an empty text. `content_sha256` is the SHA-256 of the file after each CRLF is changed to LF. `scripts/scan_policy.py` is the one implementation. The
 workflow, the local scanner and the baseline script all use it.
 
 ### What the validator checks
@@ -145,9 +146,12 @@ default run of all tools does the same with TFLint when `SCAN_TFLINT_CONFIG` is 
 
 ## When an exception takes effect
 
-On a pull request, the scan reads all its settings from the exact base commit. That includes the choice of languages, the
+On a pull request, the scan reads its settings files from the exact base commit: `scan-config.yaml` with the choice of languages, the
 scanner settings and ignore files, the exceptions file and the baseline. So a change to one of them counts only after it is
 merged into the protected branch. A scan of a push reads them from the pushed commit.
+
+The inputs under `with:` in your workflow file, such as `languages` and `fail-on-findings`, are different: a change to them already counts in the pull
+request that makes it. So let a reviewer approve each change to your workflow files.
 
 A scanner job that fails, a report that is missing or not valid, and a report that cannot be written all stop the
 check, whatever the findings are. `fail-on-findings: false` relaxes only the limit on findings. It never lets an

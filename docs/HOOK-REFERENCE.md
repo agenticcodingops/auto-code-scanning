@@ -348,7 +348,8 @@ Checks staged `.sql` files with `sqlfluff lint`. Any issue blocks. An error of t
 | `1` | Findings, or the hook could not prepare the scan: wrong input from Git, wrong settings, a file type that is not safe, or a missing policy file | Stops |
 | `2` or higher from a scanner | The tool failed or could not read a file. At push, the hook turns this into `1` | Stops |
 
-An unfinished scan also stops the commit or the push. `SCAN_ALLOW_TOOL_ERRORS=1` turns some failures of local tools into warnings, where the hook
+An unfinished scan also stops the commit or the push. From version 3.2.0 there is one exception, the
+[warnings of Semgrep](#semgrep-warnings). `SCAN_ALLOW_TOOL_ERRORS=1` turns some failures of local tools into warnings, where the hook
 allows it. It never skips the input from Git, the form of the settings, the safety of the files or the required policy. It
 has no effect on GitHub.
 
@@ -475,9 +476,12 @@ in the list of `py -0p`. They refuse a Python inside the repository, and a list 
 ### At commit
 
 Semgrep and Trivy read a temporary copy of what you staged, with the settings files that Git tracks. A change that you did not stage
-does not count. If the hook cannot make the copy, it blocks with a message such as
+does not count. The hook deletes the copy after the scan.
+
+If a Semgrep hook or `trivy-iac-critical` cannot make the copy, it blocks with a message such as
 `Python is required for index snapshots`. If Git cannot read a staged file, for example after a merge conflict, the message has the reason
-from Git. The hook deletes the copy after the scan.
+from Git. `trivy-secrets` makes its copy in another way: it gives a warning, skips the file that it cannot read and scans the others, so
+the commit can pass.
 
 For Terraform, the copy has all `.tf`, `.tf.json` and `.tfvars` files of the same folder, so Trivy can find
 the values of variables and locals. `terraform.tfvars` and `*.auto.tfvars` count as they do in Terraform, in the order of their names.
@@ -488,7 +492,7 @@ If you keep your own Semgrep rules in the repository, the hook uses the staged v
 staged rule, and fails if you did not stage it. The hook blocks on a rule that is itself a staged symbolic link, and on a
 symbolic link among the Terraform files that it needs.
 
-The formatters and SQLFluff read the files on disk.
+ESLint, the formatters and SQLFluff read the files on disk.
 
 ### At push
 

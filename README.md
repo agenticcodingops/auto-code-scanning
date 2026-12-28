@@ -175,8 +175,10 @@ change what blocks a pull request.
 The fix loop is optional and off by default. On a pull request with the label `ai-autofix`, a review
 or a review comment from a trusted person or review app starts it. The label alone starts nothing. A
 maintainer can also start it by hand, without the label. An AI agent proposes a small fix. Separate
-jobs build the fix without secrets and check it before anything is pushed. If a job fails, or the
-fix touches a file it may not change, the pull request gets the label `needs-human-review`. Read the
+jobs build the fix without secrets and check it before anything is pushed. If one of these jobs or the
+agent's job fails, or the fix touches a file it may not change, the pull request gets the label
+`needs-human-review`. If the loop cannot read its settings, it stops before that and sets no label: look
+at the run on the Actions tab. Read the
 [security model](docs/SECURITY-MODEL.md) before you follow [Let an agent propose a
 fix](docs/FIX-LOOP.md).
 

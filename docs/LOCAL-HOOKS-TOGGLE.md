@@ -23,6 +23,9 @@ The check of `scan-config.yaml` itself still runs if you use Lefthook. The files
 
 Set the value to `true`, or delete the line. Only the exact value `false` turns the checks off. If the line is missing, they run.
 
+The setting can also stand at the top level of the file, outside `global`. If your file has it in both places, change or delete both:
+one `false` that is left can keep the checks off.
+
 ## Other ways to skip a check
 
 These do not change `scan-config.yaml`:

@@ -20,8 +20,11 @@ These are the security checks. The runner, and with pre-commit also the tier, de
 | `semgrep-csharp`, `semgrep-typescript` | C#, and TypeScript or JavaScript | Any finding |
 | `eslint` | TypeScript and JavaScript, with the rules of your team | What your ESLint settings call an error |
 
-The security checks read what you staged, not what is on disk. For Terraform, they also read the other files in the folder,
-but report only findings in the files that you changed. The formatters and SQLFluff read the files on disk.
+Except for ESLint, these checks read what you staged, not what is on disk. For Terraform, they also read the other files in the folder,
+but report only findings in the files that you changed.
+
+ESLint, the formatters and SQLFluff read the files on disk. So if you correct a file but do not stage it, ESLint can pass although the staged
+version still has the error. Stage every correction.
 
 Here a Terraform rule opens the network to every address:
 

@@ -171,9 +171,10 @@ jobs:
 
 ## 6. Decide who can start the fix loop
 
-Skip this step if you have no fix loop. The `if:` in `autonomous-fix.yml` decides whose review can make the loop push. The shipped file accepts a start by hand, and a review of a pull
-request that is not from a fork, has the label `ai-autofix`, and was reviewed by a listed app or by an `OWNER`, `MEMBER` or
-`COLLABORATOR`.
+Skip this step if you have no fix loop. The `if:` in `autonomous-fix.yml` decides whose review or review comment can make the loop push. The shipped file accepts a start by hand. It also
+accepts a submitted review and a new review comment on a line, if the pull request is not from a fork and has the label `ai-autofix`, and
+a listed app or an `OWNER`, `MEMBER` or `COLLABORATOR` wrote the review or the comment. So an app that you list can start the loop with each
+review comment.
 
 Compare this with the rule of your old workflow, and change the list of apps. Name each app by its `<app>[bot]` name. Never add `github-actions[bot]`: every workflow
 can write with that name, and the called workflow refuses it. Read [Security model](SECURITY-MODEL.md) before you allow more.

@@ -142,6 +142,9 @@ fi
   look solved. `health_errors` in that file says why. Correct it and start a new run.
 - Reports of releases before `v3.0.0` have no `scan_complete` field and always print `false`. Check the job and the report
   of every scanner yourself, as in [Check the result](#verify), and then run the comparison without the `if`.
+- Before `v2.1.0`, Checkov wrote no report, so its findings are missing in `before.tsv`. Every Checkov line in `new.tsv` can then be an old finding.
+  Write in the pull request that the old run has no Checkov report and that this part is not compared, and decide about each
+  Checkov finding as if it were new.
 - Older releases can leave out the last line and the fingerprint. Then a line in the two files is only a possible difference. Compare the
   fields that both reports have, and check unclear lines by hand. Do not accept or dismiss a finding only because the format changed.
 - Keep `LC_ALL=C` on every `sort` and `comm`. If you made `before.tsv` without it, sort it again with

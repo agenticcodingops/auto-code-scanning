@@ -165,7 +165,8 @@ but pins. After a squash merge, a revert also removes the Terraform corrections 
 
 For the local hooks:
 
-1. Restore `hooks/`, `schemas/`, the shared files in `scripts/` and `.scanning/configs/` from the old release. With pre-commit,
+1. Restore `hooks/`, `schemas/`, the shared files in `scripts/`, `.claude/hooks/` and `.scanning/configs/` from the old release, and with
+   Lefthook also `lefthook.yml`. Keep your own lines in the settings. With pre-commit,
    also change `rev:` back. The push hooks run from the copied `hooks/` folder, so `rev:` alone leaves them on the newer release.
 2. With pre-commit, empty its cache and install the commit hook again:
 

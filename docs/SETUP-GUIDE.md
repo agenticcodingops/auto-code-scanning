@@ -180,8 +180,9 @@ Work in a folder outside your repository. The commands download the platform, fi
 release, and install Trivy, TFLint and Gitleaks. The installer compares each download with a SHA-256 value in the release
 before it opens the archive. Do not use another download script in its place.
 
-Read the [changelog](../CHANGELOG.md) before you choose a release. For another release, set
-`$Release` or `RELEASE` to its version without the `v`. PowerShell:
+Read the [changelog](../CHANGELOG.md) before you choose a release. The commands take the newest one from `version.txt`. For
+another release, change the line that sets `$Release` or `RELEASE`, and write the version there without the `v`. A value that you
+set before the commands is overwritten. PowerShell:
 
 ```powershell
 $Platform = Join-Path $HOME 'tools/auto-code-scanning'
@@ -646,7 +647,7 @@ python scripts/scan.py . --tools trivy --format json
 
 Exit code 0 means no finding at the chosen level, 1 means findings and 2 means that a tool failed.
 
-At commit, the security scanners read what you staged, not what is on disk. SQLFluff and the
+At commit, the security scanners read what you staged, not what is on disk. ESLint, SQLFluff and the
 formatters read the files on disk. At push, the scanners read the commits that you push.
 
 Push the branch, open the pull request, and merge it.

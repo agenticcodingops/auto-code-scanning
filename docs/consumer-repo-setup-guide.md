@@ -42,7 +42,7 @@ If results must reach code scanning before a merge, also require `Upload SARIF` 
 application code pass even when their upload fails: look at the log of the upload.
 
 If your settings are not on `main` yet, merge them first, as in
-[Complete set-up](SETUP-GUIDE.md#9-open-the-second-pull-request-with-the-workflow-files).
+[Complete set-up](SETUP-GUIDE.md#8-open-the-first-pull-request-with-the-settings).
 
 ## Regular tasks
 

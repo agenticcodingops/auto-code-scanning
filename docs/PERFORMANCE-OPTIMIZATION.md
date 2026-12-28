@@ -129,9 +129,11 @@ With pre-commit, change `stages` in your `.pre-commit-config.yaml`:
         stages: [pre-push]
 ```
 
-With Lefthook, the commit checks are under `pre-commit:` in `lefthook.yml`. The push checks are the list in `--hooks` of the command `scan-push-objects`, under `pre-push:`. Move the name of the check from one to the other.
+With Lefthook, the commit checks are under `pre-commit:` in `lefthook.yml`. The push checks are the list in `--hooks` of the command `scan-push-objects`, under `pre-push:`. You can add only these names to that list: `trivy-iac-full`, `checkov`, `checkov-strict`, `tflint`, `snyk-iac` and `dotnet-build`.
 
-Do not move `gitleaks` or `trivy-secrets` to push. Both read what is staged, and after a commit nothing is staged. They would pass without reading the commits that you push.
+Do not move another check to push, also not `trivy-iac-critical`: it does not read the commits that you push. For all severities of Terraform at push, use `trivy-iac-full`.
+
+The same is true for `gitleaks` and `trivy-secrets`. Both read what is staged, and after a commit nothing is staged. They would pass without reading the commits that you push.
 
 ### Scan fewer files
 
@@ -156,6 +158,9 @@ exclude: |
     \.terraform/.*
   )$
 ```
+
+This list only decides if a hook starts. If you stage one of these files together with another Terraform file, `trivy-iac-critical` starts and can
+scan both. See [Change the hooks in pre-commit](HOOK-REFERENCE.md#change-the-hooks-in-pre-commit).
 
 The scan on GitHub still reads these files, unless you change its settings too. `gitleaks` does not use this list: it reads everything that is staged. So a secret in a file that you left out can still block the commit when any other
 file is staged.

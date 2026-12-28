@@ -51,6 +51,9 @@ Move on when, over at least three good weeks:
 
 Goal: check Terraform as well as secrets on each computer.
 
+With Lefthook, this move changes no hook: every tier has the same ones, Terraform included. Do only steps 1, 3 and 4, and check that
+Terraform, Trivy, TFLint and Checkov work on every computer. The page in step 2 is for pre-commit.
+
 1. Record the old findings in a reviewed baseline: see [Exceptions and old findings](SETUP-GUIDE.md#exceptions-and-old-findings).
 2. Move the repositories of the champions first: see [Move to a stricter tier](TIER-UPGRADE-GUIDE.md). Turn on a new scanner only when its tool and its
    settings are on every computer.
@@ -78,7 +81,9 @@ With pre-commit, strict adds these hooks. With Lefthook, nothing changes.
 | `terraform_docs` | Commit | Writes the Terraform documentation. It needs `terraform-docs` |
 | `check-added-large-files`, `check-merge-conflict` | Commit | Refuse files over 500 KB, and marks that are left from a merge conflict |
 
-The strict `scan-config.yaml` also sets `fix_loop.enabled: true`. Set it to `false` if you want only the scans.
+The strict template of `scan-config.yaml` also sets `fix_loop.enabled: true`. A repository that moves up from standard keeps its own
+`scan-config.yaml`, so its value stays as it was, normally `false`. After a new installation with the strict tier, set it to `false` if
+you want only the scans.
 
 1. Start with the repositories of the champions, and then move most of the others.
 2. Review all exceptions every three months. The Terraform scan on GitHub already refuses an exceptions file with an entry that is not valid or has expired.
@@ -118,8 +123,10 @@ Know what the numbers mean:
 
 - Commits that skip the hooks: this is only a guess. The script counts the commits whose first line is not a Conventional Commit. It cannot see
   `--no-verify`.
-- Commits that pass: the script reads the log of pre-commit in your user profile. Without that log, it calculates the number from the guess above. It does not
-  count Lefthook.
+- Commits that pass: the script does not count commits. It counts the runs of single hooks and the failures in the log of pre-commit in your user
+  profile, which is not only for this repository. Without that log, it calculates the number from the guess above. It does not count Lefthook. So do not
+  compare this number with the targets in the table. For those, let the champions write down for a week how many commits they tried, and how many of
+  them the hooks stopped.
 - Findings: they come from `.scan-results/unified-results-latest.json`, which `scripts/aggregate-scan-results.ps1` writes. Without that file, the number is
   zero. This script is also only in your copy of the platform.
 

@@ -250,7 +250,8 @@ repository. An entry hides every finding of that rule, so remove it when you no 
 | `checkov`, `checkov-strict` | `.scanning/configs/.checkov.yaml` | The rule name in the `skip-check:` list |
 | `tflint` | The external file that `SCAN_TFLINT_CONFIG` names | A `rule` block with `enabled = false` |
 
-Commit the change: the push checks read these files from the commits you push. Set-up replaces
+Commit a change to `.trivyignore` or `.checkov.yaml`: the push checks read these two from the commits you push. The TFLint file is
+outside the repository, so there is nothing to commit: change it on each computer. Set-up replaces
 `.checkov.yaml` each time it runs, so check your entries after an upgrade.
 
 ## C#, TypeScript and JavaScript on your computer

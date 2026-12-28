@@ -28,8 +28,9 @@ its name: `python scripts/scan.py terraform/`.
 
 Read these three things in this order:
 
-1. The exit code. `0` means no finding, `1` means findings, and `2` means that a tool failed. Never treat `2` as a clean
-   result.
+1. The exit code. `0` means that no finding is left to correct: there is none, or step 3 corrected them all. `1` means that at least one
+   finding is left. `2` means that the scan did not finish, for example because a tool failed or the report could not be written. Never
+   treat `2` as a clean result.
 2. `scan_complete`. It must be `true` before the numbers mean anything.
 3. `summary.total_findings`, and then the list `findings`.
 
@@ -84,7 +85,8 @@ which findings were corrected.
 
 ## 4. Scan again
 
-Run the command of step 1 again. `summary.total_findings` must be lower than before.
+Run the command of step 1 again, and compare the list `findings` with the one from before. A finding that step 3 corrected must be gone. If
+nothing could be corrected by itself, the number stays the same, and that is not an error.
 
 ## 5. Decide about the rest
 

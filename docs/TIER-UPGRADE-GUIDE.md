@@ -202,8 +202,14 @@ The strict template also has Commitizen, which checks the form of commit message
 
 Stage a real change, commit it and push it. The new hooks appear in the output. Then open a pull request, and merge it after a review.
 
-If the new hooks stop your work, revert the pull request. The next commit then uses the old list of hooks. Do not run set-up again for this:
-its check refuses a file with your own lines.
+If a new hook stops this commit or push and you cannot solve the reason now, take the old list of hooks back on your branch:
+
+```bash
+git restore --source=origin/main --staged --worktree .pre-commit-config.yaml
+```
+
+Then commit and push again. If the new hooks stop your work after the merge, revert the pull request. The next commit then uses the old list
+of hooks. In both cases, do not run set-up again: its check refuses a file with your own lines.
 
 ## Next step
 
