@@ -6,7 +6,7 @@ This page is for people who want to know how the parts work, for example before 
 ## Four places where checks run
 
 <p align="center">
-  <img src="images/checkpoints.svg" width="820" alt="Four places where checks run, in this order: an edit in Claude Code, a commit, a push, and a pull request on GitHub. The first three are on your computer. The pull request check decides whether you can merge.">
+  <img src="images/checkpoints.svg" width="520" alt="Four checkpoints from top to bottom. On your machine, optional and set up later: when Claude Code edits a file, it is checked for secrets and against C# and TypeScript rules, and Claude Code gets the finding. At git commit: secrets, critical Terraform issues, C#, TypeScript and SQL, and a finding blocks the commit. At git push: Terraform with Checkov and TFLint, and a .NET build, and a finding blocks the push. On GitHub, after you add one file, marked Start here: a pull request is scanned for Terraform, or for C# and TypeScript, with a secret scan in both cases, and a blocking finding fails the check. You decide: make the check required, and a failed check stops the merge.">
 </p>
 
 | Place | When | If it misses something |
