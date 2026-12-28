@@ -105,6 +105,14 @@ Describe "aggregate-scan-results.ps1" {
             @{ Id = 'AVD-AWS-0107'; Url = 'https://avd.aquasec.com/misconfig/avd-aws-0107' }
             @{ Id = 'aws-access-key-id'; Url = $null }
             @{ Id = ''; Url = $null }
+            @{ Id = 'aws-0107'; Url = $null }
+            @{ Id = 'avd-aws-0107'; Url = $null }
+            @{ Id = 'AWS-'; Url = $null }
+            @{ Id = 'AWS-01x'; Url = $null }
+            @{ Id = 'AWS0107'; Url = $null }
+            @{ Id = 'AWS-*'; Url = $null }
+            @{ Id = 'AVD-AWS-'; Url = $null }
+            @{ Id = 'AVD-AVD-AWS-0107'; Url = $null }
         ) {
             Get-RemediationUrl 'trivy' $Id | Should -Be $Url
         }
