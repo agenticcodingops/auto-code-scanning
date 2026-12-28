@@ -127,10 +127,11 @@ fuller setup, but the comment has the same format.
 
 | I want to | Read |
 | --- | --- |
+| Turn the first scan into a required check | [Use only the pull request check](docs/CI-ONLY.md) |
 | Block bad commits and pushes on my machine | [Quick start](docs/QUICK-START-5MIN.md), after the [prerequisites](docs/PREREQUISITES.md) |
 | See the files a finished setup adds | [Examples](examples/) |
 | Change what the scans check or block | [Reusable workflows](docs/REUSABLE-WORKFLOWS.md) |
-| Approve an exception for a finding | [Suppression governance](docs/SUPPRESSION-GOVERNANCE.md) |
+| Deal with a finding that is wrong, or accept a risk | [Handle a false positive](docs/FALSE-POSITIVES.md) |
 | Fix a blocked commit or a failed scan | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Read everything in order | [Documentation index](docs/README.md) |
 
@@ -157,8 +158,8 @@ Local hooks give fast feedback; CI is the backstop. A clean local run does not r
 the hosted checks. CI treats code written by people and by AI coding agents the same.
 
 A full setup keeps each project's settings in one file, `scan-config.yaml`: languages,
-build settings, the path of the exceptions file and the fix loop. [How it works, with
-diagrams](docs/site/how-it-works.md) shows both layers in detail.
+build settings, the path of the exceptions file and the fix loop. [Architecture](docs/ARCHITECTURE.md)
+shows both layers in detail, with diagrams.
 
 ## How it works
 

@@ -217,7 +217,7 @@ workflow (commit, fix findings, push, read the CI result), and write down any fr
 
 - Help teammates install and configure the hooks
 - Triage false positives, and request a reviewed exception when one is justified
-  (see [suppression governance](SUPPRESSION-GOVERNANCE.md))
+  (see [handle a false positive](FALSE-POSITIVES.md))
 - Meet the other champions regularly, for example monthly
 - Suggest improvements to hooks and documentation
 
