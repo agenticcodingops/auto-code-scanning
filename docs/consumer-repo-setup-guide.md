@@ -69,7 +69,7 @@ solution value. Review these paths after moving projects or upgrading the platfo
 - Assign an owner to `needs-human-review`. Read its comment, fix the problem and
   review `.fix-attempts` before deliberately resetting the counter.
 - Upgrade vendored code and all workflow/helper pins together using
-  [Getting started](SETUP-GUIDE.md#10-upgrade-between-releases).
+  [Upgrade to a newer release](UPGRADING.md).
 - To remove scanning, follow [Uninstall](#uninstall).
 
 ## Manual installation inventory

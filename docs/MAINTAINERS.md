@@ -295,7 +295,7 @@ keeps an existing runner file, and verification requires exact template settings
 After template verification, restore reviewed customizations and set the full SHA;
 validate and test the final configuration separately. Review policy and schema
 migration, make a scanned commit, then check hosted checks on an adoption pull
-request. See [Getting started upgrades](SETUP-GUIDE.md#10-upgrade-between-releases) and
+request. See [Upgrade to a newer release](UPGRADING.md) and
 [consumer migration](CONSUMER-MIGRATION.md).
 
 Keep this in mind when a change alters vendored files, schemas or workflow inputs:
@@ -307,7 +307,8 @@ prose there does not reach the release notes.
 
 Every version pin in the repository, and how pin updates arrive, is listed in
 [the pin inventory](maintainers/PIN-INVENTORY.md) and
-[pin freshness](PIN-FRESHNESS.md).
+[pin freshness](PIN-FRESHNESS.md). The steps to move a scanner to a new version are in
+[scanner maintenance](maintainers/SCANNER-MAINTENANCE.md).
 
 ## Severity code
 
