@@ -114,7 +114,8 @@ outside the repository.
 
 On Windows, `SCAN_PRETTIER_BIN` and `SCAN_ESLINT_BIN` must name the `.cmd` file, also when you
 set them in Git Bash. Without `.cmd`, the hook stops with an error from version 3.2.0. In version
-3.1.7 and earlier it reports `PASS` without checking the file.
+3.1.7 and earlier it reports `PASS` without checking the file, so an ESLint error does not block
+the commit.
 
 Variables set with `export` or `$env:` last only for the current terminal. A commit
 from a new terminal, an IDE or a GUI Git client then fails. Make them permanent with
