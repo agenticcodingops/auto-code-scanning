@@ -19,8 +19,7 @@ The follow-up check at commit `8321adf7020025a5a7a6c7cd8d1780015b18a07a`
 found one change after that release: [PR 104](https://github.com/agenticcodingops/auto-code-scanning/pull/104)
 makes Python setup decode captured tool output as UTF-8 with replacement and
 forward it safely to narrower console encodings. It changes setup reliability,
-not scan policy. The [Windows setup note](../docs/TROUBLESHOOTING.md#setup-verification-output)
-provides its exact pin until a release contains the fix.
+not scan policy. The fix is part of version 3.0.7 and later.
 
 Start adoption with [Getting started](../docs/SETUP-GUIDE.md). The README summarizes the
 contracts; the references below carry details and migration requirements.
