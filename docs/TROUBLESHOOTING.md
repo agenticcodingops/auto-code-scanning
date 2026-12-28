@@ -40,8 +40,9 @@ staged. See [prerequisites](PREREQUISITES.md) for which hook needs which tool.
    ```
 
    They go to `~/.local-scanning-tools/bin`. Install Checkov into the scanner virtual
-   environment (`python -m pip install checkov==3.4.5`), and Semgrep, the .NET SDK or
-   SQLFluff only if you commit those file types.
+   environment (`python -m pip install checkov==3.4.5`). If you commit those file types,
+   install the .NET SDK, SQLFluff, or Semgrep. Semgrep needs an environment of its own: see
+   [Getting started, step 1](SETUP-GUIDE.md#1-prerequisites).
 2. Put the scanner environment and `~/.local-scanning-tools/bin` on `PATH`
    permanently: see [keep the settings](SETUP-GUIDE.md#keep-the-settings-for-new-terminals-ides-and-git-clients).
 3. Check the versions. The supported floors are trivy>=0.48.0, checkov>=3.0.0,
@@ -78,6 +79,17 @@ tiers. Setup itself adds JSON files.
 the variables, as in [step 5 of Getting started](SETUP-GUIDE.md#5-install-local-hooks).
 Then make them permanent. If you do not want local formatting, use the pre-commit
 runner, which does not run Prettier.
+
+## Windows: ESLint or Prettier passes, but did nothing
+
+**You see:** `[eslint] PASS` or `[prettier] PASS` at once, although the file has an error.
+
+**Cause:** `SCAN_ESLINT_BIN` or `SCAN_PRETTIER_BIN` names npm's file without an ending, such as
+`node_modules/.bin/eslint`. Windows cannot run that file, and the hook reports a pass before the
+tool has run.
+
+**Fix:** name the file that ends in `.cmd`, also when you set the variable in Git Bash. Then
+commit a file with an error on purpose and check that the hook blocks it.
 
 ## Commit works in one terminal but fails elsewhere
 
@@ -182,10 +194,26 @@ transaction and blocks by design. Test with a real push, or with the
 
 **Fix:** remove the secret or fix the misconfiguration, stage the change and commit
 again. If the secret was real, rotate it: it may already exist in another commit or
-on another machine. The suppression registry does not unblock a local hook. For a
-reviewed false positive, see
-[Suppress the finding](DEVELOPER-WORKFLOW.md#option-2-suppress-the-finding). Without
+on another machine. If the finding is wrong, follow
+[handle a false positive](FALSE-POSITIVES.md): the suppression registry does not unblock a
+local hook. Without
 `jq` installed, the Bash hooks print the counts but not the finding lines.
+
+## A pull request check fails
+
+**You see:** a red check on the pull request.
+
+**Fix:** find the finding or the error as in
+[read the result](CI-ONLY.md#1-read-the-result). If the finding is wrong, follow
+[handle a false positive](FALSE-POSITIVES.md).
+
+**You see:** an exception is in the pull request, but the check still fails.
+
+**Cause:** the check reads exceptions from the base branch, and running it again keeps the old
+base commit.
+
+**Fix:** merge the exception in a pull request of its own, then update your branch from the base
+branch.
 
 ## Suppression validation errors
 
@@ -205,7 +233,11 @@ under `trivy_suppressions`, `checkov_suppressions` or `tflint_suppressions` need
 - an expiry no more than 180 days after approval (or the registry's shorter
   `max_expiry_days`).
 
-Get current fingerprints with:
+`V-009` on a Trivy entry such as `AWS-0107` is a known limit: record
+[that finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings).
+
+Take fingerprints from [the hosted scan's result](FALSE-POSITIVES.md#1-get-the-findings-fingerprint),
+or with the local scripts:
 
 ```bash
 python scripts/scan.py . --skip-baseline --skip-suppressions --format json
