@@ -321,7 +321,10 @@ npm install --prefix $LintTools eslint@10 typescript@5 typescript-eslint@8
 @'
 import tseslint from 'typescript-eslint';
 
-export default tseslint.config(tseslint.configs.recommended);
+export default tseslint.config(
+  { files: ['**/*.{js,jsx,cjs,mjs,ts,tsx}'] },  // without this, ESLint skips .jsx files
+  tseslint.configs.recommended,
+);
 '@ | Set-Content -Encoding utf8 "$LintTools/eslint.config.mjs"
 $env:SCAN_ESLINT_BIN = "$LintTools/node_modules/.bin/eslint.cmd"
 $env:SCAN_ESLINT_CONFIG = "$LintTools/eslint.config.mjs"
@@ -336,7 +339,10 @@ npm install --prefix "$LINT_TOOLS" eslint@10 typescript@5 typescript-eslint@8
 cat > "$LINT_TOOLS/eslint.config.mjs" <<'CONFIG'
 import tseslint from 'typescript-eslint';
 
-export default tseslint.config(tseslint.configs.recommended);
+export default tseslint.config(
+  { files: ['**/*.{js,jsx,cjs,mjs,ts,tsx}'] },  // without this, ESLint skips .jsx files
+  tseslint.configs.recommended,
+);
 CONFIG
 export SCAN_ESLINT_BIN="$LINT_TOOLS/node_modules/.bin/eslint"
 export SCAN_ESLINT_CONFIG="$LINT_TOOLS/eslint.config.mjs"
@@ -464,9 +470,14 @@ optional editor integration under `.claude/` into your repository, and installs 
 5. Compare the replaced files with your copies, and put back your own reviewed settings. Leave
    the shared code as it is: it must match the release.
 
-**To undo setup** before you commit, run `lefthook uninstall` and delete the files that
-`git status` lists as new. For an installation that is already committed, follow
-[uninstall](consumer-repo-setup-guide.md#uninstall).
+**To undo setup** before you commit:
+
+1. Remove the Git hooks, as in step 2 of [uninstall](consumer-repo-setup-guide.md#uninstall).
+2. Put back the files that setup replaced, from your copies or with `git restore <file>`.
+3. Delete the files that setup added. `git status` also lists new files of your own, so compare
+   with the list in step 3 of the same guide.
+
+If you committed the installation, follow all of [uninstall](consumer-repo-setup-guide.md#uninstall).
 
 #### Check the tools that setup does not check
 

@@ -1,7 +1,7 @@
 # Quickstart
 
 This is the shortest path to scans on your own computer at every commit and push, and
-the same checks on every pull request. It takes a few minutes plus tool downloads.
+the hosted scans on every pull request. It takes a few minutes plus tool downloads.
 [Getting started](SETUP-GUIDE.md) explains every step and option; use it when something
 here does not fit your case.
 
@@ -118,7 +118,10 @@ npm install --prefix "$LINT_TOOLS" eslint@10 typescript@5 typescript-eslint@8
 cat > "$LINT_TOOLS/eslint.config.mjs" <<'CONFIG'
 import tseslint from 'typescript-eslint';
 
-export default tseslint.config(tseslint.configs.recommended);
+export default tseslint.config(
+  { files: ['**/*.{js,jsx,cjs,mjs,ts,tsx}'] },  // without this, ESLint skips .jsx files
+  tseslint.configs.recommended,
+);
 CONFIG
 export SCAN_ESLINT_BIN="$LINT_TOOLS/node_modules/.bin/eslint"
 export SCAN_ESLINT_CONFIG="$LINT_TOOLS/eslint.config.mjs"
