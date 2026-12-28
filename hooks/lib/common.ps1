@@ -274,6 +274,17 @@ function Assert-TrustedTflintConfig {
     }
 }
 
+# On Windows PowerShell hands a file it cannot execute, such as npm's shell script without
+# an extension, to the file association. The call returns at once and the tool never runs.
+function Assert-RunnableTool {
+    param([Parameter(Mandatory)][string]$Path)
+    if ([Environment]::OSVersion.Platform -ne 'Win32NT') { return }
+    if ([IO.Path]::GetExtension($Path) -in @('.cmd', '.bat', '.exe', '.com', '.ps1')) { return }
+    $remedy = if (Test-Path -LiteralPath "$Path.cmd" -PathType Leaf) { "Use '$Path.cmd'." }
+              else { 'Use the .cmd or .exe file of the tool.' }
+    throw "Windows cannot run '$Path'; scan incomplete. $remedy"
+}
+
 function Get-TrustedAppTool {
     param([string]$Tool)
     $bin = [Environment]::GetEnvironmentVariable("SCAN_$($Tool.ToUpper())_BIN")
@@ -284,6 +295,7 @@ function Get-TrustedAppTool {
         }
         Assert-ExternalPath $path
     }
+    Assert-RunnableTool $bin
     return @($bin, $config)
 }
 

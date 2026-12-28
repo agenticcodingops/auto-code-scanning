@@ -328,6 +328,128 @@ def test_existing_working_dir_works_through_a_launcher_that_takes_one_line_argum
     assert result.returncode == 0, result.stdout + result.stderr
 
 
+def run_powershell_hook(repo, env, tool):
+    program = interpreter('ps1')
+    subprocess.run(['git', 'add', 'other/other.ts'], cwd=repo, check=True, timeout=120)
+    return subprocess.run([program, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+                           (HOOKS / f'{tool}.ps1').as_posix()],
+                          cwd=repo, env=env, capture_output=True, text=True, encoding='utf-8',
+                          errors='replace', timeout=300)
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows hands a file it cannot execute to its file association')
+@pytest.mark.parametrize('allowed', [False, True])
+@pytest.mark.parametrize('trusted_repository', [False, True])
+@pytest.mark.parametrize('tool', TOOLS)
+def test_windows_refuses_the_npm_file_without_cmd(tmp_path, tool, trusted_repository, allowed):
+    """PowerShell returned at once with the exit code of an earlier command, which the hook read as a pass."""
+    repo = make_repo(tmp_path)
+    env = make_environment(tmp_path, tool, 'ps1', 'trusted')
+    env.update(APP_TRACE=str(tmp_path / 'trace'), SCAN_ALLOW_TOOL_ERRORS='1' if allowed else '0')
+    shim = tmp_path / 'tools' / tool
+    if trusted_repository:
+        env['SCAN_TRUST_REPO_CODE'] = '1'
+        shim = repo / 'node_modules/.bin' / tool
+        shim.parent.mkdir(parents=True)
+        shutil.copyfile(tmp_path / 'tools' / tool, shim)
+    else:
+        env[f'SCAN_{tool.upper()}_BIN'] = str(shim)
+    result = run_powershell_hook(repo, env, tool)
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert 'PASS' not in output
+    assert not (tmp_path / 'trace').exists()
+    message = flat(output)
+    assert flat(f"Windows cannot run '{shim}'") in message
+    assert trusted_repository or flat(f"Use '{shim}.cmd'") in message
+
+
+NOT_COVERED = 'File ignored because no matching configuration was supplied'
+OUTSIDE_BASE = 'File ignored because outside of base path'
+EXCLUDED = 'File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings'
+
+
+@pytest.mark.parametrize('shell', SHELLS)
+@pytest.mark.parametrize('reasons, code, warned, passed', [
+    ((NOT_COVERED, None), 0, ['one.ts'], True),
+    ((NOT_COVERED, OUTSIDE_BASE), 0, ['one.ts', 'two.ts'], False),
+    ((EXCLUDED, None), 0, [], True),
+    ((EXCLUDED, NOT_COVERED), 0, ['two.ts'], True),
+    ((EXCLUDED, EXCLUDED), 0, [], True),
+    ((None, None), 0, [], True),
+    # A real error in the other file still blocks; ESLint's own report is shown instead.
+    ((NOT_COVERED, 'a real error'), 1, [], False),
+    ((NOT_COVERED, NOT_COVERED), 1, [], False),
+])
+def test_eslint_names_files_that_its_configuration_does_not_cover(tmp_path, shell, reasons, code, warned, passed):
+    """ESLint 9 exits 0 and only warns about such a file, and the hook used to drop that output."""
+    program = interpreter(shell)
+    repo = make_repo(tmp_path)
+    for name in ('one.ts', 'two.ts'):
+        (repo / name).write_text('debugger;\n', encoding='utf-8')
+    subprocess.run(['git', 'rm', '-q', '--cached', 'gone/app.ts'], cwd=repo, check=True, timeout=120)
+    subprocess.run(['git', 'add', 'one.ts', 'two.ts'], cwd=repo, check=True, timeout=120)
+    env = make_environment(tmp_path, 'eslint', shell, 'trusted')
+    # The layout of ESLint's default report.
+    report = ''.join(f'\n/repo/{name}\n  0:0  warning  {reason}\n'
+                     for name, reason in zip(('one.ts', 'two.ts'), reasons) if reason)
+    env['SCAN_ESLINT_BIN'] = str(application(tmp_path / 'reporting', 'eslint', f'print({report!r})\nraise SystemExit({code})\n'))
+    options = [] if shell == 'sh' else ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File']
+    result = subprocess.run([program, *options, (HOOKS / f'eslint.{shell}').as_posix()], cwd=repo, env=env,
+                            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+    output = result.stdout + result.stderr
+    assert result.returncode == code, output
+    assert ('PASS' in output) == passed, output
+    assert ('FAIL' in output) == bool(code), output
+    # As for the hook's other "nothing was linted" exits, no report claims a pass.
+    assert (repo / '.scanning' / 'last-scan.json').exists() == (passed or bool(code)), output
+    assert ('notlinted' in flat(output)) == bool(warned), output
+    for name in ('one.ts', 'two.ts'):
+        assert (f'/repo/{name}' in output) == (name in warned or bool(code)), output
+
+
+@pytest.mark.parametrize('name, sibling, message', [
+    ('eslint', True, 'eslint.cmd'), ('eslint', False, 'Use the .cmd or .exe file'), ('eslint.js', False, 'Use the .cmd'),
+    ('eslint.cmd', False, None), ('eslint.CMD', False, None), ('eslint.exe', False, None), ('eslint.ps1', False, None),
+])
+def test_the_windows_check_itself_on_every_system(tmp_path, name, sibling, message):
+    """CI has no Windows runner, so run the check with its own platform condition taken out."""
+    source = (HOOKS / 'lib/common.ps1').read_text(encoding='utf-8')
+    function = source[source.index('function Assert-RunnableTool {'):source.index('function Get-TrustedAppTool {')]
+    condition = "if ([Environment]::OSVersion.Platform -ne 'Win32NT') { return }"
+    assert function.count(condition) == 1
+    if sibling:
+        (tmp_path / f'{name}.cmd').write_text('', encoding='utf-8')
+    script = tmp_path / 'check.ps1'
+    script.write_text('param($Tool)\n$ErrorActionPreference = "Stop"\n' + function.replace(condition, '')
+                      + '\nAssert-RunnableTool $Tool\n"accepted"\n', encoding='utf-8')
+    result = subprocess.run([interpreter('ps1'), '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(script),
+                             str(tmp_path / name)], capture_output=True, text=True, encoding='utf-8',
+                            errors='replace', timeout=120)
+    output = result.stdout + result.stderr
+    if message is None:
+        assert result.returncode == 0 and 'accepted' in output, output
+    else:
+        assert result.returncode != 0 and 'accepted' not in output, output
+        assert flat(message) in flat(output)
+
+
+@pytest.mark.parametrize('allowed', [False, True])
+@pytest.mark.parametrize('tool', TOOLS)
+def test_a_runner_without_an_exit_code_is_not_a_pass(tmp_path, tool, allowed):
+    """A script that never sets $LASTEXITCODE must not inherit the 0 of an earlier git call."""
+    repo = make_repo(tmp_path)
+    env = make_environment(tmp_path, tool, 'ps1', 'trusted')
+    runner = tmp_path / 'tools' / f'{tool}.ps1'
+    runner.write_text("Write-Output 'started'\n", encoding='utf-8')
+    env.update({f'SCAN_{tool.upper()}_BIN': str(runner), 'SCAN_ALLOW_TOOL_ERRORS': '1' if allowed else '0'})
+    result = run_powershell_hook(repo, env, tool)
+    output = result.stdout + result.stderr
+    assert result.returncode == 1, output
+    assert 'PASS' not in output
+    assert 'returnednoexitcode;scanincomplete' in flat(output)
+
+
 def test_working_dir_check_imports_nothing_from_the_vendored_library_directory(tmp_path):
     library = tmp_path / 'hooks/lib'
     library.mkdir(parents=True)
