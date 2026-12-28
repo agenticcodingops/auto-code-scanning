@@ -14,7 +14,8 @@ platform, start with [Getting started](SETUP-GUIDE.md).
 
 v3.0.0 was a breaking release that made local and CI scans stricter and harder to
 bypass by accident. Later v3 releases fixed bugs, added pin maintenance, and tightened
-incomplete-scan blocking. Highlights, from the [changelog](../CHANGELOG.md):
+incomplete-scan blocking. Highlights up to v3.1.6; for later releases, read the
+[changelog](../CHANGELOG.md):
 
 - **Incomplete scans block by default.** A scanner that fails, writes no report or
   writes an invalid one blocks the commit, push or CI run instead of passing (v3.0.0).
