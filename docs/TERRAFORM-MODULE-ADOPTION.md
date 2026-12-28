@@ -151,9 +151,9 @@ Results" comment with up to 20 findings. For the full list, download the result 
 GitHub CLI (`gh`) and `jq`. The `aggregated-results` artifact is kept for one day.
 
 ```bash
-# The scan of the commit you pushed. Copy the databaseId of the newest run.
-gh run list --workflow terraform-scan.yml --event pull_request \
-  --commit "$(git rev-parse HEAD)" --limit 5 --json databaseId,createdAt,status
+# The runs of the commit you pushed. Copy the databaseId of your scan workflow's newest run.
+gh run list --event pull_request --commit "$(git rev-parse HEAD)" \
+  --json databaseId,workflowName,createdAt,status
 gh run watch <run-id>
 gh run download <run-id> --name aggregated-results --dir first
 # One line per open finding: severity, tool, rule, file, resource, first line, last line, fingerprint
@@ -162,7 +162,9 @@ jq -r '.findings[] | select((.suppressed or .baseline) | not)
   | LC_ALL=C sort > first.tsv
 ```
 
-The download works even when the check failed: the artifact is uploaded either way.
+The download also works when findings made the check fail. If there is no
+`aggregated-results` artifact, the scan stopped before it had a result: open the failed
+job's log with `gh run view <run-id> --log-failed`.
 
 ### 5. Decide how each finding is handled
 

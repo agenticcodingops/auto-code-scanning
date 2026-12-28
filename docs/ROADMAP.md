@@ -8,6 +8,8 @@ platform, start with [Getting started](SETUP-GUIDE.md).
 > error-handling descriptions no longer match the code; the current references in the
 > [documentation index](README.md) describe how it works today.
 
+<a id="v3--shipped-v300-to-v316"></a>
+
 ## v3 — shipped (v3.0.0 and later)
 
 v3.0.0 was a breaking release that made local and CI scans stricter and harder to

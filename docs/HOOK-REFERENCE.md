@@ -345,7 +345,7 @@ and tells setup verification what to check.
 
 ##### Semgrep warnings
 
-This behaviour, and `--strict`, are new in 3.2.0.
+The handling below is new in 3.2.0. Earlier hooks also pass `--strict` on to Semgrep.
 
 Both Semgrep hooks read the `errors` list of Semgrep's report. `PartialParsing`,
 `Syntax error` and `Internal matching error` entries that name a file are warnings: the hook

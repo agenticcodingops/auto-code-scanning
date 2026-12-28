@@ -141,6 +141,12 @@ The PowerShell aggregator merges findings that share the same file, resource and
 
 Example: If Trivy reports a finding as HIGH and Checkov reports the same finding as CRITICAL, the merged finding severity is CRITICAL.
 
+## Implementation reference
+
+The scripts that normalise severities are listed in
+[severity implementation](maintainers/SEVERITY-IMPLEMENTATION.md). If this page and the code
+disagree, the code wins: please open an issue.
+
 ## Compatibility exceptions
 
 Letter case and non-text severities are handled slightly differently in each script. This
