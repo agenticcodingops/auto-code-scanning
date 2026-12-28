@@ -545,8 +545,8 @@ Keep vendored shell files at LF line endings. Merge the following into the consu
 ## 6. Configure CI callers
 
 A **caller** is a small workflow that invokes a reusable workflow. CI reads its settings
-from the pull request's **base** branch, not from the pull request, so that a pull request
-cannot weaken its own check. The first adoption therefore needs two pull requests:
+from the pull request's **base** branch, so a change to the settings takes effect only after
+it is merged. The first adoption therefore needs two pull requests:
 
 1. **Settings first.** `scan-config.yaml`, `.scanning/configs/` and the hook files, without the
    new files in `.github/workflows/`. Step 8 makes this commit. Merge it.
