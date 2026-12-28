@@ -346,7 +346,8 @@ and tells setup verification what to check.
 ##### Semgrep warnings
 
 This section applies from version 3.2.0. In versions 3.0.0 to 3.1.7, every error in Semgrep's report
-blocks the commit, with the message `Incomplete scanner report`.
+blocks the commit. The message is `Incomplete scanner report` on Windows and `Invalid scanner report`
+on macOS and Linux.
 
 Both Semgrep hooks read the `errors` list of Semgrep's report. `PartialParsing`,
 `Syntax error` and `Internal matching error` entries that name a file are warnings: the hook
