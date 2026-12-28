@@ -1,0 +1,379 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "results": [
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "9e55f331a890097ebed0b4d06a7b098894a6dde9001be703d8aebe222f6ffa766820a83d9e34273f30f75f82b23e5d1bffa1ef97bcef79901009d9cc1dc39338_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "levels.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 9,
+                  "endLine": 1,
+                  "snippet": {
+                    "text": "finfo(1);"
+                  },
+                  "startColumn": 1,
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "INFO rule"
+          },
+          "properties": {},
+          "ruleId": "level-info"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "5fcf241d4dcf8b0bec1a7ed61a1b053814088e89d350fef176edbae262285f9f2a65b6fc732fa7c10d82756c96c6b19dab3f08cbd28b700a58e63b36bb6e93e6_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "levels.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 8,
+                  "endLine": 2,
+                  "snippet": {
+                    "text": "flow(1);"
+                  },
+                  "startColumn": 1,
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "LOW rule"
+          },
+          "properties": {},
+          "ruleId": "level-low"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "c3e3971c86bf0210827a73f1f67451eeb8cae245a5b98cb3d4c6f778f45d0d74594fa4b6f3bce1aa8071ddb36af7bdb0b306e13f0ab77931deb2f7875e8bb040_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "levels.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 12,
+                  "endLine": 3,
+                  "snippet": {
+                    "text": "fwarning(1);"
+                  },
+                  "startColumn": 1,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "WARNING rule"
+          },
+          "properties": {},
+          "ruleId": "level-warning"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "7fcf2bc06118118252f57da563c6a25b2b58ce62970f6737c1f3bba8106742947d12d75306a307a3561833564ce89fe9a8b5033d73103b91208481c1321c2fff_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "levels.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 11,
+                  "endLine": 4,
+                  "snippet": {
+                    "text": "fmedium(1);"
+                  },
+                  "startColumn": 1,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "MEDIUM rule"
+          },
+          "properties": {},
+          "ruleId": "level-medium"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "8fc3c14d5c8187cbd1f5770b288000958fbd14dcd1949025d150c69d0e9ebfe69559943c41c7cd9d26950e3d31aeed2df2a75504ddb8a4b748ea9a3b2610b7ac_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "levels.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 10,
+                  "endLine": 5,
+                  "snippet": {
+                    "text": "ferror(1);"
+                  },
+                  "startColumn": 1,
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "ERROR rule"
+          },
+          "properties": {},
+          "ruleId": "level-error"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "d8e68ef57e356f66bba452a98c84a093b3a390a3264f3f73787b66061ba683375c691f23012739e2a5954ffdcc6d6527a2f0278840c4399cc219f108f2025924_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "levels.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 9,
+                  "endLine": 6,
+                  "snippet": {
+                    "text": "fhigh(1);"
+                  },
+                  "startColumn": 1,
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "HIGH rule"
+          },
+          "properties": {},
+          "ruleId": "level-high"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "6fff765b1bc8373838f6d21a355b428569484b0d640a12b70ad987360b07f7210a5e968ed9a05299ed174272a57c5c69ef7a95bb5451a613369b6a065570f644_0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "levels.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 13,
+                  "endLine": 7,
+                  "snippet": {
+                    "text": "fcritical(1); // nosemgrep"
+                  },
+                  "startColumn": 1,
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "CRITICAL rule"
+          },
+          "properties": {},
+          "ruleId": "level-critical",
+          "suppressions": [
+            {
+              "kind": "inSource"
+            }
+          ]
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Semgrep OSS",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "CRITICAL rule"
+              },
+              "help": {
+                "markdown": "CRITICAL rule",
+                "text": "CRITICAL rule"
+              },
+              "id": "level-critical",
+              "name": "level-critical",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: level-critical"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "ERROR rule"
+              },
+              "help": {
+                "markdown": "ERROR rule",
+                "text": "ERROR rule"
+              },
+              "id": "level-error",
+              "name": "level-error",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: level-error"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "HIGH rule"
+              },
+              "help": {
+                "markdown": "HIGH rule",
+                "text": "HIGH rule"
+              },
+              "id": "level-high",
+              "name": "level-high",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: level-high"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "INFO rule"
+              },
+              "help": {
+                "markdown": "INFO rule",
+                "text": "INFO rule"
+              },
+              "id": "level-info",
+              "name": "level-info",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: level-info"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "LOW rule"
+              },
+              "help": {
+                "markdown": "LOW rule",
+                "text": "LOW rule"
+              },
+              "id": "level-low",
+              "name": "level-low",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: level-low"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "MEDIUM rule"
+              },
+              "help": {
+                "markdown": "MEDIUM rule",
+                "text": "MEDIUM rule"
+              },
+              "id": "level-medium",
+              "name": "level-medium",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: level-medium"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "WARNING rule"
+              },
+              "help": {
+                "markdown": "WARNING rule",
+                "text": "WARNING rule"
+              },
+              "id": "level-warning",
+              "name": "level-warning",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: level-warning"
+              }
+            }
+          ],
+          "semanticVersion": "1.184.0"
+        }
+      }
+    }
+  ],
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json"
+}

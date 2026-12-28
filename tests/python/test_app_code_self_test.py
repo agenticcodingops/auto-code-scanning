@@ -267,7 +267,12 @@ def test_scan_directory_validation_precedes_every_use_and_targets_follow_option_
     steps = yaml.safe_load(WORKFLOW.read_text(encoding='utf-8'))['jobs'][job]['steps']
     validation = validation_step(job)
     scans = [s for s in steps if command in s.get('run', '')]
-    assert len(scans) == 2  # Report and findings gate must use the same safe target.
+    if job == 'semgrep':
+        assert len(scans) == 1  # The gate reads the report of this scan and starts no other.
+        gate = next(s for s in steps if s.get('name') == 'Gate on findings')
+        assert 'semgrep-${SG_LANG}.sarif' in gate['run'] and 'semgrep-${SG_LANG}.sarif' in scans[0]['run']
+    else:
+        assert len(scans) == 2  # Report and findings gate must use the same safe target.
     for step in scans:
         assert steps.index(validation) < steps.index(step)
         assert step['env']['SCAN_DIRECTORY'] == '${{ inputs.scan-directory }}'

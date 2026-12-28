@@ -32,7 +32,7 @@ on:
         required: false
         default: ""
       severity:
-        description: "One Semgrep severity (INFO, WARNING, ERROR); empty includes all levels."
+        description: "One level: ERROR (with HIGH and CRITICAL rules), WARNING (with MEDIUM) or INFO (with LOW); empty includes all levels."
         type: string
         required: false
         default: "ERROR"
@@ -298,17 +298,41 @@ jobs:
           SG_SEVERITY: ${{ inputs.severity }}
           SG_LANG: ${{ matrix.language }}
           SCAN_DIRECTORY: ${{ inputs.scan-directory }}
+        # Semgrep accepts rules marked HIGH and CRITICAL, but its --severity option takes only
+        # INFO, WARNING or ERROR and matches that word exactly, so ERROR would leave them out.
+        # Scan every level, then keep the requested one: SARIF has one level for ERROR, HIGH
+        # and CRITICAL (error), one for WARNING and MEDIUM (warning), one for INFO and LOW (note).
         run: |
           test -e "${SCAN_DIRECTORY}"
-          severity=()
-          [[ -z "${SG_SEVERITY}" ]] || severity=(--severity "${SG_SEVERITY}")
+          case "${SG_SEVERITY}" in
+            ''|INFO|WARNING|ERROR) ;;
+            *) echo "::error::severity must be INFO, WARNING, ERROR or empty"; exit 2 ;;
+          esac
           out="semgrep-${SG_LANG}.sarif"
           semgrep scan \
             --config "${SG_CONFIG}" \
-            "${severity[@]}" \
             --sarif --output "${out}" \
             --disable-nosem --metrics off --quiet -- "${SCAN_DIRECTORY}"
           test -s "${out}"
+          python3 -I - "${out}" <<'PY'
+          import json, os, sys
+
+          levels = {"INFO": "note", "WARNING": "warning", "ERROR": "error"}
+          wanted = levels.get(os.environ["SG_SEVERITY"])
+          with open(sys.argv[1], encoding="utf-8") as report:
+              sarif = json.load(report)
+          for run in sarif["runs"]:
+              by_rule = {rule["id"]: (rule.get("defaultConfiguration") or {}).get("level")
+                         for rule in run["tool"]["driver"].get("rules", [])}
+              # A result whose level is not known stays in the report and the gate.
+              run["results"] = [
+                  result for result in run["results"]
+                  if wanted is None
+                  or (result.get("level") or by_rule.get(result.get("ruleId"))) in (wanted, None)
+              ]
+          with open(sys.argv[1], "w", encoding="utf-8") as report:
+              json.dump(sarif, report)
+          PY
 
       - name: Record SARIF category
         id: category
@@ -343,18 +367,28 @@ jobs:
         if: inputs.fail-on-findings
         env:
           PYTHONUTF8: "1"
-          SEMGREP_SEND_METRICS: "off"
-          SG_CONFIG: ${{ steps.ruleset.outputs.config }}
-          SG_SEVERITY: ${{ inputs.severity }}
-          SCAN_DIRECTORY: ${{ inputs.scan-directory }}
+          SG_LANG: ${{ matrix.language }}
+        # Gate on the report above, so the upload and the gate cannot disagree. Every result
+        # counts, also one that SARIF marks as suppressed: --disable-nosem does not clear that mark.
         run: |
-          test -e "${SCAN_DIRECTORY}"
-          severity=()
-          [[ -z "${SG_SEVERITY}" ]] || severity=(--severity "${SG_SEVERITY}")
-          semgrep scan \
-            --config "${SG_CONFIG}" \
-            "${severity[@]}" \
-            --disable-nosem --error --metrics off --quiet -- "${SCAN_DIRECTORY}"
+          python3 -I - "semgrep-${SG_LANG}.sarif" <<'PY'
+          import json, sys
+
+          def plain(value):
+              # One line without control characters: scanned code must not start a workflow command.
+              return "".join(c if c.isprintable() else " " for c in str(value))
+
+          with open(sys.argv[1], encoding="utf-8") as report:
+              results = [result for run in json.load(report)["runs"] for result in run["results"]]
+          for result in results:
+              place = ((result.get("locations") or [{}])[0].get("physicalLocation") or {})
+              path = (place.get("artifactLocation") or {}).get("uri", "unknown file")
+              line = (place.get("region") or {}).get("startLine", 0)
+              message = (result.get("message") or {}).get("text", "")
+              print(plain(f"- {path}:{line} {result.get('ruleId')}: {message}"))
+          print(f"Semgrep findings: {len(results)}")
+          sys.exit(1 if results else 0)
+          PY
 
   # ==========================================================================
   # SECRETS — Trivy secret scan over the tree => distinct category

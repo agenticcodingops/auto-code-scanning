@@ -1,0 +1,11 @@
+# One rule for every severity that Semgrep 1.184.0 accepts in a rule file. levels.ts matches each once.
+# report.sarif is the output of that version for these two files:
+#   semgrep scan --config rules.yaml --metrics off --disable-nosem --sarif --output report.sarif levels.ts
+rules:
+  - {id: level-info, languages: [typescript], severity: INFO, message: INFO rule, pattern: finfo($X)}
+  - {id: level-low, languages: [typescript], severity: LOW, message: LOW rule, pattern: flow($X)}
+  - {id: level-warning, languages: [typescript], severity: WARNING, message: WARNING rule, pattern: fwarning($X)}
+  - {id: level-medium, languages: [typescript], severity: MEDIUM, message: MEDIUM rule, pattern: fmedium($X)}
+  - {id: level-error, languages: [typescript], severity: ERROR, message: ERROR rule, pattern: ferror($X)}
+  - {id: level-high, languages: [typescript], severity: HIGH, message: HIGH rule, pattern: fhigh($X)}
+  - {id: level-critical, languages: [typescript], severity: CRITICAL, message: CRITICAL rule, pattern: fcritical($X)}
