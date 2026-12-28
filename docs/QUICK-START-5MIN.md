@@ -260,7 +260,8 @@ Set-up wrote `code-security-scan.yml` into `.github/workflows/` for every reposi
    names the same release: `git restore <file>` brings it back.
 
    Does your file have a `languages:` line, as the C# and TypeScript file from "Add one file" does? Remove it, or
-   name every language there that you use. GitHub then follows this line and not `scan-config.yaml`, so it does not
+   name `csharp`, `typescript` or both there. Use `typescript` for JavaScript too. No other value works, so do not add
+   `sql` or `terraform`. GitHub then follows this line and not `scan-config.yaml`, so it does not
    scan a language that is missing there.
 3. Replace the release tag on each `uses:` line with the full SHA from step 2. In `terraform-scan.yml`, replace
    the value of `scanning-repo-ref` too:

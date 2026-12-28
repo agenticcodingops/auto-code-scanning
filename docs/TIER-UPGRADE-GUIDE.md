@@ -94,10 +94,11 @@ Set-up replaces files without asking, and Git is your backup. Commit everything 
 
 ```bash
 git status --short
+git rev-parse HEAD
 git switch -c chore/stricter-tier
 ```
 
-The first command must print nothing.
+The first command must print nothing. Write down the commit that the second one prints: you need it if you want to go back.
 
 Also write down which lines you changed yourself in `.pre-commit-config.yaml`, `scan-config.yaml`, `.scanning/configs/`, the
 workflow files with their pinned commits, and the Claude Code hooks. You put them back in step 4.
@@ -202,10 +203,11 @@ The strict template also has Commitizen, which checks the form of commit message
 
 Stage a real change, commit it and push it. The new hooks appear in the output. Then open a pull request, and merge it after a review.
 
-If a new hook stops this commit or push and you cannot solve the reason now, take the old list of hooks back on your branch:
+If a new hook stops this commit or push and you cannot solve the reason now, take the old list of hooks back on your branch. Use
+the commit that you wrote down in step 1:
 
 ```bash
-git restore --source=origin/main --staged --worktree .pre-commit-config.yaml
+git restore --source=<commit from step 1> --staged --worktree .pre-commit-config.yaml
 ```
 
 Then commit and push again. If the new hooks stop your work after the merge, revert the pull request. The next commit then uses the old list

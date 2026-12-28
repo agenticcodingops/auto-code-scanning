@@ -38,8 +38,12 @@ workflow decide the rest on GitHub.
 
 ## On your computer
 
-Lefthook or pre-commit starts one script for every hook, `hooks/dispatcher.sh`. So each check is the same with both runners. One thing differs: Lefthook stages
-the files that a formatter changed, and with pre-commit such a change stops the commit until you stage the files and commit again.
+Lefthook or pre-commit starts one script for every hook, `hooks/dispatcher.sh`. So one hook does the same check with both runners. Two things differ:
+
+- Which hooks run. Lefthook has one list for every tier. With pre-commit, the tier decides, and the templates have no hooks for
+  application code: see [What each tier blocks](TIER-UPGRADE-GUIDE.md#what-each-tier-blocks).
+- What happens after a formatter changes a file. Lefthook stages the file. With pre-commit, the commit stops until you stage the file
+  and commit again.
 
 ```mermaid
 flowchart TB
@@ -58,7 +62,6 @@ flowchart TB
 
 - Every hook has two versions, `.sh` and `.ps1`. Windows uses `pwsh` if it is installed, and Windows PowerShell if not. Shared functions are in `hooks/lib/`.
 - An unfinished scan blocks: a missing tool, a failed tool, an unsafe path, wrong settings or a report that is not valid.
-  From version 3.2.0, some errors of Semgrep in a file are [only warnings](HOOK-REFERENCE.md#semgrep-warnings).
   `SCAN_ALLOW_TOOL_ERRORS=1` turns only some tool failures into warnings. From version 3.2.0, the Semgrep hooks give a warning, not a block, for
   [some errors](HOOK-REFERENCE.md#semgrep-warnings).
 - File names with spaces or line breaks are safe. The hooks get the names from Git with a separator that no file name can contain.

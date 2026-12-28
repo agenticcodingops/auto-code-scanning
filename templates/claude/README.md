@@ -24,8 +24,8 @@ The hooks are an early check. They do not replace the checks when you commit, wh
 On Windows, `settings.json` uses `pwsh` (PowerShell 7). On macOS and Linux, set-up installs `settings.unix.json` under this name, which
 uses `bash`.
 
-The hooks call the shared scripts in `scripts/` and `hooks/`. Commit all these files to your repository. `.claude/` is on the list of paths
-that the [fix loop](../../docs/FIX-LOOP.md) must never change.
+The hooks call the shared scripts in `scripts/` and `hooks/`. Commit all these files to your repository. `.claude/` is in the shipped list
+`fix_loop.gated_paths`. While it is there, the [fix loop](../../docs/FIX-LOOP.md) cannot change these files: a check refuses the whole fix.
 
 ## 1. Check your settings file
 

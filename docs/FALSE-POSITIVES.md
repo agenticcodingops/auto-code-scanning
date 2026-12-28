@@ -272,8 +272,9 @@ To skip generated files, use
 [`semgrep_hook_exclude`](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep) in
 `scan-config.yaml`. It works from version 3.2.0. With v3.1.7 or older it has no effect.
 
-If you have many old findings at once, do not write an entry for each one. Create a baseline, as
-[Exceptions and old findings](SETUP-GUIDE.md#exceptions-and-old-findings) shows.
+A baseline does not help here: the local hooks and the application scan on GitHub do not read it. It is only for the Terraform scan on
+GitHub and for `scripts/scan.py`. If you have many old Terraform findings, see
+[Exceptions and old findings](SETUP-GUIDE.md#exceptions-and-old-findings).
 
 ## Next step
 

@@ -30,7 +30,8 @@ second command.
 
 1. Stage a small, clean change to a file in your language, and commit it. The secret checks run, and the
    commit succeeds. With Lefthook, or with pre-commit in the standard or strict tier, a Terraform change also runs `trivy-iac-critical`.
-   The starter tier of pre-commit has no such check at commit, so for Terraform go on with [part 3](#3-test-a-scan-on-demand).
+   The starter tier of pre-commit has no such check at commit. For Terraform with that tier, skip the other steps here and test the finding in
+   [part 3](#3-test-a-scan-on-demand).
 2. Add a finding on purpose. For Terraform, use the first example in
    [Work with the checks every day](DEVELOPER-WORKFLOW.md#fix-the-finding). For application code, see
    [Test application code](#5-test-application-code). Stage it and commit. Git stops the commit, and the
@@ -44,13 +45,15 @@ see [the secret scanner evaluation](../archive/SECRET-SCANNER-EVALUATION.md).
 
 ## 3. Test a scan on demand
 
-For Terraform, run:
+For Terraform, first add a finding on purpose: the first example in [Work with the checks every day](DEVELOPER-WORKFLOW.md#fix-the-finding).
+You need not stage it. Then run:
 
 ```bash
 python scripts/scan.py . --tools trivy --format json
 ```
 
 You see one JSON document. Messages go to the error output. Exit code 0 means no finding, 1 means findings, and 2 means that a tool failed.
+Now you must get 1, and the list `findings` names your file. Remove the finding and run the command again: it is no longer in the list.
 
 If you have an exceptions file in format 2.0, check it too. An entry that is not valid or has expired gives an error:
 
@@ -110,7 +113,8 @@ printf 'refs/heads/main %s refs/heads/main %040d\n' "$tip" 0 |
 
 Lefthook has these hooks. The templates for pre-commit do not. With pre-commit, first add the lines for your languages to
 `.pre-commit-config.yaml`, as in [this example](VERSION-PINNING.md#pin-the-pre-commit-file). For the C# format check, also add
-`- id: dotnet-format`. Otherwise these tests check nothing.
+`- id: dotnet-format`. Otherwise these tests check nothing. The hooks `prettier` and `eslint` block until you have installed the tools and their settings:
+see [Prettier](SETUP-GUIDE.md#prettier-for-every-repository-that-uses-lefthook) and [ESLint](SETUP-GUIDE.md#eslint-for-typescript-or-javascript).
 
 1. For JavaScript or TypeScript, stage the file with `eval` from
    [Make the check required, step 4](CI-ONLY.md#4-merge-then-require-the-check). For C#, use a line that a rule

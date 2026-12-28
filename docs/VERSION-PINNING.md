@@ -177,7 +177,7 @@ For the local hooks:
 
    Install other hook types that you use in the same way, but not `pre-push`. Set-up installed a push hook of its own, and
    that one must stay.
-3. Test it: run `pre-commit run --all-files`, stage a real change and commit it, and do the
+3. Test it: run `lefthook run pre-commit --all-files` with Lefthook, or `pre-commit run --all-files` with pre-commit. Then stage a real change and commit it, and do the
    [push test](TESTING-GUIDE-CONSUMING-REPO.md#4-test-a-push-that-stays-on-your-computer).
 
 ## What the version numbers mean
@@ -231,7 +231,8 @@ the new release, so that your computer and GitHub use the same ones: see
 [step 2 of the upgrade](UPGRADING.md#2-move-your-copy-of-the-platform-and-the-scanners).
 
 The version of the agent in the fix loop also comes with the release that you pin. Changing
-`fix_loop.claude_code_action_ref` in your `scan-config.yaml` does not change the agent that runs.
+`fix_loop.claude_code_action_ref` in your `scan-config.yaml` does not change the agent that runs. [Pinned actions](SECURITY-MODEL.md#pinned-actions)
+names the pinned version of `claude-code-action`, and says why CVE-2025-66032 does not affect it.
 
 ## Use a fork or a mirror
 <a id="calling-a-fork-or-mirror"></a>

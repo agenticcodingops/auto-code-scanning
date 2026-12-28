@@ -255,7 +255,7 @@ TFLint settings, but the hook does not use that copy.
 ### Prettier, for every repository that uses Lefthook
 
 Lefthook also formats Markdown and JSON, and set-up adds JSON files. So a Terraform-only repository needs
-Prettier too. Skip this part only if you use pre-commit. PowerShell:
+Prettier too. Skip this part only if you use pre-commit and do not add the `prettier` hook to it. PowerShell:
 
 ```powershell
 $FormatTools = Join-Path $HOME '.config/auto-code-scanning/formatters'
@@ -337,7 +337,7 @@ A hook that cannot find them ends with exit code 1. So a commit from a new termi
 Git client with windows is blocked, with an error such as `Set SCAN_PRETTIER_BIN and
 SCAN_PRETTIER_CONFIG to external trusted paths` or `SCAN_TFLINT_CONFIG must name a
 trusted external config`. Save them for your user account, with the paths that you
-created. Leave out the Prettier lines if you use pre-commit, and add the
+created. Leave out the Prettier lines if you use pre-commit without the `prettier` hook, and add the
 ESLint lines if you set those variables.
 
 On Windows, use the same PowerShell 7 terminal where you set the variables, because
@@ -487,8 +487,9 @@ then passes the same input to pre-commit's own push hook, which it keeps as
 `pre-commit install --hook-type pre-push`.
 
 If you add a language later, merge the change that turns it on before you add code in that language. The scan on
-GitHub reads the languages from the branch that you merge into. If your workflow file has a `languages:` line, add the
-new language there too: that line replaces the choice in `scan-config.yaml`.
+GitHub reads the languages from the branch that you merge into. If your workflow file has a `languages:` line, that line
+replaces the choice in `scan-config.yaml`. For C#, add `csharp` there, and for TypeScript or JavaScript, add `typescript`. Do not add
+`sql` or `terraform`: the scan fails with any other value.
 
 ### Undo set-up before you commit
 
@@ -661,7 +662,8 @@ file, the two scans can cancel each other.
 1. If you had a workflow file before, run `git diff .github/workflows` to see what set-up changed. Put back your
    `cloud-provider`, your other settings and your pins.
 
-   Does your file for application code have a `languages:` line? Remove it, or name every language there that you use.
+   Does your file for application code have a `languages:` line? Remove it, or name `csharp`, `typescript` or both there. Use
+   `typescript` for JavaScript too. No other value works, so do not add `sql` or `terraform`.
    GitHub then follows this line and not `scan-config.yaml`, so it does not scan a language that is missing there.
 2. In each file, replace the release tag on the `uses:` line with the full SHA from step 3. In the Terraform file, set
    `scanning-repo-ref` to the same SHA. Change these lines and leave the rest as it is
