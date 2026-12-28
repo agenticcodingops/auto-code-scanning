@@ -231,16 +231,9 @@ on a PR, then the workflow re-verifies and pushes it. It is **off by default** a
 review comment starts it on a PR labelled `ai-autofix`; adding the label alone starts
 nothing. A manual `workflow_dispatch` starts it for a given PR without the label.
 
-It is a hardened **split-job design** that deliberately breaks the "lethal trifecta"
-(untrusted input + write credentials + egress never share a job), and runs the PR's own
-code only in a job that holds no secret:
-
-| Job | Context | Token | What it does |
-|-----|---------|-------|--------------|
-| **analyze** | untrusted PR/review text | **read-only**, no push creds; model credentials in the agent step only | Runs `claude-code-action` with a scoped tool allowlist that runs no build, test or package command; treats every PR/review/issue comment as **untrusted data** (never as instructions); emits a vetted **patch artifact** and its SHA-256 only |
-| **verify** | the PR's code + the patch | read-only, **no secrets** | Runs the base-sourced `build_verify_cmd`; hands the push job nothing but its pass/fail result |
-| **apply-and-push** | trusted artifact only; runs no project code | `AUTOFIX_TOKEN` (push step) | Checks the artifact digests, builds one tree from the **exact analyzed SHA** + patch, re-enforces the allowlist gate via `scripts/check-fix-allowlist.py` and the **secret scan** on added/modified fix files from that tree, commits it with `.fix-attempts` bumped, and pushes that commit with hooks off |
-| **flag-human-review** | — | issues/PR write | Labels `needs-human-review` and comments on cap / gate / failure |
+The work is split into jobs, so that untrusted text, the credentials that can push, and the pull
+request's own code never meet in one job. What each job may do is in the
+[security model](SECURITY-MODEL.md#3-the-job-split-autonomous-fixyml).
 
 Key guarantees for an agent operating in this flow:
 

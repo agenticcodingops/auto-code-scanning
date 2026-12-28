@@ -54,7 +54,7 @@ The commands below use Bash, and the [GitHub CLI](https://cli.github.com/) (`gh`
 
 3. Open a pull request and wait for the scan. **Expected result:** every scan job is green.
    Handle each new finding before you merge: fix it, or approve an exception as in
-   [suppression governance](SUPPRESSION-GOVERNANCE.md).
+   [handle a false positive](FALSE-POSITIVES.md).
 
 **To undo it,** revert the pull request.
 
@@ -186,5 +186,5 @@ the old tag. With pre-commit, also run `python hooks/pre-push.py --install-pre-c
 ## Next step
 
 - Prove that the hooks still block: [consumer acceptance tests](TESTING-GUIDE-CONSUMING-REPO.md).
-- A finding is wrong: [troubleshooting](TROUBLESHOOTING.md).
+- A finding is wrong: [handle a false positive](FALSE-POSITIVES.md).
 - Why commits and not tags: [version pinning](VERSION-PINNING.md).

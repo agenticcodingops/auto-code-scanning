@@ -161,7 +161,7 @@ See [baselines](SETUP-GUIDE.md#9-suppressions-and-baselines).
 | View last scan results | `cat .scanning/last-scan.json` |
 | Validate suppressions | `python scripts/validate-suppressions.py .scan-suppressions.yaml --ci` |
 | Clear the pre-commit cache | `pre-commit clean` |
-| Upgrade installed hooks | Follow [the coordinated upgrade](SETUP-GUIDE.md#10-upgrade-between-releases) |
+| Upgrade installed hooks | Follow [Upgrade to a newer release](UPGRADING.md) |
 
 ## Common Hook IDs for SKIP
 
