@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="676" viewBox="0 0 640 676" role="img" aria-labelledby="t d">
+  <title id="t">From the first scan to a required check</title>
+  <desc id="d">You open a pull request that adds the workflow file. The scan runs. If it reports a critical or high finding, fix it or record an exception, and the scan runs again. If it reports none, the check is green. Then you pin the exact commit, merge the pull request, and an administrator makes the check required. From then on, a failed check stops a merge.</desc>
+  <style>
+    :root { --page: #ffffff; --box: #f6f6f8; --edge: #85858a; --text: #202020; --quiet: #5c5c5c; --good: #116a5e; --stop: #ad0707; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #1f1f1f; --box: #262626; --edge: #6e6e6e; --text: #e6e6e6; --quiet: #b4b4b4; --good: #2bc2a9; --stop: #f0787c; }
+    }
+    text { font: 20px "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text); }
+    .head { font-weight: 600; font-size: 21px; }
+    .quiet { fill: var(--quiet); }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 20px; }
+    .box { fill: var(--box); stroke: var(--edge); stroke-width: 1.5; }
+    .good { stroke: var(--good); stroke-width: 2.5; }
+    .stop { stroke: var(--stop); stroke-width: 2.5; }
+    .arrow { fill: none; stroke: var(--quiet); stroke-width: 2; }
+  </style>
+  <rect width="640" height="676" fill="var(--page)"/>
+  <rect class="box" x="150" y="10" width="340" height="72" rx="4"/>
+  <text class="head" x="166" y="39">Open a pull request</text>
+  <text x="166" y="67">It adds the workflow file</text>
+  <path class="arrow" d="M320 84V116m-7-8l7 8 7-8"/>
+  <rect class="box" x="150" y="118" width="340" height="72" rx="4"/>
+  <text class="head" x="166" y="147">The scan runs</text>
+  <text x="166" y="175">Critical or high finding?</text>
+  <path class="arrow" d="M200 192V244m-7-8l7 8 7-8"/>
+  <path class="arrow" d="M440 192V244m-7-8l7 8 7-8"/>
+  <text class="quiet" x="188" y="224" text-anchor="end">yes</text>
+  <text class="quiet" x="454" y="224">no</text>
+  <rect class="box stop" x="10" y="246" width="300" height="72" rx="4"/>
+  <text class="head" x="26" y="275">Fix it</text>
+  <text x="26" y="303">or record an exception</text>
+  <rect class="box good" x="330" y="246" width="300" height="72" rx="4"/>
+  <text class="head" x="346" y="275">The check is green</text>
+  <text x="346" y="303">Nothing blocks the merge</text>
+  <path class="arrow" d="M30 244V154H146m-8-7l8 7-8 7"/>
+  <text class="quiet" x="20" y="144">scan again</text>
+  <path class="arrow" d="M480 320V352m-7-8l7 8 7-8"/>
+  <rect class="box" x="150" y="354" width="480" height="72" rx="4"/>
+  <text class="head" x="166" y="383">Pin the exact commit</text>
+  <text x="166" y="411">The scan then changes only when you change it</text>
+  <path class="arrow" d="M480 428V460m-7-8l7 8 7-8"/>
+  <rect class="box" x="150" y="462" width="480" height="44" rx="4"/>
+  <text class="head" x="166" y="491">Merge</text>
+  <path class="arrow" d="M480 508V540m-7-8l7 8 7-8"/>
+  <rect class="box" x="150" y="542" width="480" height="44" rx="4"/>
+  <text class="head" x="166" y="571">An administrator makes the check required</text>
+  <path class="arrow" d="M480 588V620m-7-8l7 8 7-8"/>
+  <rect class="box good" x="150" y="622" width="480" height="44" rx="4"/>
+  <text class="head" x="166" y="651">A failed check now stops a merge</text>
+</svg>

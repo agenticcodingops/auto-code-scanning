@@ -1,37 +1,42 @@
-# Suppression Governance
+# Approve an exception
 
-A **suppression** (also called an exception) is a reviewed decision to accept one
-specific scanner finding instead of fixing it. A **baseline** records the findings that
-already existed when scanning was adopted, so that only new findings block. Both live
-in the repository and are reviewed like code. This page sets out how they are approved,
-what the registry file looks like, and how to migrate older registries. To deal with one
-finding step by step, use [handle a false positive](FALSE-POSITIVES.md).
+An **exception** (the files call it a suppression) is a reviewed decision to accept one
+finding instead of fixing it. This page is for the people who approve exceptions. It says who
+approves one, for how long, and what each field of the file means.
 
-## Approval lifecycle
+To write an exception step by step, use [Handle a false positive](FALSE-POSITIVES.md) first. You then
+have an entry in `.scan-suppressions.yaml`, in a pull request of its own.
 
-Record a specific justification, owner, dates and tracking ticket for each
-occurrence. Security reviewers approve HIGH and CRITICAL exceptions before their
-registry change enters the protected base. Review the registry quarterly, renew
-only after reviewing current source, and remove entries when the finding is fixed.
-Move retired entries to `suppression_history` for the audit trail.
+A **baseline** is a different file. It records the findings that were already there when you started to
+scan, so that only new findings block. Both files are in your repository, and you review them like code.
 
-The complete field contract and a schema 2.0 example are in
-[Registry format](#registry-format-schema-20) below.
-Run `python scripts/validate-suppressions.py <registry-path> --ci` before committing a
-registry change, with the path set in `suppressions.file`. Without a path the script
-checks `.scan-suppressions.yaml`, and it exits 0 when the file does not exist.
-If your repository has only the CI workflows, it does not have that script: run it from
-[a temporary copy of the platform](FALSE-POSITIVES.md#3-check-the-file).
-Local hooks and CI use the same validator; neither can authenticate an
-approver identity, so protected-base review remains the authorization boundary.
+## Who approves, and for how long
 
-## Registry format (schema 2.0)
+1. Check that the entry names one finding, gives a specific reason and an owner, and has a tracking ticket.
+2. For a HIGH or CRITICAL finding, a security reviewer approves the entry before it is merged into
+   the protected branch.
+3. Check the dates. An exception lasts at most 180 days.
+4. Check that the file is valid. Run `python scripts/validate-suppressions.py <path> --ci`, with the path
+   that is set in `suppressions.file`.
+5. Merge the pull request. The exception takes effect only now.
+6. Review the whole file every three months. Renew an entry only after you have read the current code
+   again. Remove an entry when the finding is fixed, and move it to `suppression_history` to keep
+   a record.
 
-### Schema 2.0
+Without a path, the script in step 4 checks `.scan-suppressions.yaml`. It ends with exit code 0 when that
+file does not exist. If your repository has only the pull request check, it does not have this script: run
+it from [a temporary copy of the platform](FALSE-POSITIVES.md#3-check-the-file).
 
-The active registry is `suppressions.file` in `scan-config.yaml`, or
-`.scan-suppressions.yaml` at the repository root when unset. CI loads that path
-from the trusted base commit on pull requests. Local hooks validate the same path.
+The local checks and the pull request check use the same validator. Neither can prove who approved an
+entry: the file holds only a name. The review of the pull request is the real approval, so protect the
+branch.
+
+## Registry format
+
+The file that counts is the one that `suppressions.file` in `scan-config.yaml` names. Without that setting,
+it is `.scan-suppressions.yaml` in the root of the repository. On a pull request, the scan reads
+it from the base commit. The local checks validate the same path. This page describes format 2.0, which the
+file names in `schema_version`.
 
 ```yaml
 schema_version: "2.0"
@@ -58,163 +63,117 @@ snyk_suppressions: []
 suppression_history: []
 ```
 
-Required entry fields: `rule_id`, `tool`, `fingerprint`, `severity`, `reason`
-(at least 10 characters), `owner`, `approved_date`, and `expires_date`.
-`approved_by` is required for HIGH and CRITICAL and any additional levels in
-`settings.require_security_approval`. The registry cannot lower that approval
-floor. A lower declared severity cannot approve a HIGH/CRITICAL occurrence
-without an approver. `file_pattern` and `ticket` are optional.
+These fields are required: `rule_id`, `tool`, `fingerprint`, `severity`, `reason`
+(at least 10 characters), `owner`, `approved_date` and `expires_date`.
+`file_pattern` and `ticket` are optional.
 
-Trivy entries accept built-in lowercase secret rule IDs such as `aws-access-key-id` and
-Terraform rule IDs that start with `AVD-`. From version 3.2.0 they also accept Terraform
-rule IDs as current Trivy reports them, such as `AWS-0107`. Each entry needs the exact
+`approved_by` is required for HIGH and CRITICAL, and for any other level in
+`settings.require_security_approval`. That setting can add levels, but it cannot remove HIGH and CRITICAL.
+An entry cannot avoid the approver by declaring a lower severity than the finding has.
+
+Trivy entries accept the built-in lowercase secret rules, such as `aws-access-key-id`, and
+Terraform rules that start with `AVD-`. From version 3.2.0 they also accept Terraform
+rules as current Trivy reports them, such as `AWS-0107`. Each entry needs the exact
 fingerprint. Version 3.1.7 and earlier reject `AWS-0107`: there, record
-[the finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings). Null tool
-sections are empty registries. The standalone validator supports `--warning-days`
-and the PowerShell wrapper preserves its `WarningDays` parameter.
+[the finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings).
 
-Dates must be ISO dates. Approval cannot be in the future, expiry cannot precede
-approval, and lifetime cannot exceed 180 days (or a stricter configured limit).
-The entry stays valid through its expiry date, in the local time zone of the machine that
-runs the validator. CI rejects expired
-registries; the local validator warns when expiry checks are requested.
+A tool section that is `null` counts as empty. The validator has the option `--warning-days`, and
+the PowerShell wrapper has the same option as `WarningDays`.
 
-### Occurrence identity v1
+Write dates as year-month-day. The approval date cannot be in the future, and the expiry date cannot be before
+the approval date. The time between them cannot be more than 180 days, or a stricter limit that you set.
+The entry is valid through its expiry date, in the local time zone of the computer that
+runs the validator. The pull request check rejects a file with an expired entry. The local validator
+warns when you ask it to check expiry dates.
 
-`scripts/scan_policy.py` is the canonical implementation used by the workflow,
-local scanner and baseline generator. Identity is `v1:` followed by SHA-256 of
-UTF-8 canonical JSON (`sort_keys=True`, `separators=(",", ":")`, `ensure_ascii=True`)
-with these exact keys:
+### What a fingerprint covers
 
-- `tool`, `rule_id`: scanner and rule identifiers.
-- `file`: case-sensitive repository-relative path using `/`, with redundant
-  segments resolved and the scanner's path convention normalized.
-- `resource`: scanner resource address, or the empty string when unavailable.
-- `line`, `end_line`: integer range (end defaults to start).
-- `content_sha256`: lowercase SHA-256 of complete source file bytes after replacing
-  CRLF with LF.
+A fingerprint identifies one finding. It covers:
 
-An unreadable/out-of-repository source or absent positive start line produces no
-fingerprint and cannot match an exact exception. File edits intentionally require
-renewed review. `file_pattern` further limits identity; it never broadens it.
-Each suppression or baseline entry is consumed once. Duplicate exact suppression
-entries are rejected; baseline records retain multiplicity. Different resources,
-locations, files, contents or tools require their own approval.
+- the scanner and the rule;
+- the file, as a path from the root of the repository, with `/` and case-sensitive;
+- the resource address, or nothing if the scanner gives none;
+- the first and the last line;
+- the contents of the whole file, with Windows line endings changed to LF.
 
-### Validation
+So any change to that file ends the exception, and someone must review it again. A finding in a file that cannot be
+read, that is outside the repository, or that has no line number gets no fingerprint and
+cannot have an exact exception. `file_pattern` can limit an entry further, but never widen it.
 
-Both `hooks/validate-suppressions.py` and `scripts/validate-suppressions.py` use the
-same validator. V-001 covers document/section structure, V-002 schema version,
-V-003 required fields, V-004 tool/section agreement, V-005 dates, V-006 expiry,
-V-007 mandatory approval, V-008 duplicate occurrence keys, V-009 rule syntax,
-and V-010 the versioned fingerprint. CI rejects an invalid registry as a unit.
-Warnings cover upcoming expiry, missing tickets and owner email formatting.
+One entry covers one finding. Another resource, place, file, content or tool needs an entry of its own. The
+validator rejects two equal exceptions. A baseline can hold the same record more than once, and
+each record covers one finding.
 
-### Baseline 2.0
+For scripts that must compute the same value: it is `v1:` and the SHA-256 of canonical JSON in UTF-8
+(`sort_keys=True`, `separators=(",", ":")`, `ensure_ascii=True`) with exactly the keys `tool`, `rule_id`,
+`file`, `resource`, `line`, `end_line` and `content_sha256`. `scripts/scan_policy.py` is the one implementation. The
+workflow, the local scanner and the baseline script all use it.
 
-`.scan-baseline/baseline.json` has `schema_version: "2.0"` and an `entries` array.
-Every entry contains the same `fingerprint`; descriptive scanner, rule, path,
-range, resource and severity fields are retained by the generator. Each record
-authorizes one occurrence. Baseline creation and consumption share the Python
-identity implementation; consumers must not recompute a rule/path-only key.
+### What the validator checks
 
-## Scan policy and occurrence approval migration
+`hooks/validate-suppressions.py` and `scripts/validate-suppressions.py` use the
+same validator. One error rejects the whole file.
 
-This section is for repositories whose registries or baselines were created before
-schema 2.0.
+| Code | What it checks |
+|---|---|
+| V-001 | The structure of the document and its sections |
+| V-002 | The format version |
+| V-003 | The required fields |
+| V-004 | That the tool matches its section |
+| V-005 | The dates |
+| V-006 | The expiry |
+| V-007 | The approver, where one is required |
+| V-008 | Two entries for the same finding |
+| V-009 | The rule name |
+| V-010 | The fingerprint and its version |
 
-Pull-request scans use policy from the exact base commit. Language selection,
-scanner configuration and ignore files, the configured suppression registry, and
-`.scan-baseline/baseline.json` become effective after their policy change reaches
-the protected base. Push scans use the pushed commit. Scanner helpers default to
-the published platform repository. Set `scanning-repository` explicitly only for
-a reviewed mirror, and align `scanning-repo-ref` with the workflow revision. Pin reusable workflows and
-`scanning-repo-ref` to the same reviewed release or commit, and protect caller
-workflows and their inputs through repository review rules.
+Warnings do not reject the file. They cover an expiry date that is near, a missing ticket and the form of the owner's
+email address.
 
-**Adopter action required:** migrate suppression registries and baselines to
-schema `2.0`. Each entry requires a `fingerprint` copied from a current scan report.
-The `v1:` fingerprint binds the scanner, rule, repository-relative path, resource,
-line range and SHA-256 of the source file (CRLF normalized to LF). A source edit
-invalidates approval. Each entry applies to one occurrence; additional copies
-remain active. A missing source file or location cannot match an exact exception.
-`file_pattern`, when supplied, further restricts the match.
+### The baseline file
 
-Take fingerprints from the hosted scan's result, which needs
-[no local scripts](FALSE-POSITIVES.md#1-get-the-findings-fingerprint), or generate them with
-`python scripts/scan.py --skip-baseline --skip-suppressions --format json`, review
-the occurrences and their justification, and copy the approved fingerprints into
-the registry. Regenerate baselines with `scripts/create-baseline.ps1 -Force`;
-baseline creation now uses the same identity as local scans and CI. The baseline
-keeps a separate entry for each occurrence. Existing broad keys cannot be
-automatically converted into an occurrence approval.
+`.scan-baseline/baseline.json` has `schema_version: "2.0"` and an `entries` list.
+Every entry has the same kind of `fingerprint` as an exception. The script that creates the file also
+keeps the scanner, rule, path, lines, resource and severity, so that you can read it. Do not compute a key of your own from
+the rule and the path.
 
-That `scan.py` command runs Checkov and the Trivy IaC scan and lists CRITICAL and HIGH
-findings. Pass `--severity` for other levels. It does not run TFLint or the Trivy secret
-scan: copy those fingerprints from the `findings` list of `aggregated.json`, in the
-`aggregated-results` artifact of a hosted scan.
-
-Read the warnings of `create-baseline.ps1` before you commit its output. It skips a scanner
-that is not installed and still replaces the baseline, without that scanner's entries. The
-default run of all tools does the same with TFLint when `SCAN_TFLINT_CONFIG` is unset. With
+`scripts/create-baseline.ps1` creates the file. Read its warnings before you commit the result. It skips
+a scanner that is not installed and still replaces the baseline, without that scanner's entries. The
+default run of all tools does the same with TFLint when `SCAN_TFLINT_CONFIG` is not set. With
 `-Tool tflint`, or when that variable names a missing file, the script stops with an error.
 
-During a reviewed migration only, the reusable IaC workflow's
-`allow-legacy-exceptions: true`, the local scanner's `--allow-legacy-exceptions`,
-or the hook environment `SCAN_ALLOW_LEGACY_EXCEPTIONS=1` explicitly enables schema
-`1.0` matching. These are off by default. Approval, date and expiry validation
-still apply. HIGH and CRITICAL always require `approved_by`; registry settings
-can add approval levels but cannot remove that floor. Severity is required. A finding
-reported as HIGH or CRITICAL needs `approved_by` even when its entry declares a lower
-severity; added levels are checked against the declared severity only. Expiry is capped at
-180 days.
+## When an exception takes effect
 
-An inline Terraform `#checkov:skip=<ID>:<reason>` is honoured when the identical
-check ID and justification already exist on the same resource in the same
-repository-relative file at the trusted base commit. Reviewed base skips do not
-need new schema-2.0 entries. Line shifts and unrelated edits do not revoke them.
-Skips added or edited by a pull request (including a changed check ID, reason,
-resource or file) remain findings until a schema-2.0 occurrence approval exists
-in base policy. Removing a skip leaves the check active; a deleted base comment
-cannot suppress a failed check. Missing or ambiguous base identity stays active.
-App-code scans continue to disable inline suppression comments.
+On a pull request, the scan reads all its settings from the exact base commit. That includes the choice of languages, the
+scanner settings and ignore files, the exceptions file and the baseline. So a change to one of them counts only after it is
+merged into the protected branch. A scan of a push reads them from the pushed commit.
 
-The inline matcher fails closed for an entire file when it encounters syntax it
-cannot fully model in either the base or current version. This includes any
-heredoc starting inside a quoted-template interpolation and, conservatively,
-any heredoc containing a template opener (`${` or `%{`, even escaped openers).
-This also covers heredocs nested inside another heredoc's interpolation. No
-inline skip in that file is honoured, including unchanged comments before or
-after the construct. Its skipped checks remain unapproved findings and need a
-schema-2.0 registry approval in base policy. Ordinary files retain their unchanged
-trusted-base approvals.
+A scanner job that fails, a report that is missing or not valid, and a report that cannot be written all stop the
+check, whatever the findings are. `fail-on-findings: false` relaxes only the limit on findings. It never lets an
+unfinished scan pass.
 
-Local `scripts/scan.py` uses the same matcher. Supply `--policy-root` with a
-separate checkout of the exact trusted base for PR parity. Without it, inline
-approval is read from Git objects at the current `origin/HEAD` commit
-(falling back to `origin/main`); fetch the remote default branch first. An older
-merge base cannot restore a skip removed from the current base. If no
-base can be resolved, inline skips stay active. Other policy files keep their
-existing local defaults. Unsupported inline formats stay active.
+## Comments in Terraform code
 
-Local module instances are matched to their source declarations only when the
-same module call names and local source directories exist in base. New/renamed
-calls or changed sources cannot borrow a declaration's approval. Remote or
-dynamic module sources and ambiguous definitions remain active.
+A Terraform comment `#checkov:skip=<ID>:<reason>` counts only if the same comment is already in the base commit, on
+the same resource in the same file. You do not need an entry in the exceptions file for it. If the resource moves to
+another line, or other code in the file changes, the comment still counts.
 
-To retain all source inline policy during a reviewed migration, trusted
-IaC callers can explicitly set `allow-inline-checkov-skips: true` (default
-`false`). Explicit caller skip lists and the platform's reviewed cloud
-configuration remain supported. Checkov findings without severity are treated as
-HIGH so missing metadata cannot weaken the gate.
+A comment that a pull request adds or changes does not hide the finding. That covers a new check name, reason,
+resource or file. The finding needs an entry in the exceptions file on the base branch first. If you delete a
+comment, the check is active again.
 
-Enabled scanner job failures, missing or invalid reports, parser errors and
-report-write failures block completion independently of findings.
-`fail-on-findings: false` only relaxes the findings threshold; it never permits
-incomplete scans. Local compatibility settings do not relax the CI aggregate.
+When the matcher cannot be sure, the finding stays. The exact rules for complicated files, modules and local scans are in
+[Comments that were already reviewed](CONSUMER-MIGRATION.md#trusted-base-inline-skip-migration). A Checkov finding without a
+severity counts as HIGH.
 
-Hooks validate `suppressions.file` from `scan-config.yaml`, defaulting to the
-repository-root `.scan-suppressions.yaml`, exactly as CI does. Downloaded setup
-copies are templates rather than an active registry. Re-vendor both `hooks/` and
-`scripts/` together; the hook and standalone validators share one implementation.
-Python and PyYAML are required for registry validation.
+The scan of C#, TypeScript and JavaScript ignores comments that skip a rule.
+
+## If your file has an older format
+
+A file from before format 2.0 has entries without a fingerprint, and the scan does not accept them.
+[Move your exceptions to the new format](CONSUMER-MIGRATION.md#scan-policy-and-occurrence-approval-migration) has the
+steps.
+
+## Next step
+
+[Look after the set-up](consumer-repo-setup-guide.md) says what else to check regularly.

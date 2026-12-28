@@ -2,17 +2,23 @@
   <title id="t">When your code is checked</title>
   <desc id="d">Four checkpoints from top to bottom. On your machine, optional and set up later: when Claude Code edits a file, it is checked for secrets and against C# and TypeScript rules, and Claude Code gets the finding. At git commit: secrets, critical Terraform issues, C#, TypeScript and SQL, and a finding blocks the commit. At git push: Terraform with Checkov and TFLint, and a .NET build, and a finding blocks the push. On GitHub, after you add one file, marked Start here: a pull request is scanned for Terraform, or for C# and TypeScript, with a secret scan in both cases, and a blocking finding fails the check. You decide: make the check required, and a failed check stops the merge.</desc>
   <style>
-    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: #E6E6E6; font-size: 24px; }
+    :root { --page: #ffffff; --box: #f6f6f8; --edge: #85858a; --text: #202020; --quiet: #5c5c5c; --check: #0b5cad; --good: #116a5e; --decide: #855300; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #1f1f1f; --box: #262626; --edge: #6e6e6e; --text: #e6e6e6; --quiet: #b4b4b4; --check: #6cb6ff; --good: #2bc2a9; --decide: #e0a84b; }
+    }
+    text { font-family: "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text); font-size: 24px; }
     .area { font-size: 26px; font-weight: 600; }
     .when { font-size: 26px; font-weight: 600; }
     .cmd { font-family: ui-monospace, Consolas, monospace; }
-    .sub { fill: #B4B4B4; }
-    .check { fill: #6CB6FF; }
+    .sub { fill: var(--quiet); }
+    .check { fill: var(--check); }
     .end { text-anchor: end; }
-    .panel { fill: #262626; stroke: #3C3C3C; stroke-width: 1; }
-    .line { fill: none; stroke: #B4B4B4; stroke-width: 2; }
+    .panel { fill: var(--box); stroke: var(--edge); stroke-width: 1; }
+    .start { stroke: var(--good); stroke-width: 2; }
+    .decide { stroke: var(--decide); }
+    .line { fill: none; stroke: var(--quiet); stroke-width: 2; }
   </style>
-  <rect width="760" height="706" fill="#1F1F1F"/>
+  <rect width="760" height="706" fill="var(--page)"/>
 
   <text x="32" y="46" class="area">On your machine</text>
   <text x="728" y="46" class="sub end">optional, set up later</text>
@@ -41,16 +47,16 @@
   <text x="32" y="442" class="area">On GitHub</text>
   <text x="728" y="442" class="sub end">after you add one file</text>
 
-  <rect x="33" y="473" width="694" height="94" rx="6" fill="#262626" stroke="#2BC2A9" stroke-width="2"/>
+  <rect x="33" y="473" width="694" height="94" rx="6" class="panel start"/>
   <text x="52" y="510" class="when">Pull request</text>
-  <rect x="212" y="484" width="134" height="36" rx="6" fill="#2BC2A9"/>
-  <text x="279" y="510" text-anchor="middle" font-weight="600" style="fill:#1F1F1F">Start here</text>
+  <rect x="212" y="484" width="134" height="36" rx="6" fill="var(--good)"/>
+  <text x="279" y="510" text-anchor="middle" font-weight="600" style="fill:var(--page)">Start here</text>
   <text x="708" y="510" class="end">blocking finding fails the check</text>
   <text x="52" y="548" class="check">Terraform, or C# and TypeScript; secrets with both</text>
 
   <path d="M380 568v20m-6-7l6 7 6-7" class="line"/>
 
-  <rect x="32.5" y="591.5" width="695" height="94" rx="6" fill="#262626" stroke="#E0A84B"/>
-  <text x="52" y="628" class="when" style="fill:#E0A84B">You decide</text>
+  <rect x="32.5" y="591.5" width="695" height="94" rx="6" class="panel decide"/>
+  <text x="52" y="628" class="when" style="fill:var(--decide)">You decide</text>
   <text x="52" y="666">Make the check required, and a failure stops the merge</text>
 </svg>
