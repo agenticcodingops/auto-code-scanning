@@ -341,35 +341,35 @@ These are existing instructions, quoted without adding a new bump requirement.
   “Re-measure before bumping this pin, and before loosening the guard step above: the
   plugin's `gh pr comment` grant is honoured on every CLI version measured, so the
   PR boundary rests on that guard, not on --allowedTools.” Maintainer lane.
-- **P2 — fix action**, [the deliberate bump procedure](../VERSION-PINNING.md#bumping-the-claude-code-action-pin-deliberately):
-  “change it in every place listed above together, in the same commit”; “When you
+- **P2 — fix action**, [the deliberate bump procedure](SCANNER-MAINTENANCE.md#bump-the-claude-code-action-pin):
+  “change it in every place that names it together, in the same commit”; “When you
   bump, check the `@anthropic-ai/claude-agent-sdk` version locked in that action
   release's `bun.lock`”; “It must be 1.0.93 or later.” That last floor refers to the
   bundled CLI. The procedure also requires strict validation of all four configs.
-- **P3 — Checkov**, [scanner procedure](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan):
+- **P3 — Checkov**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “choose the `checkov-action` tag whose `action.yml` names the Checkov image you
   want, and pin that tag's commit SHA.” The image
   `ghcr.io/bridgecrewio/checkov:3.4.5` is transitive through the action; it is not
   a container image literal in this repository's workflows.
 - **P4 — verified scanner downloads**, [download policy](../VERSION-PINNING.md#release-managed-references-and-verified-downloads):
   “Verify new hashes against the publisher's checksum source before updating this
-  lock.” The [Trivy procedure](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) says
+  lock.” The [Trivy procedure](SCANNER-MAINTENANCE.md#bump-a-scanner) says
   “change `TRIVY_VERSION` and `TRIVY_SHA256` together on every `Install Trivy` step”
   and “the `trivy` entry in `scripts/scanner-downloads.json` in the same change”.
-- **P5 — TFLint and rulesets**, [scanner procedure](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan):
+- **P5 — TFLint and rulesets**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “change `tflint_version:`, and replace `checksums:` with the SHA-256 of
   `tflint_linux_amd64.zip` and `tflint_linux_arm64.zip` from that release's
   `checksums.txt`”; “change the `version` in every `configs/<cloud>/.tflint.hcl`
   that uses the plugin.” The workflow also says “exact pin; bump deliberately”.
 - **P6 — Semgrep image**, [.github/workflows/semgrep.yml](../../.github/workflows/semgrep.yml):
   “Dependabot does not update a workflow's container image, so renew the digest
-  deliberately.” The comment records “semgrep 1.178.0, resolved 2026-10-07.”
+  deliberately.” The comment records “semgrep 1.184.0, resolved 2026-11-09.”
 - **P7 — Python environments**, [Getting started](../SETUP-GUIDE.md):
   “If choosing pre-commit instead, keep it in a separate external environment: its
   virtualenv dependency can require a newer `packaging` package than Checkov accepts.”
-- **P8 — Snyk**, [scanner procedure](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan):
-  “change the version in `npm install -g snyk@<version>`”; “update the table.”
-  The same section notes “npm still resolves that package's own dependencies at run time”.
+- **P8 — Snyk**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
+  “change the version in `npm install -g snyk@<version>`”; “update the table”.
+  [Version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes “npm still resolves that package's own dependencies at run time”.
 - **P9 — hook runtime floors**, [Hook reference](../HOOK-REFERENCE.md):
   “Shell hooks require **Bash 4.4 or later**”; “Local hooks require **Python 3.11 or
   newer**, with PyYAML and jsonschema available”. These describe compatibility,

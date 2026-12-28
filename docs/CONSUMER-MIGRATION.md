@@ -41,7 +41,8 @@ the repository through one pin change.
 - A second maintainer to review the pull request.
 
 Roles: the **Operator** is the maintainer doing the migration. The **Reviewer** approves
-the pull request. **CI** is GitHub Actions.
+the pull request. **CI** is GitHub Actions. A step marked **Stop** needs a person's decision before
+you go on.
 
 ## What moves where
 
@@ -60,7 +61,6 @@ the pull request. **CI** is GitHub Actions.
 ### 1. List what the repository has copied
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 Find the inline workflows, hooks and their hard-coded values:
 
@@ -76,7 +76,6 @@ allowed to trigger the fix loop. You will need each value in step 3.
 ### 2. Run the setup from the release you will pin
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 If the repository already has a `.pre-commit-config.yaml` and you keep pre-commit, move that
 file out of the repository first. Setup keeps an existing file, and its verification fails
@@ -133,7 +132,6 @@ Review `git status` and `git diff` before you go on.
 ### 3. Put the project values into `scan-config.yaml`
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 Set the values from step 1. An excerpt with example paths:
 
@@ -187,7 +185,6 @@ pull request first, then rebase this branch, as in
 ### 4. Pin the callers and grant their permissions
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 The caller templates pin the release they ship in, and release-please moves those pins at
 each release (the lines that carry the release-please version marker comment in
@@ -248,7 +245,7 @@ hooks need `repo: local` entries; see
 ### 5. Check who can start the fix loop
 
 - **Who:** Operator and Reviewer
-- **Operator STOP:** yes. Do not merge until both agree the caller's `if:` admits only
+- **Stop:** Do not merge until both agree the caller's `if:` admits only
   the people and bots you trust.
 
 The caller's `if:` is the privilege boundary: it decides whose review or comment can make
@@ -264,7 +261,6 @@ names no particular workflow, and the reusable workflow refuses it (the `config`
 ### 6. Remove the inline copies
 
 - **Who:** Operator
-- **Operator STOP:** no
 
 - Delete any inline fix-loop or scan workflow that the callers replace. Keep each caller
   in its own workflow file: two calls from one caller workflow share a concurrency group
@@ -278,7 +274,7 @@ names no particular workflow, and the reusable workflow refuses it (the `config`
 ### 7. Create the secrets
 
 - **Who:** Operator (needs permission to manage repository secrets)
-- **Operator STOP:** yes. A person creates the secrets; no script does.
+- **Stop:** A person creates the secrets; no script does.
 
 The setup creates the `ai-autofix` and `needs-human-review` labels, and only checks that
 `AUTOFIX_TOKEN` and either `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` exist.
@@ -297,7 +293,6 @@ gh secret set ANTHROPIC_API_KEY   # or CLAUDE_CODE_OAUTH_TOKEN
 ### 8. Swap the required status checks
 
 - **Who:** Operator (repository admin)
-- **Operator STOP:** no
 
 Open the pull request now, so that CI runs the scan callers. Once their jobs have run on
 it, and before you merge, swap the requirements together. In one change, remove every job of an inline workflow you delete (or the
@@ -321,7 +316,6 @@ run only on a trusted review or a dispatch.
 ### 9. Review and merge
 
 - **Who:** Operator, CI, then Reviewer
-- **Operator STOP:** no
 
 CI runs the scan callers on the pull request from step 8. The Reviewer checks the diff from step 2,
 the pins from step 4 and the boundary from step 5, then approves. The Operator merges.
@@ -367,7 +361,7 @@ the pins from step 4 and the boundary from step 5, then approves. The Operator m
 These notes are for repositories that installed an earlier release (v2 or early v3)
 and are upgrading. Each one names what changed and what you must do. Re-vendor
 `hooks/`, `scripts/` and `schemas/` together from the release you upgrade to, as in
-[Getting started upgrades](SETUP-GUIDE.md#10-upgrade-between-releases).
+[Upgrade to a newer release](UPGRADING.md).
 
 Two terms recur below. The **trusted base** is the exact base commit of a pull
 request: it has already been reviewed and merged, so CI reads policy (configuration,
@@ -378,10 +372,10 @@ file changes it.
 
 ### Semgrep hook parse errors are warnings
 
-The local `semgrep-csharp` and `semgrep-typescript` hooks used to block on every error in
-Semgrep's report. `PartialParsing`, `Syntax error` and `Internal matching error` entries
-that name a file are now warnings, so a commit can pass although such a file was only
-partly scanned, or not at all. Findings and every other error still block.
+From version 3.2.0. In versions 3.0.0 to 3.1.7, the local `semgrep-csharp` and `semgrep-typescript` hooks
+block on every error in Semgrep's report. From 3.2.0, `PartialParsing`, `Syntax error` and
+`Internal matching error` entries that name a file are warnings, so a commit can pass although such a
+file was only partly scanned, or not at all. Findings and every other error still block.
 
 To keep blocking on these errors, pass `--strict` to both hooks (`args: [--strict]` in
 `.pre-commit-config.yaml`). The hook then reports only a tool error, and
@@ -674,6 +668,6 @@ no-admin setup.
 - [FIX-LOOP.md](FIX-LOOP.md) and [SECURITY-MODEL.md](SECURITY-MODEL.md): how the fix loop
   works and what it trusts.
 - [VERSION-PINNING.md](VERSION-PINNING.md): pinning rules.
-- [BUMP-THE-SCAN.md](BUMP-THE-SCAN.md): later upgrades.
+- [UPGRADING.md](UPGRADING.md): later upgrades.
 - [Getting started](SETUP-GUIDE.md): first-time setup.
 - [Consumer operations](consumer-repo-setup-guide.md): branch protection and maintenance.
