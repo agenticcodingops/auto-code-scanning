@@ -147,9 +147,10 @@ Point the Semgrep hooks at your own ruleset (a file or registry pack) via
 `SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT`, for example to run rules of your own
 organisation. The hosted scan does not read these variables.
 
-To keep generated files out of the local Semgrep hooks (since 3.2.0), set
+From version 3.2.0, you can keep generated files out of the local Semgrep hooks with
 `languages.<name>.semgrep_hook_exclude` in `scan-config.yaml`: see
-[excluding staged files](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep).
+[excluding staged files](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep). With v3.1.7 or
+older, the setting has no effect.
 
 ## 6. Verify
 
