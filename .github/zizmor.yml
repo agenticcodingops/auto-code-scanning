@@ -18,9 +18,9 @@ rules:
       - code-security-scan-self-test.yml:78
       - code-security-scan-self-test.yml:99
       # Local reusable workflows intentionally test the current commit in every CI run.
-      - ci.yml:636
-      - ci.yml:647
+      - ci.yml:691
+      - ci.yml:702
   adhoc-packages:
     ignore:
       # The optional Snyk CLI is version-pinned and enforced by test_workflow_pins.py.
-      - reusable-scan.yml:645
+      - reusable-scan.yml:719

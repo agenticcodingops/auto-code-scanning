@@ -8,7 +8,8 @@ from pathlib import Path
 import re
 import sys
 from urllib.parse import unquote
-from safe_io import assert_safe_path, append_text, write_text
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # Python runs isolated and does not add this folder.
+from safe_io import assert_safe_path, append_text, write_text  # noqa: E402
 
 
 # Built-in Terraform policy IDs in https://www.checkov.io/5.Policy%20Index/terraform.html

@@ -73,7 +73,7 @@ boolean, and the others are strings.
 | Input | Default | What it does |
 |---|---|---|
 | `cloud-provider` | none, required | `aws`, `azure` or `gcp`. Selects the settings for Checkov and TFLint. Another value fails the setup job |
-| `terraform-directory` | `.` | The folder to scan. The Trivy check of settings, Snyk and Checkov scan it. The Trivy secret scan always starts at the root of the repository. The built-in rules of Trivy skip Markdown files, and paths that look like tests or examples. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
+| `terraform-directory` | `.` | The folder to scan. The Trivy check of settings, Snyk and Checkov scan it. The Trivy secret scan always starts at the root of the repository. In the secret scan, the built-in rules of Trivy skip Markdown files, and paths that look like tests or examples. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
 | `scanning-repo-ref` | the tag of the same release | Commit, tag or branch of `scanning-repository` for the settings and scripts. Always set it if you pin `uses:` to a commit SHA. Releases before v2.3.4 have the default `v1.0.0`, which does not exist, so there you must set it |
 | `scanning-repository` | `agenticcodingops/auto-code-scanning` | The repository with the settings and scripts. Set it if you call a fork or a mirror |
 | `severity` | `CRITICAL,HIGH` | Which levels the Trivy check of settings reports. The secret scan always uses HIGH and CRITICAL. Checkov and TFLint do not read this input. Only CRITICAL and HIGH can fail the scan, so more levels here do not make it stricter. If you leave out CRITICAL or HIGH, Trivy does not report those findings, and they cannot fail the scan |
@@ -157,8 +157,22 @@ Your own ignore files and settings, the exceptions file and the baseline come fr
 changes to them do not count yet. The same is so for a Terraform comment that turns a rule off: see
 [Comments in Terraform code](SUPPRESSION-GOVERNANCE.md#comments-in-terraform-code).
 
+From version 3.2.0, this covers files with the name of a settings file in every folder. If such a file is also a template that Trivy scans, the scan reads
+the version of the pull request too. The Trivy check of settings also takes `.terraform/modules/modules.json` from the base commit. The secret scan reads the one
+of the pull request.
+
 The scan does not use the Checkov and TFLint files in your `.scanning/configs/` folder. The local Checkov
 hooks read `.checkov.yaml` there. `.tflint.hcl` is there only for reference: the local hook reads the file that `SCAN_TFLINT_CONFIG` names. To turn off a Checkov rule on GitHub, use `checkov-skip-checks`.
+
+### Ignore comments in the code
+<a id="inline-ignore-comments"></a>
+
+From version 3.2.0, a `trivy:ignore`, `tfsec:ignore` or `tflint-ignore` comment that a pull request adds does not hide its finding. The finding is in the report
+and can fail the scan. Comments that are already on the base branch still work. See
+[Ignore comments of Trivy and TFLint](SUPPRESSION-GOVERNANCE.md#inline-ignore-comments) for what an approval covers, and for the limits.
+
+To compare, the scan runs these scanners again, so the jobs take longer. The Trivy job has a limit of 40 minutes, and the TFLint job a limit of 25 minutes. With
+an ignore comment, a Helm chart and a folder that the normal scan skips, the Trivy job runs about 20 scans. Without such a folder, it runs fewer than 10.
 
 ### Exceptions and the baseline
 <a id="suppressions-and-baseline"></a>

@@ -178,7 +178,7 @@ jobs:
           INPUT_LANGUAGES: ${{ inputs.languages }}
           INPUT_PREFIX: ${{ inputs.category-prefix }}
         run: |
-          python3 - <<'PY'
+          python3 -I - <<'PY'
           import json, os
           app_langs = ["csharp", "typescript"]
           prefix = os.environ.get("INPUT_PREFIX") or "scan-"
@@ -242,7 +242,7 @@ jobs:
       - name: Apply trusted scanner policy
         env:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: python3 "${RUNNER_TEMP}/app-policy-helper/prepare_scan_policy.py"
+        run: python3 -I "${RUNNER_TEMP}/app-policy-helper/prepare_scan_policy.py"
 
       - name: Validate scan directory
         env:
@@ -385,7 +385,7 @@ jobs:
       - name: Apply trusted scanner policy
         env:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: python3 "${RUNNER_TEMP}/app-policy-helper/prepare_scan_policy.py"
+        run: python3 -I "${RUNNER_TEMP}/app-policy-helper/prepare_scan_policy.py"
 
       - name: Validate scan directory
         env:

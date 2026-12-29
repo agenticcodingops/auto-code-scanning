@@ -18,6 +18,7 @@ EXPECTED_JOBS = (
     "static-analysis",
     "test-hooks",
     "test-scripts",
+    "hidden-findings",
     "orphaned-shell-suites",
     "test-gitleaks-hook",
     "integration",
