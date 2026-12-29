@@ -905,6 +905,27 @@ def test_an_added_finding_can_be_approved_on_the_base(pull_request, route):
     assert_can_be_approved(pull_request.root, route)
 
 
+def test_the_local_tools_give_a_downloaded_module_the_fingerprint_of_the_hosted_scan(tmp_path, monkeypatch):
+    import scan
+    from finalize_baseline import finalize
+    from scan_policy import occurrence_fingerprint, reported_code_sha256
+    write(tmp_path, {'main.tf': 'a\n'})
+    code = {'Lines': [{'Number': 3, 'Content': 'cidr = "0.0.0.0/0"'}]}
+    for file in ('git::https:/example.com/m?ref=v1/main.tf', 'main.tf'):
+        expected = occurrence_fingerprint(dict(tool='trivy', rule_id='AWS-0107', file=file, line=3, end_line=4, resource='module.a',
+                                               reported_code_sha256=reported_code_sha256({'Code': code})), tmp_path)
+        report = {'SchemaVersion': 2, 'Results': [{'Target': file, 'Class': 'config', 'Type': 'terraform', 'Misconfigurations': [{
+            'ID': 'AWS-0107', 'Severity': 'HIGH', 'Status': 'FAIL', 'Title': 'x',
+            'CauseMetadata': {'StartLine': 3, 'EndLine': 4, 'Resource': 'module.a', 'Code': code}}]}]}
+        monkeypatch.setattr(scan, 'run_cmd', lambda *_, **__: (0, json.dumps(report), ''))
+        (finding,), failed = scan.run_trivy(tmp_path)
+        assert not failed and expected and occurrence_fingerprint(finding, tmp_path) == expected
+        entry = dict(rule_id='AWS-0107', file=file, scan_directory='.', line=3, end_line=4, resource='module.a', code=code, tool='trivy',
+                     severity='HIGH')
+        (entry,) = finalize({'entries': [entry]}, tmp_path)['entries']
+        assert entry['fingerprint'] == expected and 'code' not in entry
+
+
 def test_the_fingerprint_of_a_downloaded_module(tmp_path):
     """Its file is not in the repository. The source address and the reported lines identify it.
 
