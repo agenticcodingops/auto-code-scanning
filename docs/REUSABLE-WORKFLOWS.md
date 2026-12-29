@@ -73,10 +73,10 @@ boolean, and the others are strings.
 | Input | Default | What it does |
 |---|---|---|
 | `cloud-provider` | none, required | `aws`, `azure` or `gcp`. Selects the settings for Checkov and TFLint. Another value fails the setup job |
-| `terraform-directory` | `.` | The folder to scan. Trivy, Snyk and Checkov scan it. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
+| `terraform-directory` | `.` | The folder to scan. The Trivy check of settings, Snyk and Checkov scan it. The Trivy secret scan always reads the whole repository. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
 | `scanning-repo-ref` | the tag of the same release | Commit, tag or branch of `scanning-repository` for the settings and scripts. Always set it if you pin `uses:` to a commit SHA. Releases before v2.3.4 have the default `v1.0.0`, which does not exist, so there you must set it |
 | `scanning-repository` | `agenticcodingops/auto-code-scanning` | The repository with the settings and scripts. Set it if you call a fork or a mirror |
-| `severity` | `CRITICAL,HIGH` | Which levels the Trivy check of settings reports. The secret scan always uses HIGH and CRITICAL. Checkov and TFLint do not read this input, and it does not change which levels fail the scan |
+| `severity` | `CRITICAL,HIGH` | Which levels the Trivy check of settings reports. The secret scan always uses HIGH and CRITICAL. Checkov and TFLint do not read this input. Only CRITICAL and HIGH can fail the scan, so more levels here do not make it stricter. If you leave out CRITICAL or HIGH, Trivy does not report those findings, and they cannot fail the scan |
 | `fail-on-findings` | `true` | With `true`, a CRITICAL or HIGH finding fails the scan, unless an exception or the baseline covers it. With `false`, findings do not fail it, but a scanner that does not finish still does |
 | `apply-suppressions` | `true` | Applies the exceptions file from the base branch |
 | `apply-baseline` | `true` | Applies `.scan-baseline/baseline.json` from the base branch |
@@ -156,6 +156,9 @@ public and needs nothing more.
 Your own ignore files and settings, the exceptions file and the baseline come from the base commit of the pull request, which is already reviewed and merged. The pull request's own
 changes to them do not count yet. The same is so for a Terraform comment that turns a rule off: see
 [Comments in Terraform code](SUPPRESSION-GOVERNANCE.md#comments-in-terraform-code).
+
+The scan does not use the Checkov and TFLint files in your `.scanning/configs/` folder. The local Checkov
+hooks read `.checkov.yaml` there. `.tflint.hcl` is there only for reference: the local hook reads the file that `SCAN_TFLINT_CONFIG` names. To turn off a Checkov rule on GitHub, use `checkov-skip-checks`.
 
 ### Exceptions and the baseline
 <a id="suppressions-and-baseline"></a>

@@ -5,13 +5,13 @@ must still protect. The scans themselves have less risk, and only the next secti
 
 ## Local build hooks require a trusted repository
 
-Most local checks only read files. Two groups do more. Formatters change your files. The .NET hooks run the build logic of your project: `dotnet-build` builds it, and
-`dotnet-format` evaluates the project files.
+Most local checks only read files. Some do more. Formatters change your files. The .NET hooks run the build logic of your project: `dotnet-build` builds it, and
+`dotnet-format` evaluates the project files. ESLint and Prettier with `SCAN_TRUST_REPO_CODE=1`, and the C# scan of `scan-and-fix.ps1`, also run code of the project.
 
 Project files, imported targets, build tasks and packages can run commands on your computer, with your permissions, environment variables,
 credentials and network. The hook builds a copy of the exact version that you push, but that copy does not isolate your computer.
 
-So turn on the build hooks only in a repository that you already trust. Look at changes from people you do not trust on GitHub, in builds that have no
+With Lefthook, set-up turns on both .NET hooks. So do not run set-up with Lefthook in a repository that you do not trust, and do not turn on these hooks there yourself. Look at changes from people you do not trust on GitHub, in builds that have no
 credentials of a developer and no job with special rights. The scan on GitHub is the check that decides. The local hooks are early feedback.
 
 The rest of this page is about the fix loop.
@@ -52,7 +52,8 @@ This job reads text that you cannot trust, so it gets little.
 - The agent has a fixed list of tools: `Read`, `Edit`, and four exact commands of `gh` that read the pull request and its comments. It has no general `Bash`, no build,
   test, package or interpreter command, no `WebSearch` or `WebFetch`, no `curl` or `wget`, and no `git push`, `git commit` or `git reset`. A build command
   would run the code of the pull request next to the key.
-- Before the agent starts, the job removes files that would change the agent, such as `.claude/`, `.mcp.json` and `CLAUDE.md`, also in folders below, and all links. The session
+- Before the agent starts, the job removes all links, and every `.claude/` and `.mcp.json` in any folder. In the root folder it also removes other files that could change
+  the agent, such as `CLAUDE.md`. A `CLAUDE.md` in a folder below stays, and the agent can read it. The session
   loads only user settings (`--setting-sources user`), one guard for the tools, and the MCP servers of the action itself (`--strict-mcp-config`).
 - The guard allows reading and writing only inside the checked-out files. It refuses Git's own data, and paths that leave the folder through a link or
   a parent folder.
@@ -106,7 +107,11 @@ cannot choose the command that runs, or allow itself more folders.
 2. The path contains none of the words in `gated_paths`: `auth`, `payment`, `crypto`, `security`, `identity`, `secret`, `credential`, `.github/`,
    `.claude/`, `hooks`, `lefthook.yml`, `scripts/`, `scan-and-fix.ps1`, `.env` and `LICENSE`.
 
-The words are plain text, not patterns, and upper and lower case are the same. If the check cannot decide, it refuses. A new folder is refused until you add it to the first list.
+These are the words in the shipped file, and your own list replaces them. If you leave out `gated_paths`, the loop may change every file in the allowed folders: the
+settings check does not require this list.
+
+The words are plain text, not patterns, and upper and lower case are the same. A word matches anywhere in the path, also inside a longer name: `auth` also stops a fix
+in `src/authors/list.ts`. If the check cannot decide, it refuses. A new folder is refused until you add it to the first list.
 
 The check runs in `analyze` and again in `apply-and-push`, both times with the settings of the base branch. `scan-config.yaml` is not in an allowed folder, so the loop cannot
 change its own rules.
@@ -120,12 +125,13 @@ The `if:` in your workflow file decides. For a review or a review comment, all o
 - the review comes from a trusted app (CodeRabbit or SonarCloud in the shipped file), or from a person that GitHub lists as `OWNER`, `MEMBER` or `COLLABORATOR`.
 
 A person with write access, or a specific app, can also start it by hand. That needs no label. The `analyze` job still refuses a pull request from a fork, and
-`fix_loop.enabled` must be `true` on the default branch.
+`fix_loop.enabled` must be `true` on the default branch. If your repository is itself a fork of another one, `analyze` refuses all of its pull requests.
 
 A name such as `<app>[bot]` belongs to one app. `github-actions[bot]` is different: every workflow can write with that name. So the reusable workflow refuses it, even if your file
 allows it. To let your own review workflow start the loop, give it a GitHub App of its own.
 
-`max_iterations`, 3 by default, limits the fix commits on one pull request. After that, the pull request gets `needs-human-review`.
+`max_iterations`, 3 by default, limits the fix commits on one pull request. After that, the pull request gets `needs-human-review`. The
+count is in the file `.fix-attempts`, which is merged with the pull request: [set it back before you merge](FIX-LOOP.md#look-after-it).
 
 For a run that a review starts, the label is the permission. Anyone with write access can add the label, and can also review. Treat the label as "this pull request may get an
 automatic change". If that is too open for you, use one of these:

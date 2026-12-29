@@ -250,7 +250,8 @@ repository. An entry hides every finding of that rule, so remove it when you no 
 | `checkov`, `checkov-strict` | `.scanning/configs/.checkov.yaml` | The rule name in the `skip-check:` list |
 | `tflint` | The external file that `SCAN_TFLINT_CONFIG` names | A `rule` block with `enabled = false` |
 
-Commit a change to `.trivyignore` or `.checkov.yaml`: the push checks read these two from the commits you push. The TFLint file is
+Commit a change to `.trivyignore` or `.checkov.yaml`: the push checks read these two from the commits you push. If a commit is blocked, stage
+`.trivyignore` together with your change: `trivy-iac-critical` reads the staged file, not the one on disk. The TFLint file is
 outside the repository, so there is nothing to commit: change it on each computer. Set-up replaces
 `.checkov.yaml` each time it runs, so check your entries after an upgrade.
 

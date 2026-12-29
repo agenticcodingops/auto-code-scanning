@@ -64,7 +64,7 @@ Persist these variables before using a new terminal, IDE or Git client ([Complet
 
 ## 4. Run setup in the consumer repository
 
-The consumer must already be a Git repository, and setup overwrites its generated and vendored files without prompting ([Scan on your own computer](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up)).
+The consumer must already be a Git repository, and setup overwrites its generated and vendored files and the caller workflows without prompting, so commit first and restore your own settings afterwards ([Scan on your own computer](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up)).
 
 ```bash
 # Application repository

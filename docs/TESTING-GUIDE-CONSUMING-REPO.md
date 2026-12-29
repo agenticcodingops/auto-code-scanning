@@ -55,16 +55,14 @@ python scripts/scan.py . --tools trivy --format json
 ```
 
 You see one JSON document. Messages go to the error output. Exit code 0 means no finding, 1 means findings, and 2 means that a tool failed.
-Now you must get 1, and the list `findings` names your file. Remove the finding and run the command again: it is no longer in the list.
+Now you must get 1, and the list `findings` names your file. The same report is in `.scanning/last-scan.json`. Open it now: it holds valid JSON
+with the rule and the place of each finding, and no secret value. Then remove the finding and run the command again: it is no longer in the list.
 
 If you have an exceptions file in format 2.0, check it too. An entry that is not valid or has expired gives an error:
 
 ```bash
 python scripts/validate-suppressions.py .scan-suppressions.yaml --ci
 ```
-
-Then open `.scanning/last-scan.json`. It holds valid JSON with the rule and the place of each finding, and
-no secret value.
 
 ## 4. Test a push that stays on your computer
 
@@ -126,6 +124,8 @@ see [Prettier](SETUP-GUIDE.md#prettier-for-every-repository-that-uses-lefthook) 
 3. For TypeScript, check that ESLint and Prettier use your settings outside the repository: a rule that is only in that
    file must report a mistake.
 4. For SQL, check that SQLFluff uses your dialect, macros and templates.
+
+The platform has tests of its own, for people who change it: see [Contributing](../CONTRIBUTING.md).
 
 ## 6. Test the scan on GitHub
 

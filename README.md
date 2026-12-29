@@ -178,7 +178,8 @@ maintainer can also start it by hand, without the label. An AI agent proposes a 
 jobs build the fix without secrets and check it before anything is pushed. If one of these jobs or the
 agent's job fails, or the fix touches a file it may not change, the pull request gets the label
 `needs-human-review`, or the one that you set in `fix_loop.human_review_label`. If the loop cannot read its settings, it stops before that and sets no label: look
-at the run on the Actions tab. Read the
+at the run on the Actions tab. The settings of the loop come from the base branch, so a pull request
+cannot change the rules for itself. Read the
 [security model](docs/SECURITY-MODEL.md) before you follow [Let an agent propose a
 fix](docs/FIX-LOOP.md).
 

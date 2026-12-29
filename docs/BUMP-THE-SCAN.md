@@ -145,6 +145,7 @@ fi
 - Before `v2.1.0`, Checkov wrote no report, so its findings are missing in `before.tsv`. Every Checkov line in `new.tsv` can then be an old finding.
   Write in the pull request that the old run has no Checkov report and that this part is not compared, and decide about each
   Checkov finding as if it were new.
+- Before `v3.0.0`, `aggregated.json` has no secrets, so a secret in `new.tsv` can be an old one. Decide about it as if it were new.
 - Older releases can leave out the last line and the fingerprint. Then a line in the two files is only a possible difference. Compare the
   fields that both reports have, and check unclear lines by hand. Do not accept or dismiss a finding only because the format changed.
 - Do not add `-u` to `sort`. Two different findings can give the same line, and `sort -u` would remove one of them.

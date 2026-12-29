@@ -40,7 +40,8 @@ does not turn a local hook on or off. A local hook runs when it is in the file o
 
 For a new settings file, `setup-scan-fix.py --languages csharp,typescript,sql` writes the
 languages that you name. An existing `scan-config.yaml` stays as it is: edit its languages and `build` settings
-yourself. Review what you would lose before you use `--force`, which replaces the whole file.
+yourself. Review what you would lose before you use `--force`, which replaces the whole file. Each run of set-up also
+[replaces other files](SETUP-GUIDE.md#5-commit-your-work-then-run-set-up), such as `lefthook.yml` and your workflow files, so commit your work first.
 
 If the scan on GitHub finds out your languages from `scan-config.yaml`, merge the change that turns a language on first. Then add code
 in that language. A pull request that does both does not get a scan of the new language, because the
@@ -90,8 +91,9 @@ hooks use the packages and settings in the repository. Never set it for a reposi
 trust. It does not change the rules for the other scanners.
 
 In this mode, Prettier runs from `working_dir` and does not read the ignore file outside the repository. If that folder holds the
-copied schemas, add `**/schemas/**` to `.prettierignore` there. If a hook finds no ESLint or Prettier in the repository, it blocks. With
-`SCAN_ALLOW_TOOL_ERRORS=1` it only gives a warning, and your files are not checked.
+copied schemas, add `**/schemas/**` to `.prettierignore` there. The hooks look for the tool in `node_modules/.bin` of
+`working_dir`, then on your `PATH`, and then through `npx`. They block only if they find none of them. With
+`SCAN_ALLOW_TOOL_ERRORS=1` a hook only gives a warning, and your files are not checked.
 See also [the notes for older releases](CONSUMER-MIGRATION.md#trusted-execution-and-output-migration).
 
 ## 4. Add the workflow file

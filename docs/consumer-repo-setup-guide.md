@@ -104,7 +104,9 @@ Work in the root of the repository. With Lefthook:
 lefthook uninstall
 ```
 
-With pre-commit, also remove the push hook that set-up wrote, and the one that it saved. `pre-commit uninstall` does not remove them:
+With pre-commit, also remove the push hook that set-up wrote, and the one that it saved. `pre-commit uninstall` does not remove them.
+If you had a push hook of your own before you used pre-commit, it can be in `.git/hooks/pre-push.legacy`. Copy that file to another place first,
+because the last command deletes it:
 
 ```bash
 pre-commit uninstall
@@ -118,7 +120,8 @@ before set-up, restore it from your backup.
 ### 3. Remove the files
 
 Do this in a pull request, so that somebody reviews it. Read the list before you run the commands, and keep each file that belongs to your
-project, for example your own scripts in `hooks/`:
+project, for example your own scripts in `hooks/`. If `lefthook.yml` or `.pre-commit-config.yaml` also has hooks of your own, take that file out of
+the command, and delete only the entries of this platform:
 
 ```bash
 git rm -r --ignore-unmatch hooks schemas .scanning/configs scan-config.yaml \

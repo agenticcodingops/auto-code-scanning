@@ -42,6 +42,7 @@ Windows with PowerShell it runs `hooks/<hook>.ps1`.
 Looks for CRITICAL mistakes in Terraform settings with Trivy. It finds the folders with changed Terraform files, and
 scans only those.
 
+- With Lefthook, this hook starts only when you stage a `.tf` file. If a commit has only `.tf.json` files, the first Terraform check is at push.
 - Options: `--skip-check-update`, `--severity CRITICAL`, `--exit-code 1`, `--quiet`.
 - If the database of Trivy is locked, the hook waits 2 seconds and tries once more.
 - It needs Python 3.11 or newer to copy the staged files. Without it, the hook blocks before Trivy starts, even with
@@ -76,7 +77,7 @@ It checks that:
 
 - the YAML is valid;
 - each entry has all the required fields;
-- `expires_date` is a valid ISO date, at most 180 days ahead;
+- `expires_date` is a valid ISO date, at most 180 days after `approved_date`, or fewer if `max_expiry_days` in the file says so;
 - `approved_by` is there when the severity is HIGH or CRITICAL;
 - `rule_id` has the right form for its tool. For Checkov that is `CKV_*` or `CKV2_*`. For Trivy it is `AVD-*` or the
   lower-case name of a secret rule, and from version 3.2.0 also a name such as `AWS-0107`;
@@ -94,7 +95,11 @@ when you stage `scan-config.yaml`, and it reads the staged file.
   characters for `anthropics/claude-code-action`.
 - It needs Python, PyYAML, `jsonschema` and the schema. If one is missing, the hook blocks. `SCAN_ALLOW_TOOL_ERRORS=1`
   lets a commit through when one of these is missing, but not when the file is wrong.
-- Set-up copies `schemas/` into your repository. If you deleted it, run set-up again.
+- The scan on GitHub does not run this check. Neither of them reports a language name with a spelling mistake. If `csharp` or `typescript` is
+  misspelt, GitHub does not scan that language, and the result can still be green. After your change is merged, look at the next pull request: it shows one `Semgrep`
+  job for each of these two that is on. `terraform` and `sql` have no `Semgrep` job.
+- Set-up copies `schemas/` into your repository. If you deleted it, copy it again from [your copy of the platform](SETUP-GUIDE.md#3-get-the-release-and-the-scanners), at the
+  release that you use. Set-up would also replace other files.
 
 ## Push hooks
 <a id="pre-push-hooks"></a>
@@ -285,7 +290,8 @@ Checks the format of staged `.cs` files with `dotnet format`, and does not chang
 
 - Options: `--verify-no-changes`, `--no-restore`, and `--include` for each staged file.
 - It reads `solution` and `working_dir` from `languages.csharp.build` in `scan-config.yaml`, runs in `working_dir`, and
-  checks only the staged files below it. If `solution` is empty, it looks for a `.slnx` or `.sln` file there.
+  checks only the staged files below it. If `solution` is empty, it uses the first `.slnx` or `.sln` file that it finds in
+  that folder, up to three levels deep. If you have more than one solution, name the right one.
 - If a file has the wrong format, it exits with 1. If it finds no solution, it gives a warning and exits with 0.
 
 ### dotnet-build
@@ -350,7 +356,8 @@ Checks staged `.sql` files with `sqlfluff lint`. Any issue blocks. An error of t
 
 An unfinished scan also stops the commit or the push. There are exceptions. `trivy-secrets`
 gives a warning and skips a staged file that it cannot copy, so the commit can pass without a check of that file. From version 3.2.0, some
-errors of Semgrep in a file are [only warnings](#semgrep-warnings) too. The hooks [`eslint`](#eslint) and [`prettier`](#prettier) can skip
+errors of Semgrep in a file are [only warnings](#semgrep-warnings) too. `snyk-iac` without a sign-in and `dotnet-format` without a solution also give only a
+warning, and check nothing. The hooks [`eslint`](#eslint) and [`prettier`](#prettier) can skip
 files with a warning. `SCAN_ALLOW_TOOL_ERRORS=1` turns some failures of local tools into warnings, where the hook
 allows it. It never skips the input from Git, the form of the settings, the safety of the files or the required policy. It
 has no effect on GitHub.
@@ -378,6 +385,9 @@ Most scans write a JSON report to `.scanning/last-scan.json`. Each hook replaces
 a sum of all. `schemas/last-scan.schema.json` describes the format, but its list of tools has only `sqlfluff` from the hooks for
 application code.
 
+- The report of a hook has only the numbers in `summary`. Its list `findings` is empty, also when the hook found something, except for `gitleaks`. For the rule and the
+  place of each finding, read the text on the screen. On macOS and Linux, the Trivy, Checkov, TFLint and Snyk hooks need `jq` to show them. For Trivy and
+  Checkov, this command lists what the push checks look at: `python scripts/scan.py . --severity CRITICAL,HIGH,MEDIUM,LOW --skip-baseline --skip-suppressions`.
 - A hook with nothing to scan can pass without a report. `checkov`, `tflint` and `dotnet-build` do this when no matching file
   changed. An unfinished scan can also block without a report.
 - The report of a Semgrep hook that passed has no warnings and no list of files that were left out. So
@@ -390,7 +400,6 @@ application code.
 
 | Variable | For | What it does |
 |----------|-------|---------|
-| `SCAN_VERBOSE` | All hooks | `1` shows more output |
 | `SCAN_ALLOW_TOOL_ERRORS` | Most hooks | `1` turns some tool failures into warnings: see [Exit codes](#exit-codes) |
 | `SEMGREP_RULESET_CSHARP` | `semgrep-csharp` | Other rules in place of `p/csharp` |
 | `SEMGREP_RULESET_TYPESCRIPT` | `semgrep-typescript` | Other rules in place of `p/typescript` |
@@ -450,7 +459,8 @@ Some settings work differently from other pre-commit hooks:
 
 ### Change the hooks in Lefthook
 
-With Lefthook, change your copy of `lefthook.yml`, for example `glob` or `stage_fixed`. Most hooks for application code
+With Lefthook, change your copy of `lefthook.yml`, for example `glob` or `stage_fixed`. Set-up replaces this file each time it runs, without asking. Commit your changes
+first, and put them back after each run. Most hooks for application code
 take their settings from `languages.*.build.*` in `scan-config.yaml`, not from arguments.
 
 ## What the hooks need

@@ -62,7 +62,8 @@ hooks that are installed stay the same.
   set-up copies the settings for AWS.
 - For application code, choose `--languages csharp,typescript`, or one of them.
 - For both, name all three languages.
-- For SQL, `sql` adds a check on your computer.
+- For SQL, you can also name `sql`, but it does not turn a check on or off. With Lefthook, SQLFluff checks every `.sql` file that
+  you stage, in every repository. If you commit SQL, install SQLFluff, or the commit is blocked.
 
 On GitHub, application code gets Semgrep for C# and TypeScript, and a separate secret scan. The formatters and SQLFluff run
 only on your computer.
@@ -419,7 +420,12 @@ optional Claude Code hooks (`.claude/`) into your repository, and installs the G
    - `lefthook.yml`, `hooks/`, `schemas/` and the shared files in `scripts/`
    - `.scanning/configs/`
    - `.github/workflows/code-security-scan.yml` and, for Terraform, `.github/workflows/terraform-scan.yml`
+   - with `--enable-fix-loop`, also `.github/workflows/autonomous-fix.yml`, with your list of the people and apps who can start the fix loop
    - the four files that it puts in `.claude/hooks/`
+
+   If you already have Git hooks of your own in `.git/hooks/`, copy them to another place too, because a commit does not save them. Lefthook renames
+   its `pre-commit` and `pre-push` files to `.old`, and they no longer run. If Git uses another folder for hooks (`core.hooksPath`), copy the
+   hooks in that folder too: Lefthook 2.1 and later refuses to install, and earlier versions rename the hooks there. With pre-commit, set-up reports an error if there is a `pre-push` hook of your own.
 
    If you followed [Add one file](../README.md#start-here-add-one-file), one of those two workflow files is yours. Set-up
    writes its own copy over it: your settings are gone, and a release tag stands in place of your pinned commit. Step 9 puts them back.
@@ -666,7 +672,8 @@ file, the two scans can cancel each other.
    `typescript` for JavaScript too. No other value works, so do not add `sql` or `terraform`.
    GitHub then follows this line and not `scan-config.yaml`, so it does not scan a language that is missing there.
 2. In each file, replace the release tag on the `uses:` line with the full SHA from step 3. In the Terraform file, set
-   `scanning-repo-ref` to the same SHA. Change these lines and leave the rest as it is
+   `scanning-repo-ref` to the same SHA. Set `cloud-provider` to your cloud too: set-up always writes `aws` there, also when you gave it another
+   `--cloud-provider`. Change these lines and leave the rest as it is
    ([templates](../templates/workflows/)):
 
    ```yaml
@@ -684,7 +691,8 @@ file, the two scans can cancel each other.
    ```
 
    With pre-commit, also replace the `rev:` tag of the platform with the same SHA.
-3. Change the branch names under `on:` to yours.
+3. Change the branch names under `on:` to yours. The shipped files scan only pull requests into `main` and `develop`, and pushes to `main`.
+   With other names, no scan runs.
 4. If your repository is private and has no code scanning, add `upload-sarif: false` under
    `with:` in both files. The scans still run, and still pass or fail.
 5. Commit the workflow files, push and open the pull request. Its checks are your first scan with these settings.
@@ -756,7 +764,8 @@ repository:
 pwsh -NoProfile -File scripts/create-baseline.ps1 -Tool all -TerraformDir . -CloudProvider aws -Force
 ```
 
-- If a report is missing or not valid, the script fails and keeps the baseline that you had.
+- If a scanner runs and its report is missing or not valid, the script fails and keeps the baseline that you had. But if a scanner is not
+  installed, or `SCAN_TFLINT_CONFIG` is not set, the script only gives a warning, and writes a new baseline without the entries of that scanner.
 - Before you commit, check which tools ran, read the entries, and read the difference.
 - `-MonorepoScope` limits the scan to some modules. The result is still written to the root of the repository, also when you
   start the script in a subfolder.

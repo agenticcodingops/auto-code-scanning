@@ -24,10 +24,11 @@ The other parts are about the checks on your computer. Find your message in this
 Two facts explain most problems:
 
 - You run set-up from your copy of the platform, not from your repository. In the root of your repository, the command is
-  `python <platform-clone>/scripts/setup-scan-fix.py`. Set-up copies the hooks, the schemas and some shared scripts into your repository, but not the scripts for set-up and for the check. Run
+  `python <platform-clone>/scripts/setup-scan-fix.py`. Commit your work first: [set-up replaces files](SETUP-GUIDE.md#5-commit-your-work-then-run-set-up) at each run, without asking. Set-up copies the hooks, the schemas and some shared scripts into your repository, but not the scripts for set-up and for the check. Run
   those from [your copy of the platform](SETUP-GUIDE.md#3-get-the-release-and-the-scanners).
-- If a scan cannot finish, the hook blocks. A missing tool, a missing settings file or an error in a scanner stops the commit or the push. In three cases the hook only warns: Snyk without a sign-in,
-  the .NET hooks when there is no solution (a push without one can still be blocked), and a staged file that `trivy-secrets` cannot read.
+- If a scan cannot finish, the hook blocks. A missing tool, a missing settings file or an error in a scanner stops the commit or the push. In a few cases the hook only warns: Snyk without a sign-in,
+  the .NET hooks when there is no solution (a push without one can still be blocked), a staged file that `trivy-secrets` cannot read, some errors of Semgrep from version 3.2.0,
+  and files that ESLint or Prettier did not select. See [Exit codes](HOOK-REFERENCE.md#exit-codes).
   `SCAN_ALLOW_TOOL_ERRORS=1` turns tool errors into warnings. Use it only to try something on your own computer.
 
 In the commands, `$Platform` (PowerShell) or `$PLATFORM` (Bash) is the folder of your copy of the platform.
@@ -37,7 +38,8 @@ In the commands, `$Platform` (PowerShell) or `$PLATFORM` (Bash) is the folder of
 
 You see `[<hook>] ERROR: trivy not found; scan incomplete`, or the same for `gitleaks`, `checkov`, `tflint`, `semgrep`, `dotnet` or `sqlfluff`.
 
-The hook needs this tool, and it is not on your `PATH`. With Lefthook, `trivy-secrets` and `gitleaks` run at every commit. Other hooks run when you stage a file that they check.
+The hook needs this tool, and it is not on your `PATH`. With Lefthook, `trivy-secrets` and `gitleaks` run at every commit, except during a merge or a rebase: then Lefthook skips all
+commit hooks, and only the scan on GitHub looks for secrets. Other hooks run when you stage a file that they check.
 [Tools to install first](PREREQUISITES.md) shows which hook needs which tool.
 
 1. Install the scanners from your copy of the platform:
@@ -205,7 +207,7 @@ the workflow files in a second pull request. [Complete set-up](SETUP-GUIDE.md#8-
 |---|---|
 | `V-002` | Write `schema_version: '2.0'`. For a file in the older format, see [Move your exceptions to the new format](CONSUMER-MIGRATION.md#scan-policy-and-occurrence-approval-migration) |
 | `V-003` | Add the missing field. An entry needs `rule_id`, `tool`, `reason`, `owner`, `severity`, `approved_date` and `expires_date`, with dates as `YYYY-MM-DD` |
-| `V-006` | Choose an earlier last day: at most 180 days after the approval, or fewer if `max_expiry_days` in the file says so |
+| `V-006` | If the message says `EXPIRED`, correct the finding and remove the entry, or get a new approval with new dates. If it says `exceeds max`, choose an earlier last day: at most 180 days after the approval, or fewer if `max_expiry_days` in the file says so |
 | `V-007` | Add `approved_by`. CRITICAL and HIGH always need it, and so does each level in `settings.require_security_approval` |
 | `V-009` | Copy the `rule_id` from the scan report: it does not have the form that the tool uses. Version 3.1.7 and earlier also refuse correct Trivy IDs such as `AWS-0107`. Upgrade to 3.2.0 when it is published, or record [that finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings) |
 | `V-010` | Copy the `fingerprint` from a new scan report. It starts with `v1:` and names exactly one finding |
@@ -287,11 +289,11 @@ The Terraform scan makes a report shorter before the upload if it is over 25 MiB
 ## See more detail
 <a id="getting-more-detail"></a>
 
-1. Run the hooks with more output: `SCAN_VERBOSE=1 git commit ...`. In PowerShell, set `$env:SCAN_VERBOSE = '1'` first.
-2. Run every commit hook without a commit: `lefthook run pre-commit --all-files`, or `pre-commit run --all-files`.
-3. Read `.scanning/last-scan.json`. The last hook that wrote a report made it.
-4. With pre-commit, read `~/.cache/pre-commit/pre-commit.log`.
-5. See what each hook does, and its exit codes, in [Local checks, one by one](HOOK-REFERENCE.md).
+1. Stage your files, and run every commit hook without a commit: `lefthook run pre-commit --all-files`, or `pre-commit run --all-files`. Even with `--all-files`, the scanners
+   of this platform read only what is staged. If nothing is staged, they pass without a scan.
+2. Read `.scanning/last-scan.json`. The last hook that wrote a report made it. For most hooks, it has [only the numbers](HOOK-REFERENCE.md#the-report-file).
+3. With pre-commit, read `~/.cache/pre-commit/pre-commit.log`.
+4. See what each hook does, and its exit codes, in [Local checks, one by one](HOOK-REFERENCE.md).
 
 If you think that you found a security problem in the platform itself, do not open a public issue. Follow [SECURITY.md](../SECURITY.md).
 

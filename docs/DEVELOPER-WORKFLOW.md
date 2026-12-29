@@ -164,14 +164,16 @@ after it is merged.
 | What you want | Command |
 | ------------ | ------- |
 | See which hooks are installed | Read `lefthook.yml`, or `.pre-commit-config.yaml` with pre-commit |
-| Run all commit hooks on all files | `lefthook run pre-commit --all-files`, or `pre-commit run --all-files` |
-| Run one hook on all files | `lefthook run pre-commit --all-files --command semgrep-typescript`, or `pre-commit run trivy-iac-critical --all-files` |
-| See more output | `SCAN_VERBOSE=1 git commit -m "message"` |
+| Run all commit hooks on what is staged | `lefthook run pre-commit --all-files`, or `pre-commit run --all-files` |
+| Run one hook on what is staged | `lefthook run pre-commit --all-files --command semgrep-typescript`, or `pre-commit run trivy-iac-critical --all-files` |
 | Skip one hook | `LEFTHOOK_EXCLUDE=<name> git commit -m "message"`, or `SKIP=<hook> git commit -m "message"` |
 | Skip all hooks | `git commit --no-verify -m "message"` |
 | See the last result | `cat .scanning/last-scan.json` |
 | Check the exceptions file | `python scripts/validate-suppressions.py .scan-suppressions.yaml --ci` |
 | Empty the pre-commit cache | `pre-commit clean` |
+
+Even with `--all-files`, the scanners of this platform read only what is staged. If nothing is staged, they pass without a scan, so
+these commands alone prove nothing.
 
 To move the hooks to a newer release, follow [Upgrade to a newer release](UPGRADING.md).
 

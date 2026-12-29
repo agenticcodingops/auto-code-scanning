@@ -12,12 +12,17 @@ global:
   local_hooks_enabled: false   # default true; pauses scanners, not config validation
 ```
 
-At the next commit, each scanner prints `local scanning disabled (scan-config.yaml: local_hooks_enabled: false)` and does not run.
+With Lefthook, at the next commit, each scanner prints `local scanning disabled (scan-config.yaml: local_hooks_enabled: false)` and does not run.
 
 A push reads this value from the commit that you push. So commit the change first: a change that is only on your disk does not
 pause the push checks.
 
 The check of `scan-config.yaml` itself still runs if you use Lefthook. The files for pre-commit do not have that check.
+
+**With pre-commit, this setting pauses only the push checks of this platform.** Its commit hooks still run and can still block, because they read the settings
+file in pre-commit's own copy of the platform, not yours. Hooks from other repositories, such as `terraform_validate`,
+`check-yaml` and `detect-private-key`, also still run. To skip a commit hook, use
+[`SKIP`](DEVELOPER-WORKFLOW.md#if-you-must-skip-a-check).
 
 ## 2. Turn the checks on again
 

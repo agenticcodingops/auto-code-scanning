@@ -146,6 +146,10 @@ terminal, [make them permanent](SETUP-GUIDE.md#keep-the-settings-for-new-termina
 Commit or save your changes first. Set-up replaces these files without asking: `lefthook.yml`, the copied files in
 `hooks/`, `schemas/` and `scripts/`, the scanner settings for your cloud, and the workflow files.
 
+If you already have Git hooks of your own in `.git/hooks/`, copy them to another place too, because a commit does not save them.
+Lefthook renames your `pre-commit` and `pre-push` hooks to `.old`, and they no longer run. If Git uses another folder for hooks
+(`core.hooksPath`), copy the hooks in that folder too: Lefthook 2.1 and later refuses to install, and earlier versions rename the hooks there.
+
 > **Did you already add a workflow file?** Set-up replaces the file that you added in "Add one file":
 > `.github/workflows/terraform-scan.yml` or `.github/workflows/code-security-scan.yml`. Its settings are gone, and a
 > release tag stands in place of your pinned commit. In step 6 you put back your `cloud-provider`, your
@@ -273,8 +277,10 @@ Set-up wrote `code-security-scan.yml` into `.github/workflows/` for every reposi
    ```
 
 4. In `terraform-scan.yml`, set `cloud-provider` to `aws`, `azure` or `gcp`.
-5. If your repository is private and has no code scanning, add `upload-sarif: false` under `with:` in each file.
-6. Commit the workflow files, push and open the pull request.
+5. Look at the branch names under `on:`. The shipped files scan only pull requests into `main` and `develop`, and pushes to
+   `main`. If your branches have other names, change them, or no scan runs.
+6. If your repository is private and has no code scanning, add `upload-sarif: false` under `with:` in each file.
+7. Commit the workflow files, push and open the pull request.
 
 The checks of this pull request use the settings that you merged in step 5. If the scan passes, merge it. Then
 [make the check required](CI-ONLY.md#4-merge-then-require-the-check), if you have not done that yet.

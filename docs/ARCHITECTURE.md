@@ -29,8 +29,8 @@ people can skip them. The scan on GitHub decides.
 | `global.local_hooks_enabled` | The local hooks | `false` pauses the local scans. The scan on GitHub and the fix loop go on. See [Pause the local checks](LOCAL-HOOKS-TOGGLE.md) |
 | `languages.<name>.enabled` | The scan on GitHub, the set-up check and the C# scan on demand | Chooses the languages for Semgrep on GitHub, unless the workflow file names them in its `languages` input. It does not turn a local hook on or off |
 | `languages.<name>.build` | The .NET, ESLint and Prettier hooks | Says where your project is. `solution` is relative to `working_dir` |
-| `ci.sarif.category_prefix` | The scan on GitHub | The first part of the names in code scanning |
-| `suppressions.file` | The scan on GitHub, `scan.py` and the check of that file | Where your exceptions file is |
+| `ci.sarif.category_prefix` | The application code scan on GitHub | The first part of the names in code scanning, but only if the workflow file does not set `languages`. If it does, its input `category-prefix` decides. The Terraform scan has fixed names |
+| `suppressions.file` | The Terraform scan on GitHub, `scan.py` and the check of that file | Where your exceptions file is. The application code scan does not read it |
 | `fix_loop` | The fix loop | See [Let an agent propose a fix](FIX-LOOP.md#all-settings) |
 
 This file does not say which hooks run, or what they block on. The file of your runner chooses the hooks, each hook has its own fixed limit, and the inputs of the
@@ -133,7 +133,8 @@ flowchart TB
 ```
 
 - You call the shared workflows: `uses: …@<commit SHA>`. GitHub gets them for each run.
-- You copy `hooks/`, `scripts/` and `schemas/`, so that the local hooks work without a network. They must be exactly those of the release that your workflow files
+- You copy `hooks/`, `scripts/` and `schemas/`, so that Git does not download them for each commit. The scanners can still need a network: Semgrep gets its
+  rules from its registry, and TFLint downloads its plugins at the first run. The Trivy hooks use the checks inside the Trivy program. The copies must be exactly those of the release that your workflow files
   name. So an upgrade always moves both: see [Upgrade to a newer release](UPGRADING.md).
 - Pin the commit SHA, with the release in a comment. Never use `@main`. A tag can be moved to another commit; a SHA cannot. See
   [Choose and pin a version](VERSION-PINNING.md).
@@ -158,7 +159,7 @@ A shared workflow cannot have more permissions than the job that calls it. The s
 | `snyk-iac` is on, but you are not signed in | Gives a warning and skips the scan. A missing Snyk tool blocks |
 | `scan-config.yaml` is wrong, or a tool to check it is missing | The commit hook blocks. `SCAN_ALLOW_TOOL_ERRORS=1` helps only with a missing tool |
 | The fix loop gets a patch that is wrong, or that touches a protected path | Refuses it, and adds the label `needs-human-review` |
-| `local_hooks_enabled: false` | Skips the local scans, but still checks `scan-config.yaml`. A push reads the setting from the pushed commit. The scan on GitHub goes on |
+| `local_hooks_enabled: false` | Skips the local scans, but still checks `scan-config.yaml`. With pre-commit, it skips [only the push checks](LOCAL-HOOKS-TOGGLE.md). A push reads the setting from the pushed commit. The scan on GitHub goes on |
 
 ## Folders
 

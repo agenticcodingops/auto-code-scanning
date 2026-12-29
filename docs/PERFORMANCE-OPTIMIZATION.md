@@ -43,7 +43,9 @@ Know these limits before you trust the numbers:
 
 - A commit hook runs with `pre-commit run <hook-id> --all-files --hook-stage pre-commit`. The secret hooks and `trivy-iac-critical` still read only what is staged, and the script never stages a file. For useful times, first stage typical files in a separate
   test repository.
-- A push hook runs as if you push `HEAD` to a new branch. It scans the Terraform files in `HEAD` that such a push selects, so you need at least one commit.
+- The script does not run Lefthook. If your repository has no `.pre-commit-config.yaml`, each commit hook is `[FAILED]`: time a real commit instead.
+- A push hook runs as if you push `HEAD` to a new branch. It scans the Terraform files in `HEAD` that such a push selects, so you need at least one commit. If the push selects no Terraform
+  file, the hook passes without a scan, and its short time proves nothing.
 - A hook that does not succeed is `[FAILED]`. A finding counts as a failure too. Such a hook has no average, is not in the totals and gets no suggestion. The total is then `[INCOMPLETE]`, and cannot meet the target. Look at the failure first.
 - The old option `-FixtureDir` is gone, and stops the script with an error.
 

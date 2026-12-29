@@ -124,7 +124,8 @@ Know what the numbers mean:
 - Commits that skip the hooks: this is only a guess. The script counts the commits whose first line is not a Conventional Commit. It cannot see
   `--no-verify`.
 - Commits that pass: the script does not count commits. It counts the runs of single hooks and the failures in the log of pre-commit in your user
-  profile, which is not only for this repository. Without that log, it calculates the number from the guess above. It does not count Lefthook. So do not
+  profile, which is not only for this repository. Without that log, it calculates the number from the guess above. It does not count Lefthook. It works
+  only on Windows: on macOS and Linux, the script prints `Failed to collect hook metrics` and shows 0, which does not mean that every hook failed. So do not
   compare this number with the targets in the table. For those, let the champions write down for a week how many commits they tried, and how many of
   them the hooks stopped.
 - Findings: they come from `.scan-results/unified-results-latest.json`, which `scripts/aggregate-scan-results.ps1` writes. Without that file, the number is

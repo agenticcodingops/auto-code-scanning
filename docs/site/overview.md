@@ -16,7 +16,7 @@ python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provi
 python "$PLATFORM/scripts/setup-scan-fix.py" --languages csharp,typescript --tier starter
 ```
 
-The command renders `scan-config.yaml`, vendors `hooks/`, `schemas/`, and shared `scripts/`, copies the runner manifest and thin caller workflows, and runs setup verification when `pwsh` is installed ([Scan on your own computer](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up), [setup guide](setup.md#4-run-setup-in-the-consumer-repository)).
+The command replaces existing files without asking, so commit your work first. It renders `scan-config.yaml`, vendors `hooks/`, `schemas/`, and shared `scripts/`, copies the runner manifest and thin caller workflows, and runs setup verification when `pwsh` is installed ([Scan on your own computer](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up), [setup guide](setup.md#4-run-setup-in-the-consumer-repository)).
 
 ## What it does
 

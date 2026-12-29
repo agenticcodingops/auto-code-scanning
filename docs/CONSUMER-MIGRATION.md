@@ -59,6 +59,9 @@ If your old loop already has these secrets, you can use them, if the token has o
 
 ## 3. Run set-up
 
+Commit your work first. Set-up replaces files without asking, also without `--force`: `lefthook.yml`, the scanner settings and your workflow files, with settings such
+as `upload-sarif: false`, branch names and `cloud-provider`. After the run, compare them with `git diff`, and put your own settings back before you merge.
+
 If you use pre-commit and already have a `.pre-commit-config.yaml`, first move it out of the repository. Set-up keeps an
 existing file, and its check fails if a hook of the template is missing or different. Put your own hooks back after the check has passed.
 
