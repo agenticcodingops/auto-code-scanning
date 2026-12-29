@@ -44,7 +44,7 @@ permissions:
 
 jobs:
   terraform-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.2.0 # x-release-please-version
     with:
       cloud-provider: aws
 ```
@@ -71,7 +71,7 @@ permissions:
 
 jobs:
   code-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@v3.2.0 # x-release-please-version
     with:
       languages: csharp,typescript
 ```
@@ -106,7 +106,7 @@ fuller setup, but the comment has the same format.
   [make the check required](docs/CI-ONLY.md#4-merge-then-require-the-check).
 - If your repository is private and has no GitHub code scanning, add `upload-sarif: false`
   under `with:`. The scan and its pass or fail result still work.
-- Never use `@main`. Use a release tag (currently `v3.1.7`), and then <!-- x-release-please-version -->
+- Never use `@main`. Use a release tag (currently `v3.2.0`), and then <!-- x-release-please-version -->
   [pin the commit](#pin-a-version).
 
 ## What it does not cover
@@ -128,8 +128,8 @@ fuller setup, but the comment has the same format.
 Pin in two steps:
 
 1. The files above and the shipped templates pin the current release tag:
-   for example `uses: …/reusable-scan.yml@v3.1.7` in a workflow file and <!-- x-release-please-version -->
-   `rev: v3.1.7` in a pre-commit configuration. <!-- x-release-please-version -->
+   for example `uses: …/reusable-scan.yml@v3.2.0` in a workflow file and <!-- x-release-please-version -->
+   `rev: v3.2.0` in a pre-commit configuration. <!-- x-release-please-version -->
 2. After your first scan, replace each tag with the full 40-character commit SHA that the tag
    points to. A tag can be moved to another commit; a SHA cannot. In the Terraform file above, also add
    `scanning-repo-ref: <the same SHA>` under `with:`. The fix loop calls this setting
@@ -137,7 +137,7 @@ Pin in two steps:
 
 [Make the check required](docs/CI-ONLY.md#3-pin-the-exact-commit) shows the commands that print the
 SHA. What changed in each release is in the [changelog](CHANGELOG.md).
-Only exact version tags such as `v3.1.7` are published. There is no moving tag <!-- x-release-please-version -->
+Only exact version tags such as `v3.2.0` are published. There is no moving tag <!-- x-release-please-version -->
 for a major version, such as `v3`, so `@v3` does not work.
 
 ## When the checks run

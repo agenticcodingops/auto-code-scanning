@@ -8,6 +8,24 @@ The entries from 2.1.0 down were written by hand, based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and keep that format.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0](https://github.com/agenticcodingops/auto-code-scanning/compare/v3.1.7...v3.2.0) (2026-12-29)
+
+
+### Features
+
+* **hooks:** let consumers exclude staged files from the hooks, and warn on Semgrep parse errors ([#188](https://github.com/agenticcodingops/auto-code-scanning/issues/188)) ([06e091b](https://github.com/agenticcodingops/auto-code-scanning/commit/06e091b47a87b36dad66b819571761ce4677d0b2))
+* **scan:** allow 40 minutes for the Trivy job and 25 minutes for the TFLint job. Require this check on pull requests, because a push or a merge queue has no base to compare with ([0d03260](https://github.com/agenticcodingops/auto-code-scanning/commit/0d0326062d66eaa11071e453c38463d735d050a8))
+* **scan:** approve several equal findings in .scan-baseline/baseline.json, because the exceptions file accepts each fingerprint only once ([0d03260](https://github.com/agenticcodingops/auto-code-scanning/commit/0d0326062d66eaa11071e453c38463d735d050a8))
+* **scan:** keep the ignore comments that are already on the base branch. Update open pull requests from the base branch if their check asks for it ([0d03260](https://github.com/agenticcodingops/auto-code-scanning/commit/0d0326062d66eaa11071e453c38463d735d050a8))
+* **scan:** read a committed .terraform/modules/modules.json from the base branch. When you change this file, commit the folder of each module that it names ([0d03260](https://github.com/agenticcodingops/auto-code-scanning/commit/0d0326062d66eaa11071e453c38463d735d050a8))
+* **scan:** report ignore comments and skipped folders that a pull request adds. Fix each new finding that starts with "Hidden from the normal scan:", or approve it on the base branch. See "Ignore comments of Trivy and TFLint" in docs/SUPPRESSION-GOVERNANCE.md ([0d03260](https://github.com/agenticcodingops/auto-code-scanning/commit/0d0326062d66eaa11071e453c38463d735d050a8))
+
+
+### Bug Fixes
+
+* **hooks:** refuse an ESLint or Prettier path that Windows cannot run ([#241](https://github.com/agenticcodingops/auto-code-scanning/issues/241)) ([4ec154d](https://github.com/agenticcodingops/auto-code-scanning/commit/4ec154d9029130df6062bbc8db876653ba8be853))
+* **scan:** accept current Trivy rule IDs in the exceptions registry ([#239](https://github.com/agenticcodingops/auto-code-scanning/issues/239)) ([893904c](https://github.com/agenticcodingops/auto-code-scanning/commit/893904cfe17b82c77d863d2002f8e2d6fe19c6f0))
+
 ## [3.1.7](https://github.com/agenticcodingops/auto-code-scanning/compare/v3.1.6...v3.1.7) (2026-12-25)
 
 

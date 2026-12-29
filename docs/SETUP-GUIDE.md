@@ -26,7 +26,7 @@ A **hook** is a program that Git runs before a commit or a push.
 | [9. Open the second pull request, with the workflow files](#9-open-the-second-pull-request-with-the-workflow-files) | The first scan on GitHub |
 | [10. Make the checks required](#10-make-the-checks-required) | A failed check stops a merge |
 
-The commands install release `v3.1.7`, the current one. Always use a release tag or a commit SHA, never `@main`. <!-- x-release-please-version -->
+The commands install release `v3.2.0`, the current one. Always use a release tag or a commit SHA, never `@main`. <!-- x-release-please-version -->
 
 ## 1. Choose a tier, a runner and your languages
 
@@ -678,12 +678,12 @@ file, the two scans can cancel each other.
 
    ```yaml
    # .github/workflows/code-security-scan.yml
-       uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@<full-sha> # v3.1.7 x-release-please-version
+       uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@<full-sha> # v3.2.0 x-release-please-version
    ```
 
    ```yaml
    # .github/workflows/terraform-scan.yml
-       uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.7 x-release-please-version
+       uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.2.0 x-release-please-version
        with:
          terraform-directory: "."
          cloud-provider: "aws"          # aws | azure | gcp

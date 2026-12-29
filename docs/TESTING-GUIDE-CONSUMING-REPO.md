@@ -7,7 +7,7 @@ You need a repository where [Scan on your own computer](QUICK-START-5MIN.md) or
 [Complete set-up](SETUP-GUIDE.md) is finished. Use a test repository, or a test branch that you delete afterwards. Never use a real
 password or key as test data.
 
-Your repository must name release `v3.1.7` or another exact release or commit SHA, never `@main`. <!-- x-release-please-version -->
+Your repository must name release `v3.2.0` or another exact release or commit SHA, never `@main`. <!-- x-release-please-version -->
 
 A hook that was skipped proves nothing. So check in each test that the scanner ran and which files it read.
 

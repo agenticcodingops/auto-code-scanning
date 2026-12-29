@@ -265,7 +265,7 @@ pull request.
 ```yaml
 jobs:
   terraform-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.7 x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.2.0 x-release-please-version
     with:
       cloud-provider: aws
       scanning-repo-ref: <full-sha>

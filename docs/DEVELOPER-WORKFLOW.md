@@ -3,7 +3,7 @@
 This page says what happens when you commit and push, and what to do when a check stops you. You need a repository where the
 local checks are set up: see [Scan on your own computer](QUICK-START-5MIN.md).
 
-The page describes release `v3.1.7`. <!-- x-release-please-version -->
+The page describes release `v3.2.0`. <!-- x-release-please-version -->
 
 ## When you commit
 

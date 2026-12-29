@@ -163,7 +163,7 @@ To use it:
 
    ```yaml
      - repo: https://github.com/agenticcodingops/auto-code-scanning
-       rev: v3.1.7  # x-release-please-version
+       rev: v3.2.0  # x-release-please-version
        hooks:
          # ... existing hooks ...
          # Uncomment below to enable Snyk IaC scanning
@@ -440,7 +440,7 @@ With pre-commit, you choose the hooks and when they run in `.pre-commit-config.y
 ```yaml
 repos:
   - repo: https://github.com/agenticcodingops/auto-code-scanning
-    rev: v3.1.7    # always pin to a release tag, never @main  x-release-please-version
+    rev: v3.2.0    # always pin to a release tag, never @main  x-release-please-version
     hooks:
       - id: trivy-iac-critical
         stages: [pre-commit]        # CRITICAL findings, at commit

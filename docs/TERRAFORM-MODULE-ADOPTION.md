@@ -17,7 +17,7 @@ If the repository also holds application code, add the second workflow file from
 [Scan application code](APP-CODE-SCANNING.md). [The Terraform example](../examples/terraform-repo/) shows
 finished files.
 
-The examples use release `v3.1.7`, the current one. <!-- x-release-please-version -->
+The examples use release `v3.2.0`, the current one. <!-- x-release-please-version -->
 
 ## Which folders are scanned
 
@@ -86,14 +86,14 @@ jobs:
       actions: read
       security-events: write
       pull-requests: write
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.2.0 # x-release-please-version
     with:
       terraform-directory: "."
       cloud-provider: "azure"
-      scanning-repo-ref: "v3.1.7" # x-release-please-version
+      scanning-repo-ref: "v3.2.0" # x-release-please-version
 ```
 
-- Replace both `v3.1.7` values with the full SHA from step 2, and keep the tag as a <!-- x-release-please-version -->
+- Replace both `v3.2.0` values with the full SHA from step 2, and keep the tag as a <!-- x-release-please-version -->
   comment. Set your own branch name and `cloud-provider`.
 - Keep `uses:` and `scanning-repo-ref` on the same commit. Without the second one, the scan uses the settings of the
   release that `uses:` names. Releases before 2.3.4 use `v1.0.0` there, which is not a tag, so a file that pins one of

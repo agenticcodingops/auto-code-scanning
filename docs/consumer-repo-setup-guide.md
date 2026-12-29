@@ -3,7 +3,7 @@
 This page is for the person who looks after a repository where the checks already run. First protect your main branch. The other parts
 are for later: regular tasks, credentials, and how to remove the checks.
 
-This page describes release `v3.1.7`. <!-- x-release-please-version -->
+This page describes release `v3.2.0`. <!-- x-release-please-version -->
 
 ## Protect your main branch
 <a id="branch-protection"></a>

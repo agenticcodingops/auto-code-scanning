@@ -3,7 +3,7 @@
 This page says which version to use, how to name it in your files, and how to go back to an older one. To move a
 repository to a newer release, follow [Upgrade to a newer release](UPGRADING.md).
 
-The current release is `v3.1.7`. <!-- x-release-please-version -->
+The current release is `v3.2.0`. <!-- x-release-please-version -->
 
 Use the newest release, and pin its full commit SHA in every file that refers to this platform. Never use `@main`: it can
 change without warning, and with it what blocks and what the fix loop may do. If you use a release before
@@ -69,7 +69,7 @@ permissions:
   pull-requests: write
 jobs:
   code-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@v3.2.0 # x-release-please-version
 ```
 
 Terraform:
@@ -78,10 +78,10 @@ Terraform:
 # .github/workflows/terraform-scan.yml: Terraform
 jobs:
   terraform-scan:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.2.0 # x-release-please-version
     with:
       cloud-provider: aws
-      scanning-repo-ref: v3.1.7 # x-release-please-version
+      scanning-repo-ref: v3.2.0 # x-release-please-version
 ```
 
 The fix loop, if you use it. It can push to your repository, so always pin the commit here:
@@ -90,11 +90,11 @@ The fix loop, if you use it. It can push to your repository, so always pin the c
 # .github/workflows/autonomous-fix.yml: optional fix loop
 jobs:
   fix:
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@<commit-sha> # v3.1.7 x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@<commit-sha> # v3.2.0 x-release-please-version
     with:
       pr_number: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
       # scanning_repo: <owner>/<repo>   # only for a fork or mirror; defaults to upstream
-      scanning_repo_ref: <commit-sha> # v3.1.7 x-release-please-version
+      scanning_repo_ref: <commit-sha> # v3.2.0 x-release-please-version
     secrets:
       AUTOFIX_TOKEN: ${{ secrets.AUTOFIX_TOKEN }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -120,7 +120,7 @@ The pre-commit template names the release tag in `rev:`. After set-up has checke
 ```yaml
 repos:
   - repo: https://github.com/agenticcodingops/auto-code-scanning
-    rev: v3.1.7    # x-release-please-version
+    rev: v3.2.0    # x-release-please-version
     hooks:
       - id: trivy-iac-critical
       - id: trivy-secrets
