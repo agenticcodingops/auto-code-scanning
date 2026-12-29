@@ -44,14 +44,14 @@ def run(tmp_path, needs):
 def test_all_success_passes(tmp_path):
     code, summary = run(tmp_path, make_needs())
     assert code == 0
-    assert "11 passed / 11 total / 0 not applicable" in summary
+    assert "12 passed / 12 total / 0 not applicable" in summary
     assert all(f"| {job} | success |" in summary for job in ci_required.EXPECTED_JOBS)
 
 
 def test_self_tests_skipped_as_not_applicable_pass(tmp_path):
     code, summary = run(tmp_path, make_needs("not-applicable", "skipped"))
     assert code == 0
-    assert "9 passed / 11 total / 2 not applicable" in summary
+    assert "10 passed / 12 total / 2 not applicable" in summary
     assert "| reusable-scan-self-test | not applicable: a recorded reason |" in summary
 
 
@@ -120,7 +120,7 @@ def test_extra_job_fails(tmp_path):
     needs["new-job"] = {"result": "success", "outputs": {}}
     code, summary = run(tmp_path, needs)
     assert code == 1
-    assert "11 passed / 12 total" in summary
+    assert "12 passed / 13 total" in summary
 
 
 @pytest.mark.parametrize("raw", ["", "{", "[]", "null", "{}"])

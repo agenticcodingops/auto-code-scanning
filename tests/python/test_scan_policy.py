@@ -52,7 +52,7 @@ def encodings(monkeypatch):
     return seen
 
 
-# --- hcl_string_end --------------------------------------------------------------------------------------------------
+# --- hcl_tokens ------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("literal", [
     r'""',
@@ -73,18 +73,60 @@ def encodings(monkeypatch):
 ])
 def test_quoted_template_ends_after_its_closing_quote(literal):
     text = "x = " + literal + " tail \"q\""
-    assert scan_policy.hcl_string_end(text, 4) == 4 + len(literal)
+    assert list(scan_policy.hcl_tokens(text)) == [
+        (0, "x"), (2, "="), (4, literal), (5 + len(literal), "tail"), (10 + len(literal), '"q"')]
+
+
+@pytest.mark.parametrize("heredoc", [
+    "<<EOT\nx\nEOT",
+    "<<EOT\nx\n  EOT",                           # an indented end also ends a plain heredoc
+    "<<-EOT\n\tx\n\tEOT \u2003",
+    "<<EOT\n EOTX\nx EOT\n${\"a\"}EOT\nEOT",
+    "<<EOT\n${jsonencode({ a = \"}\" })}\nEOT",
+    "<<EOT\n${<<X\n}\nX\n}\nEOT",
+    "<<EOT\n$${ %%{ $x \"\nEOT",
+])
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_heredoc_ends_at_its_marker(heredoc, newline):
+    text = ("x = " + heredoc + "\ny").replace("\n", newline)
+    tokens = list(scan_policy.hcl_tokens(text))
+    assert [token for _, token in tokens[-2:]] == [newline, "y"] and len(tokens) == 5
+    assert tokens[2] == (4, heredoc.replace("\n", newline))
 
 
 @pytest.mark.parametrize("text, message", [
-    ('"abc', "Unterminated quoted template"),
-    ('"${ 1', "Unterminated quoted template"),
-    ('"${ <<EOT\n}"', "Heredoc inside a template expression is unsupported"),
+    ('"abc', "Unterminated template"),
+    ('"a\nb"', "Unterminated template"),
+    ('"${ 1', "Unterminated template"),
+    ("<<EOT\nx\nEOT", "Unterminated template"),   # the end marker needs a line break
+    ("<<EOT x\nEOT\n", "Unsupported token"),
+    ("/* x", "Unsupported token"),
+    ("a ~} b", "Unsupported token"),
+    ("a\rb", "A carriage return without a line feed is unsupported"),
+    ('"${' * 200, "Template nesting is too deep"),
 ])
 def test_unsupported_template_is_refused(text, message):
     with pytest.raises(ValueError) as refused:
-        scan_policy.hcl_string_end(text, 0)
+        list(scan_policy.hcl_tokens(text))
     assert str(refused.value) == message
+
+
+@pytest.mark.parametrize("text, message", [
+    ('"${ <<EOT\nEOT\n}"', "Heredoc inside a template expression is unsupported"),
+    ("<<EOT\n${a}\nEOT\n", "Template inside a heredoc is unsupported"),
+    ("<<EOT\n  EOT\n", "Indented end of a plain heredoc is unsupported"),
+])
+def test_what_checkov_can_read_in_another_way_is_refused_for_its_skips(text, message):
+    assert list(scan_policy.hcl_tokens(text))
+    with pytest.raises(ValueError) as refused:
+        list(scan_policy.hcl_tokens(text, strict=True))
+    assert str(refused.value) == message
+
+
+def test_a_comment_opener_in_a_nested_string_does_not_move_a_skip():
+    source = ('resource "a" "one" {\n  x = "${upper("/*")}"\n}\n' + block('resource "a" "two"')
+              + 'output "o" { value = "${upper("*/")}" }\n')
+    assert scan_policy.terraform_inline_skips(source) == {"a.one": set(), "a.two": APPROVED}
 
 
 # --- terraform_inline_skips ------------------------------------------------------------------------------------------

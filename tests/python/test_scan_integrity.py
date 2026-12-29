@@ -117,7 +117,7 @@ def test_relative_scanner_paths_use_selected_module(tmp_path):
 def test_tflint_merge_preserves_repository_paths(tmp_path, monkeypatch, filename):
     workflow = yaml.safe_load((ROOT / '.github/workflows/reusable-scan.yml').read_text())
     step = next(s for s in workflow['jobs']['scan-tflint']['steps'] if s.get('id') == 'tflint')
-    program = step['run'].split('python3 -c "\n', 1)[1].split('\n"', 1)[0]
+    program = step['run'].split('python3 -I -c "\n', 1)[1].split('\n"', 1)[0]
     folder = tmp_path / 'module'
     folder.mkdir()
     (folder / 'main.tf').write_text('# fixture\n')
@@ -217,6 +217,37 @@ def test_source_policy_is_materialized_from_base(tmp_path, monkeypatch):
     prepare_scan_policy.prepare(base)
     assert (tmp_path / '.semgrepignore').read_text() == 'approved/\n'
     assert not (tmp_path / 'trivy.yaml').exists()
+
+
+@pytest.mark.parametrize('packaged', [False, True])
+def test_policy_files_come_from_the_base_in_every_folder(tmp_path, monkeypatch, packaged):
+    """A settings file at the root can name one in another folder, as `secret.config` and `ignorefile` do."""
+    import prepare_scan_policy
+    helper = ROOT / 'scripts/prepare_scan_policy.py'
+    if packaged:  # The copy that the application workflow writes.
+        steps = yaml.safe_load((ROOT / '.github/workflows/code-security-scan.yml').read_text(encoding='utf-8'))['jobs']['detect']['steps']
+        text = next(step['run'] for step in steps if step.get('name') == 'Package workflow policy helper')
+        helper = tmp_path.parent / f'{tmp_path.name}-helper.py'
+        helper.write_text(text.split("<<'POLICY_HELPER'\n", 1)[1].rsplit('POLICY_HELPER', 1)[0], encoding='utf-8')
+    monkeypatch.chdir(tmp_path)
+
+    def commit(files):
+        for name, text in files.items():
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text(text)
+        subprocess.run(['git', 'add', '-A', '-f'], check=True)
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'x'], check=True)
+        return subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+
+    changed = {f'{folder}{name}' for name in prepare_scan_policy.POLICY_NAMES for folder in ('', 'tf/a/')}
+    other = {f'{folder}{name}' for name in prepare_scan_policy.POLICY_NAMES for folder in ('b/', 'tf/b/')}
+    subprocess.run(['git', 'init', '-q'], check=True)
+    base = commit({name: 'old' for name in changed})
+    commit({name: 'new' for name in changed | other} | {'tf/a/note': 'new'})
+    subprocess.run([sys.executable, '-I', str(helper)], check=True, env=dict(os.environ, TRUSTED_POLICY_SHA=base))
+    files = {path.relative_to(tmp_path).as_posix(): path.read_text() for path in tmp_path.rglob('*')
+             if path.is_file() and '.git' not in path.parts}
+    assert files == {name: 'old' for name in changed} | {'tf/a/note': 'new'}
 
 
 def test_secret_configuration_is_trusted_policy():

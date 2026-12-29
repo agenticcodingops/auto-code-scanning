@@ -1,10 +1,12 @@
-from safe_io import write_text, append_text
 import json
 import os
-import sys
-from scan_policy import apply_exceptions, scanner_path, checkov_checks
-from scan_reports import load_report, normalize_severity, count_by_severity
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # Python runs isolated and does not add this folder.
+from safe_io import write_text, append_text  # noqa: E402
+from scan_policy import apply_exceptions, scanner_path, checkov_checks, reported_code_sha256  # noqa: E402
+from scan_reports import load_report, normalize_severity, count_by_severity  # noqa: E402
 
 findings = []
 health_errors = []
@@ -47,6 +49,7 @@ for result in trivy_results:
             "line": vuln.get("CauseMetadata", {}).get("StartLine", 0),
             "end_line": vuln.get("CauseMetadata", {}).get("EndLine", 0),
             "resource": vuln.get("CauseMetadata", {}).get("Resource", ""),
+            "reported_code_sha256": reported_code_sha256(vuln.get("CauseMetadata", {})),
             "remediation": vuln.get("Resolution", ""),
             "remediation_url": vuln.get("PrimaryURL", ""),
             "detected_by": ["trivy"],

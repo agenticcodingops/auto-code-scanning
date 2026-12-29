@@ -99,7 +99,8 @@ A fingerprint identifies one finding. It covers:
 
 So any change to that file ends the exception, and someone must review it again. A finding in a file that cannot be
 read, that is outside the repository, or that has no line number gets no fingerprint and
-cannot have an exact exception. `file_pattern` can limit an entry further, but never widen it.
+cannot have an exact exception. From version 3.2.0, a Trivy finding in a downloaded module or a packed Helm chart does get one, from the
+lines in the report. `file_pattern` can limit an entry further, but never widen it.
 
 One entry covers one finding. Another resource, place, file, content or tool needs an entry of its own. The
 validator rejects two equal exceptions. A baseline can hold the same record more than once, and
@@ -110,6 +111,10 @@ For scripts that must compute the same value: it is `v1:` and the SHA-256 of can
 `file`, `resource`, `line`, `end_line` and `content_sha256`. If the scanner gives no last line, `end_line` is the same as `line`, and without
 a resource, `resource` is an empty text. `content_sha256` is the SHA-256 of the file after each CRLF is changed to LF. `scripts/scan_policy.py` is the one implementation. The
 workflow, the local scanner and the baseline script all use it.
+
+For a Trivy finding in a downloaded module or a packed Helm chart, the key `reported_code_sha256` replaces `content_sha256`. It is the SHA-256 of the
+source lines in the report, joined with LF. For a module from a Git address, `file` holds the address with its version. For a module from a
+registry, `file` holds no version.
 
 ### What the validator checks
 
@@ -172,6 +177,81 @@ When the matcher cannot be sure, the finding stays. The exact rules for complica
 severity counts as HIGH.
 
 The scan of C#, TypeScript and JavaScript ignores comments that skip a rule.
+
+### Ignore comments of Trivy and TFLint
+<a id="inline-ignore-comments"></a>
+
+This is so from version 3.2.0. A pull request cannot approve its own ignore comment. For `trivy:ignore`, `tfsec:ignore` and
+`tflint-ignore`, the hosted scan compares the pull request with its base commit. A finding that
+only the pull request hides is added to the report and counts like any other finding. Its message
+starts with `Hidden from the normal scan:` and says why.
+
+An ignore comment that is already on the base branch stays approved. This is what the approval
+is tied to:
+
+| Finding in | Approved for |
+|---|---|
+| Terraform | The rule, the file and the resource or block. In `locals` and `terraform`, the name of the entry. |
+| A Terraform module | Also the module calls that lead to the finding and the folder of each call. |
+| A module from a Git address or a registry | The rule, the module and its calls. The version does not matter. |
+| CloudFormation | The rule, the file and the name of the resource. |
+| JSON or YAML where one line holds a whole resource, and CloudFormation with YAML aliases or merge keys | The rule and the exact content of the file. |
+| Helm charts and Dockerfiles | The rule and the file, for the same number of findings. The scanner names no resource there. |
+
+An unrelated edit needs no new approval. These changes do, also when no comment is new:
+
+- Moving the comment to another resource, or renaming the file.
+- Starting to use a module or a packed chart that contains such a comment.
+- Calling a module that has an approved comment from a new place, even with safe values. The scanner
+  does not say which call an ignored finding belongs to.
+- Removing the only call of such a module and keeping its folder. Trivy then reads the folder on its
+  own, with the default values. Remove the folder too, or approve the finding.
+- Changing one of two hidden objects in a chart that were equal until then, or only the comment in one of them. They counted as one finding, and now they are two.
+- Changing a Terraform file that the scan cannot read, or that has a module source that is not a
+  plain text. No approval in a module counts then, and the message names the file.
+
+To resolve such a finding, use one of these:
+
+- Fix the finding and remove the comment.
+- Approve the finding in the exceptions file on the base branch, as for any other finding, or in the
+  baseline file `.scan-baseline/baseline.json`. Use the baseline file when several findings have the
+  same fingerprint, because the exceptions file accepts each fingerprint only once. The
+  report holds the fingerprint. For a module from a Git address the fingerprint includes the
+  version, so this approval ends when the version changes. For a module from a registry it lasts
+  until the reported lines or their place change. After the comment is on the base branch, a version
+  change needs no new approval.
+- If the base branch already has the comment, update your branch from the base branch.
+
+The same step reports findings in folders that the normal Trivy scan skips: `dev`, `proc` and
+`sys` directly in the scanned directory, and `node_modules` and `.terraform`. Findings that the
+base branch already has there are not reported.
+
+If you commit `.terraform/modules/modules.json`, the normal scan uses the version of the base
+branch. When a pull request adds or changes this file, one more scan uses the new version, and
+findings that only this scan shows are added to the report. The job fails if a module that belongs
+to the new file cannot be loaded. Commit the folder of each module that the file names, or remove
+the file and use a module source that the job can download.
+
+Limits:
+
+- The scan finds what a scanner reports without the ignore comments. Source that looks safe to a
+  scanner without any comment is not found. No static scanner can find that.
+- The comparison needs a pull request. On a push, a manual run or a merge queue, the scanned
+  commit counts as approved. Require the scan on pull requests, and protect their base branch.
+- An approved comment in a module covers its approved calls, also when their arguments change.
+- A folder that the normal scan skips can have callers outside the scanned directory. If these
+  pass safe values, and the finding is in a module that is also outside, it is not found.
+- Trivy does not follow symbolic links. It does not scan a directory or a file behind one.
+- Trivy shows only the first lines of a long object. Two findings of one file with the same message, place and visible lines count as one.
+- In a packed chart, or if a template puts the comment itself together, a hidden finding with the same message and first line as another
+  finding of that file is not found.
+- If a chart cannot be rendered without its ignore comments, all its findings count as hidden. If this is already so on the base
+  branch, that number of findings is approved.
+- A chart that renders random values or dates can give different results in two scans, and the check
+  can then report a finding that no comment hides. Use fixed values for the scan. The same can happen when a chart has two objects
+  with the same finding and place, and their metadata is written in a different order. Write it in the same order.
+- If TFLint cannot read a folder of the base commit, no TFLint comment counts as approved. Repair
+  the base branch first.
 
 ## If your file has an older format
 

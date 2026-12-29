@@ -176,7 +176,7 @@ jobs:
           cp .scanning-repo/configs/common/.trivyignore .scanning/configs/.trivyignore 2>/dev/null || true
           cp .scanning-repo/scripts/checkov-consumer-options.py .scanning/configs/checkov-consumer-options.py
           cp .scanning-repo/scripts/prepare_scan_policy.py .scanning/configs/prepare_scan_policy.py
-          for helper in safe_io.py aggregate_scan.py scan_policy.py scan_reports.py validate-suppressions.py; do
+          for helper in safe_io.py aggregate_scan.py inline_ignores.py scan_policy.py scan_reports.py validate-suppressions.py; do
             cp -- ".scanning-repo/scripts/$helper" ".scanning/configs/$helper"
           done
           echo "config-path=.scanning/configs" >> "$GITHUB_OUTPUT"
@@ -194,7 +194,7 @@ jobs:
         env:
           CHECKOV_SKIP_CHECKS: ${{ inputs.checkov-skip-checks }}
           CHECKOV_RENDER_ITER_COUNT: ${{ inputs.checkov-render-iter-count }}
-        run: python3 .scanning/configs/checkov-consumer-options.py prepare .scanning/configs/.checkov.yaml
+        run: python3 -I .scanning/configs/checkov-consumer-options.py prepare .scanning/configs/.checkov.yaml
 
       - name: Upload config artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -212,7 +212,7 @@ jobs:
   scan-trivy:
     name: Trivy IaC Scan
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     needs: setup
     steps:
       - name: Checkout code
@@ -233,12 +233,29 @@ jobs:
           path: .scan-tooling/
 
       - name: Clear previous report paths
-        run: rm -f -- trivy-iac-results.json trivy-secrets-results.json checkov-results.json snyk-iac-results.json tflint-results.json tflint-dir-*.json
+        # Also the files that trivy-action writes.
+        run: >-
+          rm -f -- trivy-iac-results.json trivy-iac-results.sarif trivy-secrets-results.json trivy-secrets-results.sarif
+          trivyignores trivy_envs.txt checkov-results.json snyk-iac-results.json tflint-results.json tflint-dir-*.json
 
       - name: Apply trusted scanner policy
         env:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: python3 "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
+
+      - name: Select policy Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Install YAML reader
+        run: python3 -I -m pip install --disable-pip-version-check PyYAML==6.0.3
+
+      - name: Use the module index of the base branch
+        # `terraform init` writes .terraform/modules/modules.json, and Trivy reads modules from the folders that it names.
+        env:
+          TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/inline_ignores.py" use-base-module-index
 
       - name: Install Trivy
         # Download the pinned release from GitHub and verify its checksum. The install
@@ -257,12 +274,28 @@ jobs:
           tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/trivy-bin" trivy
           echo "${RUNNER_TEMP}/trivy-bin" >> "${GITHUB_PATH}"
 
+      - name: Prepare the scan log
+        # The next step runs Trivy through this program, which keeps the log for the review of ignore comments.
+        run: |
+          mkdir -- "${RUNNER_TEMP}/scan-logs"
+          cat > "${RUNNER_TEMP}/trivy-with-log" <<'SCRIPT'
+          #!/usr/bin/env bash
+          status=0
+          trivy "$@" --quiet=false 2> "${RUNNER_TEMP}/scan-logs/trivy.log" || status=$?
+          cat "${RUNNER_TEMP}/scan-logs/trivy.log" >&2
+          exit "$status"
+          SCRIPT
+          chmod +x "${RUNNER_TEMP}/trivy-with-log"
+
       - name: Run Trivy IaC scanner
         env:
+          TRIVY_CMD: ${{ runner.temp }}/trivy-with-log
           TRIVY_INCLUDE_NON_FAILURES: "true"
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           skip-setup-trivy: "true"  # installed above from the verified release
+          cache-dir: ${{ runner.temp }}/trivy-cache
+          cache: "false"  # each run downloads the checks
           scan-type: config
           scan-ref: ${{ inputs.terraform-directory }}
           severity: ${{ inputs.severity }}
@@ -276,7 +309,7 @@ jobs:
         # Records the binary version and the digest of the checks bundle Trivy downloaded,
         # in the log and in the job summary.
         run: |
-          trivy --version --cache-dir "${GITHUB_WORKSPACE}/.cache/trivy" > "${RUNNER_TEMP}/trivy-version.txt"
+          trivy --version --cache-dir "${RUNNER_TEMP}/trivy-cache" > "${RUNNER_TEMP}/trivy-version.txt"
           cat "${RUNNER_TEMP}/trivy-version.txt"
           {
             echo "### Trivy"
@@ -291,6 +324,8 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           skip-setup-trivy: "true"  # installed above from the verified release
+          cache-dir: ${{ runner.temp }}/trivy-cache
+          cache: "false"  # each run downloads the checks
           scan-type: config
           scan-ref: ${{ inputs.terraform-directory }}
           severity: ${{ inputs.severity }}
@@ -300,10 +335,30 @@ jobs:
           trivyignores: .scan-tooling/.trivyignore
           skip-dirs: ".terraform,node_modules,.git"
 
+      - name: Report findings that inline ignores hide from Trivy
+        # Trivy has no option that turns off ignore comments in the source. Add each finding
+        # that the pull request hides and the base commit does not.
+        env:
+          TERRAFORM_DIRECTORY: ${{ inputs.terraform-directory }}
+          TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          SEVERITY: ${{ inputs.severity }}
+          TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy-cache
+          SCAN_LOG_DIR: ${{ runner.temp }}/scan-logs
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/inline_ignores.py" trivy
+
+      - name: Restore the module index of the commit
+        # The secret scan must read every file as it is in the commit.
+        if: always()
+        env:
+          TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/inline_ignores.py" restore-module-index
+
       - name: Run Trivy secret scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           skip-setup-trivy: "true"  # installed above from the verified release
+          cache-dir: ${{ runner.temp }}/trivy-cache
+          cache: "false"  # each run downloads the checks
           scan-type: fs
           scanners: secret
           severity: "HIGH,CRITICAL"
@@ -316,6 +371,8 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           skip-setup-trivy: "true"  # installed above from the verified release
+          cache-dir: ${{ runner.temp }}/trivy-cache
+          cache: "false"  # each run downloads the checks
           scan-type: fs
           scanners: secret
           severity: "HIGH,CRITICAL"
@@ -367,7 +424,7 @@ jobs:
       - name: Apply trusted scanner policy
         env:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: python3 "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
 
       - name: Run Checkov
         uses: bridgecrewio/checkov-action@3f0caf0c3aa9f56ade6b49f6e60b63aaeafb75a3  # v12.3141.0 = Checkov 3.4.5
@@ -388,7 +445,7 @@ jobs:
         if: always()
         run: |
           if [ -f checkov-results.json ]; then
-            python3 -c "
+            python3 -I -c "
           import json, os, sys
 
           try:
@@ -424,7 +481,7 @@ jobs:
         if: always()
         run: |
           if [ -f checkov-results.sarif ]; then
-            python3 "${GITHUB_WORKSPACE}/.scan-tooling/checkov-consumer-options.py" filter-sarif checkov-results.sarif --checkov-report checkov-results.json
+            python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/checkov-consumer-options.py" filter-sarif checkov-results.sarif --checkov-report checkov-results.json
           fi
 
       - name: Upload Checkov results
@@ -445,7 +502,7 @@ jobs:
       TFLINT_PLUGIN_DIR: ${{ github.workspace }}/../.scan-tflint-plugins
     name: TFLint Scan
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25  # the review of ignore comments scans each folder up to four times more
     needs: setup
     steps:
       - name: Checkout code
@@ -471,7 +528,7 @@ jobs:
       - name: Apply trusted scanner policy
         env:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: python3 "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
 
       - name: Setup TFLint
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337  # v6.3.2
@@ -530,19 +587,29 @@ jobs:
           # tflint resolves a relative --config against --chdir, so pass an absolute path.
           TFLINT_CONFIG="${GITHUB_WORKSPACE}/.scan-tooling/.tflint.hcl"
 
+          # The review of ignore comments reads the log of each folder.
+          logs="${RUNNER_TEMP}/scan-logs"
+          mkdir -- "$logs"
+          number=0
+
           while IFS= read -r -d '' dir; do
             echo "::group::Scanning $dir"
             report="$(mktemp tflint-dir-XXXXXX.json)"
             status=0
-            tflint --config="$TFLINT_CONFIG" --chdir="$dir" --format=json > "$report" || status=$?
-            printf '%s' "$dir" > "$report.directory"
-            if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then EXIT_CODE=1; fi
+            number=$((number + 1))
+            TFLINT_LOG=info tflint --config="$TFLINT_CONFIG" --chdir="$dir" --format=json \
+              > "$report" 2> "$logs/$number.log" || status=$?
+            printf '%s' "$dir" | tee "$logs/$number.directory" > "$report.directory"
+            if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
+              EXIT_CODE=1
+              sed -e 's/##\[/# #[/g' -e 's/^/| /' "$logs/$number.log" >&2
+            fi
             echo "::endgroup::"
           done < "$directories"
           rm -f -- "$directories"
 
           # Merge tflint JSON results
-          python3 -c "
+          python3 -I -c "
           import json, glob, os, sys
           sys.path.insert(0, os.path.join(os.environ['GITHUB_WORKSPACE'], '.scan-tooling'))
           from scan_policy import scanner_path
@@ -590,6 +657,13 @@ jobs:
           echo "exit_code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
           exit "$EXIT_CODE"
 
+      - name: Report findings that inline ignores hide from TFLint
+        env:
+          TERRAFORM_DIRECTORY: ${{ inputs.terraform-directory }}
+          TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          SCAN_LOG_DIR: ${{ runner.temp }}/scan-logs
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/inline_ignores.py" tflint
+
       - name: Upload TFLint results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -632,7 +706,7 @@ jobs:
       - name: Apply trusted scanner policy
         env:
           TRUSTED_POLICY_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: python3 "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
+        run: python3 -I "${GITHUB_WORKSPACE}/.scan-tooling/prepare_scan_policy.py"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
@@ -740,7 +814,7 @@ jobs:
           ARTIFACT_ROOT: ${{ runner.temp }}/scan-artifacts
           TERRAFORM_DIRECTORY: ${{ inputs.terraform-directory }}
         run: |
-          python3 "${RUNNER_TEMP}/scan-artifacts/scanning-configs/aggregate_scan.py"
+          python3 -I "${RUNNER_TEMP}/scan-artifacts/scanning-configs/aggregate_scan.py"
 
       - name: Upload aggregated results
         if: always()
@@ -778,14 +852,14 @@ jobs:
           ALLOW_INLINE_CHECKOV_SKIPS: ${{ inputs.allow-inline-checkov-skips }}
         run: |
           if [ -f scan-artifacts/checkov-results/checkov-results.sarif ]; then
-            python3 scan-artifacts/scanning-configs/checkov-consumer-options.py filter-sarif \
+            python3 -I scan-artifacts/scanning-configs/checkov-consumer-options.py filter-sarif \
               scan-artifacts/checkov-results/checkov-results.sarif
           fi
 
       - name: Truncate SARIF if needed
         id: truncate
         run: |
-          python3 << 'PYTHON_SCRIPT'
+          python3 -I - << 'PYTHON_SCRIPT'
           import json
           import os
 
@@ -972,6 +1046,9 @@ jobs:
               }
             }
 
+            const hidden = activeFindings.filter(f => String(f.message).startsWith('Hidden from the normal scan: ')).length;
+            const hiddenNote = hidden === 0 ? '' : `**${hidden} of these findings** are hidden from the normal scan by this pull request, for example by an inline ignore comment. [How to approve one](https://github.com/agenticcodingops/auto-code-scanning/blob/main/docs/SUPPRESSION-GOVERNANCE.md#inline-ignore-comments).`;
+
             const statusIcon = passed ? ':white_check_mark:' : ':x:';
             const body = `## Security Scan Results
 
@@ -992,6 +1069,8 @@ jobs:
             ${findingsTable}
 
             </details>` : ''}
+
+            ${hiddenNote}
 
             ${statusIcon} ${statusMessage}
             `.replace(/^            /gm, '');
@@ -1024,7 +1103,7 @@ jobs:
         env:
           CLOUD_PROVIDER: ${{ inputs.cloud-provider }}
         run: |
-          python3 << 'PYTHON_SCRIPT'
+          python3 -I - << 'PYTHON_SCRIPT'
           import json
           import os
           from datetime import datetime, timezone
