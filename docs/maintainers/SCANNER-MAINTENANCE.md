@@ -2,7 +2,7 @@
 
 This page is for maintainers of auto-code-scanning. It has the steps to move a scanner, or the
 action that runs the fix loop, to a new version. The versions in use are in
-[version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan), every place that
+[Choose and pin a version](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan), every place that
 holds a pin is in the [pin inventory](PIN-INVENTORY.md), and the release steps are in the
 [maintainer guide](../MAINTAINERS.md).
 
@@ -31,7 +31,7 @@ Change it in one release:
    `scan-snyk` job's `Install Snyk CLI` step in
    [reusable-scan.yml](../../.github/workflows/reusable-scan.yml) to the one
    `npm view snyk dist-tags.latest` reports, and update the
-   table in [version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan). `tests/python/test_workflow_pins.py` fails if the version is not exact.
+   table in [Choose and pin a version](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan). `tests/python/test_workflow_pins.py` fails if the version is not exact.
 
 ## Bump the claude-code-action pin
 
@@ -46,9 +46,8 @@ place that names it together, in the same commit, then re-pin consumers to the n
    `scan-config.yaml`, the three files under `templates/scan-config/`, both example
    configs and `FIX-LOOP.md`.
 3. Run `git grep -n -e <old-sha> -e <old-version>` and update every hit except history
-   (`CHANGELOG.md`, `MIGRATION-ANALYSIS.md`, `ROADMAP.md`). Today that also covers
-   `VERSION-PINNING.md`, `FIX-LOOP.md`, `consumer-repo-setup-guide.md`, `ADOPTION-PLAYBOOK.md`,
-   `AI-AGENT-GUIDE.md`, `SECURITY-MODEL.md` and `TESTING-GUIDE-CONSUMING-REPO.md`.
+   (`CHANGELOG.md`, `MIGRATION-ANALYSIS.md`, `ROADMAP.md`). In the documentation, that
+   is today `FIX-LOOP.md`, `SECURITY-MODEL.md`, `maintainers/PIN-INVENTORY.md` and this page.
 4. With `pyyaml` and `jsonschema` installed, run
    `STRICT=1 python scripts/validate-scan-config.py <file>` on `scan-config.yaml` and on
    each file in `templates/scan-config/`. Each must print `VALID`. This rejects a non-SHA
@@ -61,3 +60,41 @@ When you bump, check the `@anthropic-ai/claude-agent-sdk` version locked in that
 release's `bun.lock`, and the Claude Code version that SDK release matches (the
 `claudeCodeVersion` field in its package metadata on npm). It must be 1.0.93 or later.
 The action's own version number does not tell you this.
+
+## Where the claude-code-action pin lives
+
+- The step `Run Claude Code (FIX-ONLY)` in the `analyze` job of
+  [autonomous-fix.yml](../../.github/workflows/autonomous-fix.yml) decides which version runs. The header comment that
+  starts with `claude-code-action is SHA-pinned` names the version.
+- `fix_loop.claude_code_action_ref` repeats the pin in `scan-config.yaml`, in the three files under
+  `templates/scan-config/`, in both example settings files and in `docs/FIX-LOOP.md`. Nothing reads this copy when the loop runs.
+  Regression tests compare every copy with the workflow.
+- `schemas/scan-config.schema.json` requires the form `^anthropics/claude-code-action@[0-9a-f]{40}$`, so
+  `validate-scan-config` refuses a tag or `@main`. It needs PyYAML, `jsonschema` and the schema. If the schema is
+  missing, the validator prints a warning and exits 0, unless `STRICT=1` is set. No CI workflow runs this validator directly.
+- Because only the reusable workflow names the action, every repository that calls it gets the version of the release that
+  it pins.
+- The version in use, v1.0.148, locks `@anthropic-ai/claude-agent-sdk` 0.3.177 in its `bun.lock`. That SDK release matches
+  Claude Code 2.1.177, which is later than the correction for CVE-2025-66032 in 1.0.93. The
+  [security model](../SECURITY-MODEL.md) describes that flaw.
+
+## Pins in this repository's workflows
+
+- Every workflow in `.github/workflows/` pins the actions that it uses by SHA, with the version in a comment.
+- `semgrep.yml` runs its container image by digest, with the version and the date in a comment. Dependabot does
+  not update a workflow's container image, so renew the digest yourself.
+- `claude.yml` and `semgrep.yml` did not follow this rule up to v2.3.2.
+- `tests/python/test_workflow_pins.py` refuses an action without a SHA, an image without a digest and a Snyk install
+  without an exact version.
+- `reusable-scan-self-test.yml` runs the Terraform scan, and fails if a scanner wrote no report or TFLint reported an error.
+  `ci.yml` calls it on every push to `main` and on every pull request that changes more than documentation. The
+  `CI required` check fails with it.
+
+## Pins that release-please moves
+
+- The shipped templates and the default inputs of the reusable workflows use release tags, on lines with the
+  `x-release-please-version` marker. release-please moves them at each release. The shipped templates are the
+  workflow files, the fix loop file and the six pre-commit files.
+- `scripts/scanner-downloads.json` locks each scanner download: an exact release address and a SHA-256 for each platform.
+  The installer checks the digest before it reads the archive, and copies only the expected program. Compare a new
+  digest with the publisher's own list before you change the lock.

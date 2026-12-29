@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="696" viewBox="0 0 640 696" role="img" aria-labelledby="t d">
+  <title id="t">How the fix loop runs</title>
+  <desc id="d">A trusted review on a labelled pull request starts the run. The config job reads the settings from the base branch. The analyze job lets the agent write a fix; it cannot push. The verify job runs your build command and has no secrets; with no build command, nothing is built. The apply-and-push job checks the paths and scans for secrets, then pushes, and runs no project code. The fix is then on the pull request. If analyze, verify or apply-and-push fails, the pull request gets the label needs-human-review.</desc>
+  <style>
+    :root { --page: #ffffff; --box: #f6f6f8; --edge: #85858a; --text: #202020; --quiet: #5c5c5c; --good: #116a5e; --stop: #ad0707; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #1f1f1f; --box: #262626; --edge: #6e6e6e; --text: #e6e6e6; --quiet: #b4b4b4; --good: #2bc2a9; --stop: #f0787c; }
+    }
+    text { font: 20px "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text); }
+    .head { font-weight: 600; font-size: 21px; }
+    .quiet { fill: var(--quiet); }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 20px; }
+    .box { fill: var(--box); stroke: var(--edge); stroke-width: 1.5; }
+    .good { stroke: var(--good); stroke-width: 2.5; }
+    .stop { stroke: var(--stop); stroke-width: 2.5; }
+    .arrow { fill: none; stroke: var(--quiet); stroke-width: 2; }
+  </style>
+  <rect width="640" height="696" fill="var(--page)"/>
+  <rect class="box" x="10" y="10" width="400" height="100" rx="4"/>
+  <text class="head" x="26" y="39">A trusted review starts the run</text>
+  <text x="26" y="67">on a pull request with the label</text>
+  <text class="mono" x="26" y="95">ai-autofix</text>
+  <path class="arrow" d="M200 112V140m-7-8l7 8 7-8"/>
+  <rect class="box" x="10" y="142" width="400" height="72" rx="4"/>
+  <text class="head" x="26" y="171">config</text>
+  <text x="26" y="199">Reads the settings from the base branch</text>
+  <path class="arrow" d="M200 216V244m-7-8l7 8 7-8"/>
+  <rect class="box" x="10" y="246" width="400" height="100" rx="4"/>
+  <text class="head" x="26" y="275">analyze</text>
+  <text x="26" y="303">The agent writes a fix</text>
+  <text x="26" y="331">It cannot push</text>
+  <path class="arrow" d="M200 348V376m-7-8l7 8 7-8"/>
+  <rect class="box" x="10" y="378" width="400" height="100" rx="4"/>
+  <text class="head" x="26" y="407">verify</text>
+  <text x="26" y="435">Runs your build command, if you set one</text>
+  <text x="26" y="463">It has no secrets</text>
+  <path class="arrow" d="M200 480V508m-7-8l7 8 7-8"/>
+  <rect class="box" x="10" y="510" width="400" height="100" rx="4"/>
+  <text class="head" x="26" y="539">apply-and-push</text>
+  <text x="26" y="567">Checks paths and secrets, then pushes</text>
+  <text x="26" y="595">It runs no project code</text>
+  <path class="arrow" d="M200 612V640m-7-8l7 8 7-8"/>
+  <rect class="box good" x="10" y="642" width="400" height="44" rx="4"/>
+  <text class="head" x="26" y="671">The fix is on the pull request</text>
+  <rect class="box stop" x="448" y="370" width="182" height="116" rx="4"/>
+  <text class="head" x="462" y="400">If one of these</text>
+  <text x="462" y="428">fails: the label</text>
+  <text class="mono" x="462" y="454">needs-human-</text>
+  <text class="mono" x="462" y="476">review</text>
+  <path class="arrow" d="M412 428H445m-8-7l8 7-8 7"/>
+  <path class="arrow" d="M412 296H539V367m-7-8l7 8 7-8"/>
+  <path class="arrow" d="M412 560H539V489m-7 8l7-8 7 8"/>
+</svg>

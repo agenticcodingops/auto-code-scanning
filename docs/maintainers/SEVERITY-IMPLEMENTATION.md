@@ -1,7 +1,7 @@
 # Severity implementation (maintainers)
 
 Where the severity rules live in the code, and the differences between the scripts that are
-kept on purpose. The rules themselves are in [severity mapping](../SEVERITY-MAPPING.md).
+kept on purpose. The rules themselves are in [Severity levels](../SEVERITY-MAPPING.md).
 
 ## Where the logic lives
 

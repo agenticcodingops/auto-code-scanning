@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="538" viewBox="0 0 640 538" role="img" aria-labelledby="t d">
+  <title id="t">An exception must reach main first</title>
+  <desc id="d">Your pull request is blocked by a finding. You make a new branch from main that holds only the exception. A person reviews the exception. You merge it into main. You update the blocked branch from main. A new scan reads the exception from main, and the check is green. Running the old check again does not help, because it uses the settings from before the exception.</desc>
+  <style>
+    :root { --page: #ffffff; --box: #f6f6f8; --edge: #85858a; --text: #202020; --quiet: #5c5c5c; --good: #116a5e; --stop: #ad0707; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #1f1f1f; --box: #262626; --edge: #6e6e6e; --text: #e6e6e6; --quiet: #b4b4b4; --good: #2bc2a9; --stop: #f0787c; }
+    }
+    text { font: 20px "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text); }
+    .head { font-weight: 600; font-size: 21px; }
+    .quiet { fill: var(--quiet); }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 20px; }
+    .box { fill: var(--box); stroke: var(--edge); stroke-width: 1.5; }
+    .good { stroke: var(--good); stroke-width: 2.5; }
+    .stop { stroke: var(--stop); stroke-width: 2.5; }
+    .arrow { fill: none; stroke: var(--quiet); stroke-width: 2; }
+  </style>
+  <rect width="640" height="538" fill="var(--page)"/>
+  <rect class="box stop" x="110" y="10" width="420" height="72" rx="4"/>
+  <text class="head" x="126" y="39">Your pull request is blocked</text>
+  <text x="126" y="67">by a finding that you want to accept</text>
+  <path class="arrow" d="M320 84V114m-7-8l7 8 7-8"/>
+  <rect class="box" x="110" y="116" width="420" height="72" rx="4"/>
+  <text class="head" x="126" y="145">Make a new branch from main</text>
+  <text x="126" y="173">It holds only the exception</text>
+  <path class="arrow" d="M320 190V220m-7-8l7 8 7-8"/>
+  <rect class="box" x="110" y="222" width="420" height="44" rx="4"/>
+  <text class="head" x="126" y="251">A person reviews the exception</text>
+  <path class="arrow" d="M320 268V298m-7-8l7 8 7-8"/>
+  <rect class="box good" x="110" y="300" width="420" height="44" rx="4"/>
+  <text class="head" x="126" y="329">Merge it into main</text>
+  <path class="arrow" d="M320 346V376m-7-8l7 8 7-8"/>
+  <rect class="box" x="110" y="378" width="420" height="44" rx="4"/>
+  <text class="head" x="126" y="407">Update the blocked branch from main</text>
+  <path class="arrow" d="M320 424V454m-7-8l7 8 7-8"/>
+  <rect class="box good" x="110" y="456" width="420" height="72" rx="4"/>
+  <text class="head" x="126" y="485">A new scan reads the exception</text>
+  <text x="126" y="513">The check is green</text>
+</svg>

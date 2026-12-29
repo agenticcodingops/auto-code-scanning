@@ -1,15 +1,15 @@
 # Handle a false positive
 
-Use this page when a scanner blocks you and you believe the finding is wrong, or the risk is
-accepted. A **false positive** is a finding that reports a problem that is not there.
+Use this page when a scanner blocks you and you believe the finding is wrong, or you accept the
+risk. A **false positive** is a finding that reports a problem that is not there.
 
-First check that it is one. Read the rule's page: the finding names the rule. If the finding
+First check that it is one. The finding names the rule: read the rule's page. If the finding
 is a real password, key or token, it is not a false positive: replace it at the service that
 issued it, because it may already be in another commit or on another computer.
 
 ## Find your case
 
-The pull request check and the hooks on your computer keep separate exceptions. An exception
+The pull request check and the local checks on your computer keep separate exceptions. An exception
 for one does not unblock the other.
 
 | The finding is about | The pull request check fails | A commit or push is blocked |
@@ -18,12 +18,21 @@ for one does not unblock the other.
 | C#, TypeScript or JavaScript | [Skip the file](#c-typescript-and-javascript-in-the-pull-request-check) | [Add a comment](#c-typescript-and-javascript-on-your-computer) |
 | A secret | [Allow the file](#secrets) | [Allow the file](#secrets) |
 
-**The pull request check reads exceptions from the base branch**, usually `main`, so an exception
+If your message is not about a finding, see [Fix a scanning problem](TROUBLESHOOTING.md).
+
+## Merge the exception first
+
+The pull request check reads exceptions from the base branch, usually `main`. So an exception
 takes effect only after it is merged. The order is always the same:
 
 1. Put the exception in a pull request of its own, get it reviewed and merge it.
-2. Update your blocked branch from the base branch. That starts a new check. Running the old
-   check again does not help: it keeps the old base commit.
+2. Update your blocked branch from the base branch. That starts a new check.
+
+<p align="center">
+  <img src="images/exception-reaches-main-first.svg" width="520" alt="An exception must reach main first. Your pull request is blocked by a finding that you want to accept. Make a new branch from main that holds only the exception. A person reviews the exception. Merge it into main. Update the blocked branch from main. A new scan reads the exception, and the check is green.">
+</p>
+
+Running the old check again does not help: it keeps the old base commit.
 
 If the finding is already on the base branch, the exception's own pull request fails for the
 same finding. Someone who may merge past a failed check then has to merge it.
@@ -34,11 +43,11 @@ The exceptions file is `.scan-suppressions.yaml` in the root of your repository.
 approves one finding, for at most 180 days. It is tied to the exact contents of the source
 file, so any change to that file ends the exception.
 
-**Do you have a `scan-config.yaml`?** If it sets `suppressions.file`, the scan reads that file
+If you have a `scan-config.yaml` that sets `suppressions.file`, the scan reads that file
 instead. Use its path wherever this guide says `.scan-suppressions.yaml`.
 
 You need the [GitHub CLI](https://cli.github.com/) (`gh`), `jq` and, to check the file, Python
-3.11 or later. You do not need the local hooks.
+3.11 or later. You do not need the local checks.
 
 ### 1. Get the finding's fingerprint
 
@@ -55,7 +64,7 @@ jq -r '.findings[] | select((.suppressed or .baseline) | not)
        | [.severity, .tool, .rule_id, .file, .line, .fingerprint] | @tsv' scan-result/aggregated.json
 ```
 
-Expected result, one line for each finding:
+You see one line for each finding:
 
 ```text
 HIGH	checkov	CKV_AWS_24	main.tf	1	v1:231187951218e4912ebe4209681b7c8cfb6b6f974c2a2da3ca8f73d24bfdd702
@@ -88,14 +97,14 @@ checkov_suppressions:
 TFLint findings go under `tflint_suppressions` in the same way, and Trivy findings under
 `trivy_suppressions`. For a Trivy Terraform finding,
 [check your version first](#trivy-terraform-findings). Every field is explained in
-[suppression governance](SUPPRESSION-GOVERNANCE.md#registry-format-schema-20).
+[Approve an exception](SUPPRESSION-GOVERNANCE.md#registry-format).
 
 ### 3. Check the file
 
 Do not skip this. The pull request that adds the file does not test it, because the check still
 reads the old base branch. After the merge, a mistake in it fails every scan.
 
-If you have the local hooks, run
+If you have the local checks, run
 `python scripts/validate-suppressions.py .scan-suppressions.yaml --ci`. Otherwise use a
 temporary copy of the platform, outside your repository:
 
@@ -107,7 +116,7 @@ python3 -m venv ../acs-check-venv
 ```
 
 Expect exit code 0. Warnings are allowed; a line that starts with `ERROR` is not. The codes are
-explained in [troubleshooting](TROUBLESHOOTING.md#suppression-validation-errors). You can delete
+explained in [Fix a scanning problem](TROUBLESHOOTING.md#suppression-validation-errors). You can delete
 both folders afterwards.
 
 ### 4. Merge it, then update your branch
@@ -115,15 +124,15 @@ both folders afterwards.
 Merge the exception, then update the blocked branch from the base branch. In the new pull request
 comment, **Suppressions applied** has gone up by one, and the finding is gone.
 
-**To undo it,** remove the entry in a pull request. The finding comes back in the next check.
+To undo it, remove the entry in a pull request. The finding comes back in the next check.
 
 ### Trivy Terraform findings
 
-**From version 3.2.0,** the exceptions file accepts the rule name as Trivy reports it, for example
+From version 3.2.0, the exceptions file accepts the rule name as Trivy reports it, for example
 `AWS-0107`. Copy it from step 1. If an old entry says `AVD-AWS-0107` and the finding is still
 there, replace its `rule_id` and `fingerprint` with the values from step 1.
 
-**In version 3.1.7 and earlier,** the exceptions file accepts a Terraform rule name only if it
+In version 3.1.7 and earlier, the exceptions file accepts a Terraform rule name only if it
 starts with `AVD-`, which does not match what Trivy 0.76.2 reports. Upgrade, or record the finding in the
 **baseline**: a list of findings that you have reviewed and accepted.
 
@@ -159,8 +168,8 @@ later, so review it like any security decision.
 The hosted scan ignores `nosemgrep` comments, and only the Terraform scan reads the exceptions file.
 So you cannot approve one line. You have two choices:
 
-- **Change the code** so that the rule no longer matches. Prefer this.
-- **Skip the whole file.** Semgrep then finds nothing in it, not even a new, real problem.
+- Change the code so that the rule no longer matches. Prefer this.
+- Skip the whole file. Semgrep then finds nothing in it, not even a new, real problem.
 
 To skip a file, create `.semgrepignore` in the root of your repository. It uses the same patterns
 as `.gitignore`:
@@ -192,8 +201,8 @@ src/generated/client.ts
 Without the first part, Semgrep starts to scan folders such as `tests/`, and you can get new
 findings there.
 
-Merge the file first, then update your branch. The hooks on your computer do not read
-`.semgrepignore`. **To undo it,** remove the line in a pull request.
+Merge the file first, then update your branch. The local checks do not read
+`.semgrepignore`. To undo it, remove the line in a pull request.
 
 ## Secrets
 
@@ -232,16 +241,18 @@ Keep `useDefault = true`. Without it, Gitleaks uses none of its own rules.
 
 ## Terraform on your computer
 
-The hooks do not read the exceptions file or the baseline. Each scanner has its own file in your
+The local checks do not read the exceptions file or the baseline. Each scanner has its own file in your
 repository. An entry hides every finding of that rule, so remove it when you no longer need it:
 
-| Hook | File | Entry |
+| Local check | File | Entry |
 |---|---|---|
 | `trivy-iac-critical`, `trivy-iac-full` | `.scanning/configs/.trivyignore` | The rule name on a line of its own, for example `AWS-0107` |
 | `checkov`, `checkov-strict` | `.scanning/configs/.checkov.yaml` | The rule name in the `skip-check:` list |
 | `tflint` | The external file that `SCAN_TFLINT_CONFIG` names | A `rule` block with `enabled = false` |
 
-Commit the change: the push hooks read these files from the commits you push. Setup replaces
+Commit a change to `.trivyignore` or `.checkov.yaml`: the push checks read these two from the commits you push. If a commit is blocked, stage
+`.trivyignore` together with your change: `trivy-iac-critical` reads the staged file, not the one on disk. The TFLint file is
+outside the repository, so there is nothing to commit: change it on each computer. Set-up replaces
 `.checkov.yaml` each time it runs, so check your entries after an upgrade.
 
 ## C#, TypeScript and JavaScript on your computer
@@ -255,16 +266,17 @@ in a comment of its own: the rule's comment must start with `nosemgrep:`.
 eval(expression);
 ```
 
-The local hook then passes. The pull request check ignores the comment: if the rule also blocks
-there, see [the section above](#c-typescript-and-javascript-in-the-pull-request-check).
+The local check then passes. The pull request check ignores the comment: if the rule also blocks
+there, see [the pull request check](#c-typescript-and-javascript-in-the-pull-request-check).
 
 To skip generated files, use
 [`semgrep_hook_exclude`](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep) in
 `scan-config.yaml`. It works from version 3.2.0. With v3.1.7 or older it has no effect.
 
+A baseline does not help here: the local hooks and the application scan on GitHub do not read it. It is only for the Terraform scan on
+GitHub and for `scripts/scan.py`. If you have many old Terraform findings, see
+[Exceptions and old findings](SETUP-GUIDE.md#exceptions-and-old-findings).
+
 ## Next step
 
-- Nothing here fits: see [troubleshooting](TROUBLESHOOTING.md).
-- Many old findings at once: create a baseline with
-  [Getting started, step 9](SETUP-GUIDE.md#9-suppressions-and-baselines).
-- Who may approve, and for how long: [suppression governance](SUPPRESSION-GOVERNANCE.md#approval-lifecycle).
+[Approve an exception](SUPPRESSION-GOVERNANCE.md) says who may approve one, and for how long.

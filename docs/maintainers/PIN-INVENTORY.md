@@ -1,7 +1,7 @@
 # Pin inventory (maintainers)
 
 This page is for maintainers of this repository. Adopters only need
-[version pinning](../VERSION-PINNING.md). It moved here from `VERSION-PINNING.md`.
+[Choose and pin a version](../VERSION-PINNING.md).
 
 The inventory below is a **dated snapshot**: any row may have drifted since it was
 taken. Trivy, TFLint, Checkov, Semgrep and Snyk rows were refreshed on 2026-11-19;
@@ -241,7 +241,7 @@ Lefthook invokes vendored hooks; its template has no remote hook `rev:`. Its
 The checkout `v7.0.1` SHA also repeats as an example in
 [the review styleguide](../../.gemini/styleguide.md). The secret-scanner evaluation
 quotes both Trivy action SHAs and checkout `v4.2.2`; the fix-action SHA repeats in
-[Fix loop](../FIX-LOOP.md) and historical Migration analysis (archived).
+[Let an agent propose a fix](../FIX-LOOP.md) and historical Migration analysis (archived).
 
 ### Runtimes, runners and minimum versions
 
@@ -266,10 +266,10 @@ Four scanner/runner minimums are repeated in
 [scripts/setup-scanning.py](../../scripts/setup-scanning.py),
 [setup-scanning.ps1](../../scripts/setup-scanning.ps1),
 [setup-scanning-no-admin.ps1](../../scripts/setup-scanning-no-admin.ps1),
-[Getting started](../SETUP-GUIDE.md) and [Troubleshooting](../TROUBLESHOOTING.md):
+[Complete set-up](../SETUP-GUIDE.md) and [Fix a scanning problem](../TROUBLESHOOTING.md):
 Trivy `0.48.0`, Checkov `3.0.0`, TFLint `0.50.0`, pre-commit `3.2.0`.
 They are Hand constants/docs, not alternative exact installed pins; scanner
-patch/minor floors use Routine, pre-commit Maintainer. Getting started additionally
+patch/minor floors use Routine, pre-commit Maintainer. Complete set-up additionally
 names Gitleaks `8+` and Semgrep `1.60+`. The older spec floors and Python `3.8+`
 are indexed below. All hosted jobs that declare `runs-on` use the floating
 `ubuntu-latest` image; no OS image digest or exact PowerShell version is pinned.
@@ -318,64 +318,62 @@ The precise file set is:
 [`.github/workflows/autonomous-fix.yml`](../../.github/workflows/autonomous-fix.yml), [`.github/workflows/reusable-scan.yml`](../../.github/workflows/reusable-scan.yml), [`.release-please-manifest.json`](../../.release-please-manifest.json), [`README.md`](../../README.md), [`docs/APP-CODE-SCANNING.md`](../APP-CODE-SCANNING.md), [`docs/BUMP-THE-SCAN.md`](../BUMP-THE-SCAN.md), [`docs/CONSUMER-MIGRATION.md`](../CONSUMER-MIGRATION.md), [`docs/DEVELOPER-WORKFLOW.md`](../DEVELOPER-WORKFLOW.md), [`docs/HOOK-REFERENCE.md`](../HOOK-REFERENCE.md), [`docs/MULTI-CLOUD.md`](../MULTI-CLOUD.md), [`docs/QUICK-START-5MIN.md`](../QUICK-START-5MIN.md), [`docs/REUSABLE-WORKFLOWS.md`](../REUSABLE-WORKFLOWS.md), [`docs/SETUP-GUIDE.md`](../SETUP-GUIDE.md), [`docs/TERRAFORM-MODULE-ADOPTION.md`](../TERRAFORM-MODULE-ADOPTION.md), [`docs/TESTING-GUIDE-CONSUMING-REPO.md`](../TESTING-GUIDE-CONSUMING-REPO.md), [`docs/VERSION-PINNING.md`](../VERSION-PINNING.md), [`docs/consumer-repo-setup-guide.md`](../consumer-repo-setup-guide.md), [`scripts/.pre-commit-config.yaml`](../../scripts/.pre-commit-config.yaml), [`templates/aws/pre-commit-config.yaml`](../../templates/aws/pre-commit-config.yaml), [`templates/azure/pre-commit-config.yaml`](../../templates/azure/pre-commit-config.yaml), [`templates/fix-loop/autonomous-fix.yml`](../../templates/fix-loop/autonomous-fix.yml), [`templates/gcp/pre-commit-config.yaml`](../../templates/gcp/pre-commit-config.yaml), [`templates/standard/pre-commit-config.yaml`](../../templates/standard/pre-commit-config.yaml), [`templates/starter/pre-commit-config.yaml`](../../templates/starter/pre-commit-config.yaml), [`templates/strict/pre-commit-config.yaml`](../../templates/strict/pre-commit-config.yaml), [`templates/workflows/code-security-scan.yml`](../../templates/workflows/code-security-scan.yml), [`templates/workflows/terraform-scan.yml`](../../templates/workflows/terraform-scan.yml), [`version.txt`](../../version.txt).
 Update: **Release**, using `release-please-config.json`'s `extra-files` and the
 existing marked lines; not a freshness target. Historical examples are not active
-release pins. Preconditions from [Contributing](../../CONTRIBUTING.md): “Never create a
-release tag or a GitHub Release by hand.” From this page: “Review and update these
-pins together when upgrading.” `scanning-repo-ref` and `scanning_repo_ref` are Hand
+release pins. Preconditions from the [maintainer guide](../MAINTAINERS.md#release-process): “Never create a
+release tag or a GitHub Release by hand.” From [Upgrade to a newer release](../UPGRADING.md): “move
+them together, in one pull request.” `scanning-repo-ref` and `scanning_repo_ref` are Hand
 inputs even when Dependabot can read a workflow `uses:` beside them.
 
-The setup guide also offers the fixed post-release workaround commit
+At the time of the snapshot, the setup guide also offered the fixed post-release workaround commit
 `8321adf7020025a5a7a6c7cd8d1780015b18a07a`; it is repeated as historical evidence
 in the walkthrough (archived) and
 behaviour audit (archived). This Hand docs example is a maintainer
 platform-upgrade decision, counted separately from the release family.
 The audit also records `45a4248ad8d7522e6462255c94b3d228f43e1fb2`, while
-[Bump the scan](../BUMP-THE-SCAN.md), [Consumer migration](../CONSUMER-MIGRATION.md) and
-[Terraform module adoption](../TERRAFORM-MODULE-ADOPTION.md) use
+[Compare results after an upgrade](../BUMP-THE-SCAN.md), [Migrate an existing scan](../CONSUMER-MIGRATION.md) and
+[Scan a Terraform module](../TERRAFORM-MODULE-ADOPTION.md) used
 `7cd34a52c823a725575ef3b59ab34e062d1d83dd` solely to anchor historical line numbers.
 
 ### Existing bump preconditions
 
 These are existing instructions, quoted without adding a new bump requirement.
 
-- **P1 — review action**, [.github/workflows/claude-code-review.yml](../../.github/workflows/claude-code-review.yml):
+- **P1: review action**, [.github/workflows/claude-code-review.yml](../../.github/workflows/claude-code-review.yml):
   “Re-measure before bumping this pin, and before loosening the guard step above: the
   plugin's `gh pr comment` grant is honoured on every CLI version measured, so the
   PR boundary rests on that guard, not on --allowedTools.” Maintainer lane.
-- **P2 — fix action**, [the deliberate bump procedure](SCANNER-MAINTENANCE.md#bump-the-claude-code-action-pin):
+- **P2: fix action**, [the deliberate bump procedure](SCANNER-MAINTENANCE.md#bump-the-claude-code-action-pin):
   “change it in every place that names it together, in the same commit”; “When you
   bump, check the `@anthropic-ai/claude-agent-sdk` version locked in that action
   release's `bun.lock`”; “It must be 1.0.93 or later.” That last floor refers to the
   bundled CLI. The procedure also requires strict validation of all four configs.
-- **P3 — Checkov**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
+- **P3: Checkov**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “choose the `checkov-action` tag whose `action.yml` names the Checkov image you
   want, and pin that tag's commit SHA.” The image
   `ghcr.io/bridgecrewio/checkov:3.4.5` is transitive through the action; it is not
   a container image literal in this repository's workflows.
-- **P4 — verified scanner downloads**, [download policy](../VERSION-PINNING.md#release-managed-references-and-verified-downloads):
-  “Verify new hashes against the publisher's checksum source before updating this
-  lock.” The [Trivy procedure](SCANNER-MAINTENANCE.md#bump-a-scanner) says
+- **P4: verified scanner downloads**, [pins that release-please moves](SCANNER-MAINTENANCE.md#pins-that-release-please-moves):
+  “Compare a new digest with the publisher's own list before you change the lock.” The [Trivy procedure](SCANNER-MAINTENANCE.md#bump-a-scanner) says
   “change `TRIVY_VERSION` and `TRIVY_SHA256` together on every `Install Trivy` step”
   and “the `trivy` entry in `scripts/scanner-downloads.json` in the same change”.
-- **P5 — TFLint and rulesets**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
+- **P5: TFLint and rulesets**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “change `tflint_version:`, and replace `checksums:` with the SHA-256 of
   `tflint_linux_amd64.zip` and `tflint_linux_arm64.zip` from that release's
   `checksums.txt`”; “change the `version` in every `configs/<cloud>/.tflint.hcl`
   that uses the plugin.” The workflow also says “exact pin; bump deliberately”.
-- **P6 — Semgrep image**, [.github/workflows/semgrep.yml](../../.github/workflows/semgrep.yml):
+- **P6: Semgrep image**, [.github/workflows/semgrep.yml](../../.github/workflows/semgrep.yml):
   “Dependabot does not update a workflow's container image, so renew the digest
   deliberately.” The comment records “semgrep 1.184.0, resolved 2026-11-09.”
-- **P7 — Python environments**, [Getting started](../SETUP-GUIDE.md):
-  “If choosing pre-commit instead, keep it in a separate external environment: its
-  virtualenv dependency can require a newer `packaging` package than Checkov accepts.”
-- **P8 — Snyk**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
+- **P7: Python environments**, [Complete set-up](../SETUP-GUIDE.md#python-environments):
+  “If you choose pre-commit, put it in a second environment: one of its parts can need a
+  newer `packaging` package than Checkov accepts.”
+- **P8: Snyk**, [scanner procedure](SCANNER-MAINTENANCE.md#bump-a-scanner):
   “change the version in `npm install -g snyk@<version>`”; “update the table”.
-  [Version pinning](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes “npm still resolves that package's own dependencies at run time”.
-- **P9 — hook runtime floors**, [Hook reference](../HOOK-REFERENCE.md):
-  “Shell hooks require **Bash 4.4 or later**”; “Local hooks require **Python 3.11 or
-  newer**, with PyYAML and jsonschema available”. These describe compatibility,
+  [Choose and pin a version](../VERSION-PINNING.md#scanner-versions-in-the-terraform-scan) notes that “npm chooses the packages that Snyk itself needs at run time”.
+- **P9: hook runtime floors**, [What the hooks need](../HOOK-REFERENCE.md#what-the-hooks-need):
+  “Bash 4.4 or later”; “Python 3.11 or newer, with PyYAML and `jsonschema`”. These describe compatibility,
   rather than an exact installed runtime.
 
-- **P10 — Bun**, [.github/workflows/autonomous-fix.yml](../../.github/workflows/autonomous-fix.yml):
+- **P10: Bun**, [.github/workflows/autonomous-fix.yml](../../.github/workflows/autonomous-fix.yml):
   “The agent action would otherwise restore its Bun binary from the Actions cache,
   which a job running the PR's code can write to. Download the release the action
   pins and check it against a recorded SHA-256 instead.” Maintainer runtime lane.
@@ -474,7 +472,7 @@ CIS benchmark labels and TLS minima are not software freshness pins.
   automatic blanket bump of the review workflow.
 - Semgrep's reusable app scan defaults to `1.184.0`, and the standalone CI image
   records the same version. Local hooks have no exact Semgrep install selection.
-- [Reusable workflows](../REUSABLE-WORKFLOWS.md) describes the app secret scan as
+- [Workflow inputs and outputs](../REUSABLE-WORKFLOWS.md) describes the app secret scan as
   Trivy `0.71.0`; its workflow installs `0.75.0`. Its `scanning_repo_ref` table also
   says default `v2.0.0`, while the actual default is release-managed.
 - Presentation slides (archived) still show platform `v1.0.0` pins;

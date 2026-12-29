@@ -2,7 +2,7 @@
 
 This page lists what each major version delivered and what may come next. The
 [changelog](../CHANGELOG.md) is the exact record of every release. To adopt the
-platform, start with [Getting started](SETUP-GUIDE.md).
+platform, start with [Add one file](../README.md#start-here-add-one-file).
 
 > The v2 and v1 checklists below are historical. Some of their job, network and
 > error-handling descriptions no longer match the code; the current references in the
@@ -10,9 +10,9 @@ platform, start with [Getting started](SETUP-GUIDE.md).
 
 <a id="v3--shipped-v300-to-v316"></a>
 
-## v3 — shipped (v3.0.0 and later)
+## Version 3, shipped
 
-v3.0.0 was a breaking release that made local and CI scans stricter and harder to
+<a id="v3--shipped-v300-and-later"></a>v3.0.0 was a breaking release that made local and CI scans stricter and harder to
 bypass by accident. Later v3 releases fixed bugs, added pin maintenance, and tightened
 incomplete-scan blocking. Highlights up to v3.1.6; for later releases, read the
 [changelog](../CHANGELOG.md):
@@ -26,7 +26,7 @@ incomplete-scan blocking. Highlights up to v3.1.6; for later releases, read the
 - **Trusted policy and exact approvals.** Pull-request scans read exceptions and
   baselines from the base commit. Suppressions and baselines use schema 2.0, where each
   approval covers one fingerprinted finding (v3.0.0). See
-  [suppression governance](SUPPRESSION-GOVERNANCE.md).
+  [Approve an exception](SUPPRESSION-GOVERNANCE.md).
 - **Inline Checkov skips from the trusted base** are honoured when unchanged; new or
   edited skips stay visible until approved (v3.0.1, v3.0.2).
 - **Hardened fix loop.** Agent file tools are confined to the source checkout, and the
@@ -41,23 +41,23 @@ incomplete-scan blocking. Highlights up to v3.1.6; for later releases, read the
 - **Updated scanners and tooling** (v3.1.1, v3.1.2, Checkov 3.4.5 in v3.1.3).
 - **Harder incomplete-scan blocking and parity** across ESLint, Prettier, PowerShell crash handling, uniform severity mapping, config key cleanup, and Lefthook Bash invocation (v3.1.4 to v3.1.6).
 
-## v2.0.0 milestone — Reusable scan→fix platform
+## Version 2.0.0, a reusable platform that scans and fixes
 
 A major evolution from a Terraform-only, scan-only POC into a reusable, configurable,
 multi-consumer **scan-AND-fix platform**. Terraform scanning is preserved unchanged.
-**Pin consumers to a release tag or a SHA — never `@main`.** The current release is in [VERSION-PINNING.md](VERSION-PINNING.md).
+**Pin consumers to a release tag or a SHA, never `@main`.** The current release is in [VERSION-PINNING.md](VERSION-PINNING.md).
 
-### Delivered — Layer A: application-code scanning
+### Delivered: scans of application code
 
-- [x] **C#/.NET application scanning** (Semgrep `p/csharp`, `dotnet format`, `dotnet build` Roslyn analyzers) — `languages.csharp` in `scan-config.yaml`
-- [x] **TypeScript/JavaScript application scanning** (Semgrep `p/typescript`, ESLint, Prettier) — `languages.typescript`
-- [x] **SQL scanning** (SQLFluff) — `languages.sql`
-- [x] App-code dispatcher hooks (`.sh` + `.ps1`): `semgrep-csharp`, `semgrep-typescript`, `dotnet-format`, `dotnet-build`, `eslint`, `prettier`, `sqlfluff`, `validate-scan-config` — registered in `.pre-commit-hooks.yaml`
+- [x] **C#/.NET application scanning** (Semgrep `p/csharp`, `dotnet format`, `dotnet build` Roslyn analyzers): `languages.csharp` in `scan-config.yaml`
+- [x] **TypeScript/JavaScript application scanning** (Semgrep `p/typescript`, ESLint, Prettier): `languages.typescript`
+- [x] **SQL scanning** (SQLFluff): `languages.sql`
+- [x] App-code dispatcher hooks (`.sh` + `.ps1`): `semgrep-csharp`, `semgrep-typescript`, `dotnet-format`, `dotnet-build`, `eslint`, `prettier`, `sqlfluff`, `validate-scan-config`, registered in `.pre-commit-hooks.yaml`
 - [x] Per-project `build.{solution,working_dir}` so the dotnet path is solved by **config, never hardcoded**
-- [x] `code-security-scan.yml` reusable workflow — auto-detects enabled languages, uploads SARIF under **distinct categories** (post-2025-07 GitHub rule)
+- [x] `code-security-scan.yml` reusable workflow: auto-detects enabled languages, uploads SARIF under **distinct categories** (post-2025-07 GitHub rule)
 - [x] `schemas/scan-config.schema.json` + `scripts/validate-scan-config.py` (validated in a hook and in CI)
 
-### Delivered — Layer B: agentic fix-loop (opt-in)
+### Delivered: the optional fix loop
 
 - [x] **In-session Claude Code bundle** (`templates/claude/`): `PostToolUse` per-file scan (exit 2 → in-session self-correct) + `Stop` final gate via shared `scan-and-fix` (guarded by `stop_hook_active`)
 - [x] **`autonomous-fix.yml`** reusable two-job CI fix-loop: read-only `analyze` (no push creds, no egress, scoped tools, untrusted-text-as-data → patch artifact) + `apply-and-push` (re-checkout exact SHA, re-enforce allowlist gate, re-verify secret scan + `build_verify_cmd`, push with `AUTOFIX_TOKEN`) + `flag-human-review`
@@ -66,11 +66,11 @@ multi-consumer **scan-AND-fix platform**. Terraform scanning is preserved unchan
 - [x] `claude-code-action` **SHA-pinned v1.0.148** (CVE-2025-66032 / GHSA-xq4m-mc3c-vvg3 is a Claude Code CLI flaw, fixed in CLI 1.0.93; the action's own version is unrelated)
 - [x] `docs/SECURITY-MODEL.md` (two-job "lethal trifecta" threat model)
 
-### Delivered — runners, setup, docs
+### Delivered: runners, set-up and documentation
 
 - [x] **Lefthook is the default local runner** (`templates/lefthook/lefthook.yml`), calling the same dispatcher scripts; **pre-commit kept as a supported alternative**
 - [x] One-command `setup-scan-fix.{ps1,py}` (idempotent: writes config from a tier template, installs runner + `.claude` bundle + caller workflows, creates labels, **verifies** secrets, runs verify-scanning)
-- [x] Third-party actions SHA-pinned across this repo's own workflows, the semgrep image pinned by digest, and the Snyk CLI pinned to an exact version (see [VERSION-PINNING.md](VERSION-PINNING.md#third-party-action-pinning-this-repo))
+- [x] Third-party actions SHA-pinned across this repo's own workflows, the semgrep image pinned by digest, and the Snyk CLI pinned to an exact version (see [VERSION-PINNING.md](VERSION-PINNING.md#pin-the-other-actions-too))
 - [x] Docs: `SECURITY-MODEL.md`, `FIX-LOOP.md`, `APP-CODE-SCANNING.md`, `CONSUMER-MIGRATION.md`; the migration analysis and `specs/002-scan-fix-platform/` (now in [archive/](../archive/README.md))
 - [x] Tests: `tests/integration/test-app-code-hooks.sh`, `tests/python/test_check_fix_allowlist.py`, `tests/python/test_dotnet_format_path.py`
 

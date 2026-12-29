@@ -1,17 +1,25 @@
-# App-Code Scanning (LAYER A)
+# Scan application code
 
-The platform scans **application code** — C#/.NET, TypeScript/JavaScript, and SQL — alongside
-the original Terraform/IaC scanning, using the **same** OS-detecting dispatcher, the **same**
-`scan-config.yaml` seam, and the **same** reusable-workflow pattern. Nothing about Terraform
-scanning changed.
+You can scan C#, TypeScript, JavaScript and SQL, in the same repository as Terraform or without it. This page
+says what is checked, how to turn a language on, and how to tell the checks where your project is.
 
----
+You need a repository where the checks are set up: [Scan on your own computer](QUICK-START-5MIN.md) for the local
+checks, or [Add one file](../README.md#start-here-add-one-file) for the pull request check. If you use only the pull
+request check, read steps 1 and 4.
 
-## 1. Enable a language
+| Code | When you commit | When you push | On the pull request |
+|---|---|---|---|
+| C# | Semgrep, and the .NET format check | A .NET build with analysers | Semgrep |
+| TypeScript, JavaScript | Semgrep, ESLint, Prettier | Nothing | Semgrep |
+| SQL | SQLFluff | Nothing | Nothing |
+| Any file | A secret scan with Trivy and Gitleaks | Nothing | A secret scan with Trivy |
 
-`enabled` turns on hosted Semgrep for `csharp` and `typescript` and the C# on-demand scan. It
-does not switch local hooks on or off: those follow the hook manifest and file types. `build`
-tells the local hooks where the project is. In `scan-config.yaml`:
+This table is for Lefthook, the default runner. The pre-commit templates are for Terraform: add the hooks for
+application code yourself, from [Local checks, one by one](HOOK-REFERENCE.md#app-code-hooks).
+
+## 1. Turn a language on
+
+The settings are in `scan-config.yaml`:
 
 ```yaml
 languages:
@@ -27,103 +35,71 @@ languages:
     enabled: true                # read only by setup verification; CI has no SQL scan
 ```
 
-For a new config, `setup-scan-fix --languages csharp,typescript,sql` renders the
-selected languages from a tier template. An existing `scan-config.yaml` is kept:
-edit its language enablement and build/tool settings deliberately instead of
-assuming setup changed them. Review any full replacement before using `--force`.
-With hosted automatic detection, merge reviewed language enablement into the base
-before submitting code in that language: enabling a language and adding its code
-in the same PR does not authorize that new language's scan from the PR head.
-Hosted application scanning supports C# and TypeScript only. SQLFluff runs in
-the local commit hook; enabling SQL does not create a hosted SQL scan, and SQL is
-not a supported forced `languages` input for the application workflow.
+`enabled` turns on the Semgrep scan on GitHub for `csharp` and `typescript`, and the C# part of a scan on demand. It
+does not turn a local hook on or off. A local hook runs when it is in the file of your runner and you stage a file of its type.
 
----
+For a new settings file, `setup-scan-fix.py --languages csharp,typescript,sql` writes the
+languages that you name. An existing `scan-config.yaml` stays as it is: edit its languages and `build` settings
+yourself. Review what you would lose before you use `--force`, which replaces the whole file. Each run of set-up also
+[replaces other files](SETUP-GUIDE.md#5-commit-your-work-then-run-set-up), such as `lefthook.yml` and your workflow files, so commit your work first.
 
-## Trusted application tooling
+If the scan on GitHub finds out your languages from `scan-config.yaml`, merge the change that turns a language on first. Then add code
+in that language. A pull request that does both does not get a scan of the new language, because the
+scan reads the settings from the base branch.
 
-By default, install ESLint 9+ and Prettier with their parsers/plugins outside the
-consumer. Set `SCAN_ESLINT_BIN`, `SCAN_ESLINT_CONFIG`, `SCAN_PRETTIER_BIN` and
-`SCAN_PRETTIER_CONFIG` to absolute reviewed external paths. ESLint config discovery
-from the consumer is disabled. Prettier uses the external config but may also read
-consumer `.editorconfig` settings that the external config does not override. Missing trusted inputs block. Lefthook also invokes
-Prettier for generated JSON and Markdown in a Terraform-only adoption. Use the
-[external formatter ignore rule](SETUP-GUIDE.md#5-install-local-hooks) to preserve
-vendored schema bytes when the formatter's working directory is the repository root.
+SQL has no scan on GitHub. `sql` is also not a value for the `languages` setting of the workflow.
 
-For a developer-owned repository whose executable configuration and dependencies
-are already trusted, `SCAN_TRUST_REPO_CODE=1` explicitly permits repository-local
-package resolution and configuration. Do not use it for an untrusted checkout.
-This opt-in does not relax other scanners' verified executable boundaries.
-In this mode, the formatter runs from the consumer working directory and does
-not read the external ignore file. Add an equivalent `**/schemas/**` rule to
-`.prettierignore` in that working directory when it includes vendored schemas.
-See [trusted-input migration](CONSUMER-MIGRATION.md#trusted-execution-and-output-migration).
+## 2. Tell the checks where your project is
 
-When matching files are staged, both hooks block as an incomplete scan if
-`languages.typescript.build.working_dir` is not an existing directory, or if
-trusted-repository mode finds no runner. Earlier releases passed in both cases, so
-before upgrading, fix the directory or provision the runner. The path-spelling rule
-and the local opt-in are described in the [hook reference](HOOK-REFERENCE.md#eslint).
+The .NET hooks read the solution and the folder from `languages.csharp.build`:
 
-## 2. The build path is **config**, never hardcoded
+- `working_dir` is the folder where `dotnet` runs. The format check looks only at staged files below it, which
+  helps in a repository with several projects.
+- `solution` is relative to `working_dir`. If it is empty, the hooks use the first `.slnx` or `.sln` file that they find
+  in that folder, up to three levels deep. If you have more than one solution, name the right one.
 
-The single most important design point: `dotnet-format` and `dotnet-build` read the solution
-and working directory from `languages.csharp.build.{solution,working_dir}`. They never hardcode
-a path. This is the generic fix for the old `api/`-path bug, and it is enforced by a test
-(`tests/python/test_dotnet_format_path.py`) that fails if any hook hardcodes a solution.
+If there is no solution, the format check gives a warning and lets the commit through. The build at push blocks.
 
-- `solution: ""` → the hook uses the first matching `.slnx`/`.sln` under `working_dir`.
-- `working_dir` also scopes which staged files are passed to `--include` (monorepo-friendly).
+For TypeScript and JavaScript, set `languages.typescript.build.working_dir` to the folder with your `package.json`.
 
----
+## 3. Set up ESLint and Prettier
 
-## 3. The hooks (same pattern as Terraform)
+ESLint and Prettier can run code from their settings and plug-ins. So the hooks use only tools and settings from outside your
+repository. Install ESLint 9 or newer and Prettier, with their parsers and plug-ins, as in
+[Complete set-up, step 4](SETUP-GUIDE.md#4-add-the-settings-files-outside-your-repository), and set these four variables
+to absolute paths outside the repository:
 
-Each app-code hook ships as a `.sh` + `.ps1` pair under `hooks/`, dispatched by
-`hooks/dispatcher.sh` (Windows → `.ps1`, else `.sh`), sharing `hooks/lib/common.{sh,ps1}`. They
-check tool availability, write `.scanning/last-scan.json`, and classify exit codes
-(`0` pass / `1` findings / `2+` tool error). Incomplete scans block by default;
-`SCAN_ALLOW_TOOL_ERRORS=1` explicitly permits supported local tool failures. It does
-not bypass snapshot creation, policy checks, or invalid configuration. Commit security
-scanners read exported index blobs. SQLFluff lints staged file names on the working
-tree with project configuration, macros and templates; formatters also operate
-on worktree files. Push scanners read the selected pushed objects.
+- `SCAN_ESLINT_BIN` and `SCAN_ESLINT_CONFIG`
+- `SCAN_PRETTIER_BIN` and `SCAN_PRETTIER_CONFIG`
 
-| Hook | What it runs | Stage | Notes |
-|---|---|---|---|
-| `semgrep-csharp` | `semgrep --config p/csharp`; any finding blocks | pre-commit | native Windows (`PYTHONUTF8=1`); override via `SEMGREP_RULESET_CSHARP` |
-| `semgrep-typescript` | `semgrep --config p/typescript`; any finding blocks | pre-commit | override via `SEMGREP_RULESET_TYPESCRIPT` |
-| `dotnet-format` | `dotnet format <sln> --verify-no-changes` | pre-commit | solution/working_dir from config |
-| `dotnet-build` | `dotnet build <sln> /p:AnalysisMode=AllEnabledByDefault` | pre-push | Roslyn analyzers; heavier |
-| `eslint` | `eslint --fix` (trusted external tooling by default) | pre-commit | gates on remaining errors; `stage_fixed` under Lefthook |
-| `prettier` | `prettier --write` | pre-commit | auto-format; `stage_fixed` under Lefthook |
-| `sqlfluff` | `sqlfluff lint` | pre-commit | working tree; project dialect when root `.sqlfluff` exists, otherwise ANSI fallback (v3.0.2 behavior) |
-| `validate-scan-config` | validate `scan-config.yaml` vs schema | pre-commit | runs only when the config is staged |
+If one of them is missing, the hook blocks. ESLint does not read an ESLint file in your repository. Prettier
+uses the outside settings, but it can also read `.editorconfig` in your repository for options that those settings do not
+set.
 
-Both runners can invoke these same scripts, but their shipped manifests differ.
-The pre-commit tier templates focus on Terraform and need explicit application hook
-entries. Performance depends on tool startup, rules, selected files and builds; the
-template budgets are targets rather than guaranteed timings.
+Lefthook also runs Prettier on JSON and Markdown, in a repository with only Terraform too. Keep the ignore rule for
+`schemas` from the set-up guide, so that the copied schemas stay the same as in the release.
 
-### Windows + agentic friction
+When you stage a matching file, both hooks block if `languages.typescript.build.working_dir` is not an existing folder. With
+`SCAN_ALLOW_TOOL_ERRORS=1` they only give a warning, and your files are not checked.
+Releases before 3.1.4 let the commit through. Correct the folder before you upgrade. The rules for the path are in
+[Local checks, one by one](HOOK-REFERENCE.md#eslint).
 
-Semgrep runs the **Fall-2025 native-Windows path — no WSL** — and the hooks export
-`PYTHONUTF8=1` belt-and-braces so a cp1252 console never breaks a scan. Staged-only +
-parallel keeps hooks fast enough that an autonomous agent never has a reason to bypass them.
+### Use the tools from your repository
 
----
+If you own the repository and trust its code, its settings and its packages, `SCAN_TRUST_REPO_CODE=1` lets the two
+hooks use the packages and settings in the repository. Never set it for a repository that you do not
+trust. It does not change the rules for the other scanners.
 
-## 4. CI — distinct SARIF categories
+In this mode, Prettier runs from `working_dir` and does not read the ignore file outside the repository. If that folder holds the
+copied schemas, add `**/schemas/**` to `.prettierignore` there. The hooks look for the tool in `node_modules/.bin` of
+`working_dir`, then on your `PATH`, and then through `npx`. They block only if they find none of them. With
+`SCAN_ALLOW_TOOL_ERRORS=1` a hook only gives a warning, and your files are not checked.
+See also [the notes for older releases](CONSUMER-MIGRATION.md#trusted-execution-and-output-migration).
 
-`.github/workflows/code-security-scan.yml` (reusable `workflow_call`) auto-detects the enabled
-app-code languages from `scan-config.yaml`, runs Semgrep **per language**, and uploads SARIF
-under **distinct categories** — `"<ci.sarif.category_prefix>semgrep-<lang>"` (e.g.
-`scan-semgrep-csharp`, `scan-semgrep-typescript`) plus `scan-trivy-secrets`. Distinct categories
-are required since GitHub's 2025-07-22 change rejects same tool+category SARIF collisions.
+## 4. Add the workflow file
 
-Drop in the thin caller `templates/workflows/code-security-scan.yml`. The template pins the
-release it ships in (`@v2.0.0` up to and including v2.3.1); make sure it is the current release:
+`templates/workflows/code-security-scan.yml` is the shipped file. Set-up copies it to
+`.github/workflows/code-security-scan.yml`. Its main part is:
 
 ```yaml
 jobs:
@@ -133,27 +109,55 @@ jobs:
     permissions: { contents: read, actions: read, security-events: write, pull-requests: write }
 ```
 
-Every caller with an explicit permission ceiling must grant `actions: read`,
-including public repositories and intermediate reusable workflows, even with
-`upload-sarif: false`. The `semgrep` and `secrets` jobs request it unconditionally.
-Private repositories also need it for the SARIF upload API to read workflow-run
-metadata; without it, uploads fail with `Resource not accessible by integration`.
+The workflow reads the languages from `scan-config.yaml`, runs Semgrep once for each language, and runs a secret scan. To
+name the languages in the workflow file instead, add `languages: csharp,typescript`. The workflow then ignores
+`languages.<name>.enabled`, so a language that you leave out of this line is not scanned. If you turn on another language later,
+add it to this line too, or remove the line.
 
----
+- Pin the full commit SHA in place of the tag, as in [Choose and pin a version](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to).
+- If you copied this file from release 2.3.1 or earlier, it says `@v2.0.0`. Change that to the current release.
+- `actions: read` is needed in every case, also in a public repository, in a shared workflow between yours and ours,
+  and with `upload-sarif: false`. In a private repository, an upload without it fails with
+  `Resource not accessible by integration`.
 
-## 5. Custom rules
+Each result goes to code scanning under its own category, such as `scan-semgrep-csharp`,
+`scan-semgrep-typescript` and `scan-trivy-secrets`. The first part comes from `category-prefix`. The categories
+must be different, because GitHub rejects two uploads from the same tool with the same category.
 
-Point the Semgrep hooks at your own ruleset (a file or registry pack) via
-`SEMGREP_RULESET_CSHARP` / `SEMGREP_RULESET_TYPESCRIPT`, for example to run rules of your own
-organisation. The hosted scan does not read these variables.
+## 5. Use your own Semgrep rules
 
-From version 3.2.0, you can keep generated files out of the local Semgrep hooks with
-`languages.<name>.semgrep_hook_exclude` in `scan-config.yaml`: see
-[excluding staged files](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep). With v3.1.7 or
+To use your own rules on your computer, set `SEMGREP_RULESET_CSHARP` or `SEMGREP_RULESET_TYPESCRIPT` to a file or
+to a set of rules in the Semgrep registry. The scan on GitHub does not read these variables.
+
+## 6. Leave out generated files
+
+From version 3.2.0, `languages.<name>.semgrep_hook_exclude` in `scan-config.yaml` keeps generated files out of the
+local Semgrep hooks. See [the setting and its rules](HOOK-REFERENCE.md#excluding-staged-files-from-semgrep). With v3.1.7 or
 older, the setting has no effect.
 
-## 6. Verify
+## What each hook does
 
-Stage a change in each language you use and commit it: see
-[application checks](TESTING-GUIDE-CONSUMING-REPO.md#application-checks). For the hosted
-scan, follow [hosted acceptance](TESTING-GUIDE-CONSUMING-REPO.md#hosted-acceptance).
+| Hook | What it runs | When | Notes |
+|---|---|---|---|
+| `semgrep-csharp` | `semgrep --config p/csharp` | Commit | Any finding blocks |
+| `semgrep-typescript` | `semgrep --config p/typescript` | Commit | Any finding blocks |
+| `dotnet-format` | `dotnet format <solution> --verify-no-changes` | Commit | Uses `solution` and `working_dir` |
+| `dotnet-build` | `dotnet build <solution> /p:AnalysisMode=AllEnabledByDefault` | Push | Runs the Roslyn analysers; slower |
+| `eslint` | `eslint --fix` | Commit | Blocks on the errors that it cannot correct. Lefthook stages the corrected files |
+| `prettier` | `prettier --write` | Commit | Formats the files. Lefthook stages them |
+| `sqlfluff` | `sqlfluff lint` | Commit | Uses the dialect in `.sqlfluff` in the root, or ANSI without that file |
+| `validate-scan-config` | Compares `scan-config.yaml` with its schema | Commit | Only when you stage that file |
+
+Semgrep reads what you staged. ESLint, Prettier, the .NET format check and SQLFluff read the files on disk. SQLFluff also uses your
+own settings, macros and templates. The .NET build reads the commits that you push.
+
+A hook ends with 0 when it passes, 1 when it has findings, and 2 or more when a tool failed. An unfinished scan
+blocks, but from version 3.2.0 some errors of Semgrep in a file are [only warnings](HOOK-REFERENCE.md#semgrep-warnings). `SCAN_ALLOW_TOOL_ERRORS=1` lets some failures of local tools through. It does not
+skip the copy of the staged files, the policy checks or a wrong settings file.
+
+On Windows, Semgrep runs without WSL, and the hooks set `PYTHONUTF8=1` so that the text of the console cannot break a scan.
+
+## Next step
+
+Stage a change in each language that you use, and follow
+[Test your set-up](TESTING-GUIDE-CONSUMING-REPO.md#5-test-application-code).

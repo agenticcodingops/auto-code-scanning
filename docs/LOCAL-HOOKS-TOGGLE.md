@@ -1,42 +1,58 @@
-# Turning local scanning on/off
+# Pause the local checks
 
-Local pre-commit / pre-push scanning (the lefthook hooks that run `hooks/dispatcher.sh`)
-is **independent of CI**. You can pause it without uninstalling anything and without
-affecting the reusable CI workflows or the fix-loop.
+You can pause the checks on your computer without removing anything. The scan on GitHub and the fix loop still run. Do this when
+unfinished work must be committed or pushed and the hooks block it.
 
-## The config switch (recommended)
+## 1. Turn the checks off
 
-`scan-config.yaml`:
+In `scan-config.yaml`, set:
 
 ```yaml
 global:
   local_hooks_enabled: false   # default true; pauses scanners, not config validation
 ```
 
-`hooks/dispatcher.sh` skips pre-commit scanners when this is `false`. Pre-push
-scanners read the switch from each pushed object, so an unstaged edit cannot
-substitute for committed policy. Where the `validate-scan-config` hook is installed (Lefthook
-has it, the pre-commit tier templates do not), it runs even when the switch is false. CI scanning
-(`code-security-scan.yml` / `reusable-scan.yml`) and the agentic fix-loop are **not**
-affected. Flip it back to `true` (or remove the line) to re-enable. Only an explicit
-`false` disables — a missing key keeps scanning on.
+With Lefthook, at the next commit, each scanner prints `local scanning disabled (scan-config.yaml: local_hooks_enabled: false)` and does not run.
 
-Use this when in-progress work needs to commit/push without the hooks blocking it.
+A push reads this value from the commit that you push. So commit the change first: a change that is only on your disk does not
+pause the push checks.
 
-## Other quick toggles (no config change)
+The check of `scan-config.yaml` itself still runs if you use Lefthook. The files for pre-commit do not have that check.
 
-| Scope | Off | On |
+**With pre-commit, this setting pauses only the push checks of this platform.** Its commit hooks still run and can still block, because they read the settings
+file in pre-commit's own copy of the platform, not yours. Hooks from other repositories, such as `terraform_validate`,
+`check-yaml` and `detect-private-key`, also still run. To skip a commit hook, use
+[`SKIP`](DEVELOPER-WORKFLOW.md#if-you-must-skip-a-check).
+
+## 2. Turn the checks on again
+
+Set the value to `true`, or delete the line. Only the exact value `false` turns the checks off. If the line is missing, they run.
+
+The setting can also stand at the top level of the file, outside `global`. If your file has it in both places, change or delete both:
+one `false` that is left can keep the checks off.
+
+## Other ways to skip a check
+
+These do not change `scan-config.yaml`:
+
+| For | Off | On |
 |---|---|---|
-| One command | `LEFTHOOK=0 git commit …` | (default) |
-| Whole shell session | `export LEFTHOOK=0` | `unset LEFTHOOK` |
-| Per-developer, file-based | add a gitignored `lefthook-local.yml` with `pre-commit: {skip: true}` and `pre-push: {skip: true}` | delete it |
-| Remove the git-hook shims | `lefthook uninstall` | `lefthook install` |
+| One command, with Lefthook | `LEFTHOOK=0 git commit -m "message"` | Nothing to do |
+| One terminal, with Lefthook | `export LEFTHOOK=0` | `unset LEFTHOOK` |
+| Only you, with Lefthook | Add a `lefthook-local.yml` that Git ignores, with `pre-commit: {skip: true}` and `pre-push: {skip: true}` | Delete the file |
+| This copy of the repository, with Lefthook | `lefthook uninstall` | `lefthook install` |
 
-## What is NOT covered by this switch
+To skip one hook, or if you use pre-commit, see [If you must skip a check](DEVELOPER-WORKFLOW.md#if-you-must-skip-a-check).
 
-- **CI scanning** — separate workflows; disable by toggling the workflow or its triggers.
-- **The fix-loop** — set `fix_loop.enabled: false` on the base branch to pause it. Removing the
-  `ai-autofix` label stops runs started by reviews, but a manual dispatch needs no label.
-- **Claude Code in-session hooks** (`.claude/hooks/*`) — session-only, not git hooks;
-  skip the per-file checks with `CC_SKIP_SECRET_HOOK=1` / `CC_SKIP_SEMGREP_HOOK=1`. `CC_STOP_SCAN_TYPE` selects which
-  scan the Stop hook runs and does not turn it off; to do that, remove the hook from `.claude/settings.json`.
+## What this does not pause
+
+- The scan on GitHub. It has its own workflow files. To stop it, turn off the workflow or change when it starts.
+- The fix loop. To pause it, set `fix_loop.enabled: false` on the base branch. If you only remove the label `ai-autofix`, a review
+  no longer starts it, but a start by hand still works, because that needs no label.
+- The hooks of Claude Code in `.claude/hooks/`. They are not Git hooks. `CC_SKIP_SECRET_HOOK=1` and `CC_SKIP_SEMGREP_HOOK=1` skip the
+  checks of each file. `CC_STOP_SCAN_TYPE` only selects the scan at the end of an answer. To turn that one off, remove the hook from
+  `.claude/settings.json`.
+
+## Next step
+
+[Work with the checks every day](DEVELOPER-WORKFLOW.md).

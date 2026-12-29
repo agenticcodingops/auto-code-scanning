@@ -1,46 +1,87 @@
-# Getting started
+# Complete set-up
 
-Use this guide to add auto-code-scanning to a repository. A **consumer** is a repository
-that uses the platform. A **hook** is a program Git runs before a commit or push.
-**CI** (continuous integration) repeats security checks on the hosted pull request.
-Start with scanning; enable the optional automatic fix workflow only after scans work.
+This is the long version of [Scan on your own computer](QUICK-START-5MIN.md). Use it when you want
+PowerShell commands, pre-commit in place of Lefthook, another tier, or a reason for each step. You need only one of the
+two guides.
 
-- For a shorter path with fewer choices, use the [Quickstart](QUICK-START-5MIN.md).
-- For the pull request check only, with nothing installed on your computer,
-  [add one file](../README.md#start-here-add-one-file).
+At the end, checks run when you commit and when you push, and GitHub scans each pull request. If you want only the
+pull request check, with nothing installed on your computer, use
+[Add one file](../README.md#start-here-add-one-file).
+
+You need a Git repository on GitHub, permission to install programs, and permission to open pull requests. An
+administrator of the repository must do step 10.
+
+A **hook** is a program that Git runs before a commit or a push.
 
 | Step | Result |
 |---|---|
-| [1. Prerequisites](#1-prerequisites) | The tools are on your computer |
-| [2. Tier and runner](#2-choose-a-tier-and-runner), [3. languages](#3-choose-languages-and-repository-visibility) | You know which options to give setup |
-| [4. Get the release](#4-obtain-and-pin-the-release) | A clone of the platform at a fixed commit, and the scanners |
-| [5. Install local hooks](#5-install-local-hooks) | `=== SETUP COMPLETE ===` and hooks in your repository |
-| [6. CI callers](#6-configure-ci-callers) | Workflow files ready for a second pull request |
-| [7. Verify](#7-verify-setup) | A clean result from the verifier |
-| [8. First commit](#8-make-the-first-scan-and-commit) | A commit that the hooks scanned |
+| [1. Choose a tier, a runner and your languages](#1-choose-a-tier-a-runner-and-your-languages) | You know which options to give set-up |
+| [2. Install the tools](#2-install-the-tools) | The tools are on your computer |
+| [3. Get the release and the scanners](#3-get-the-release-and-the-scanners) | A copy of the platform at a fixed commit, and three scanners |
+| [4. Add the settings files outside your repository](#4-add-the-settings-files-outside-your-repository) | The hooks can find their tools and settings |
+| [5. Commit your work, then run set-up](#5-commit-your-work-then-run-set-up) | `=== SETUP COMPLETE ===`, and hooks in your repository |
+| [6. Track the policy files](#6-track-the-policy-files) | Git keeps the settings and ignores the reports |
+| [7. Check the set-up](#7-check-the-set-up) | A clean result from the verifier |
+| [8. Open the first pull request, with the settings](#8-open-the-first-pull-request-with-the-settings) | A commit that the hooks scanned |
+| [9. Open the second pull request, with the workflow files](#9-open-the-second-pull-request-with-the-workflow-files) | The first scan on GitHub |
+| [10. Make the checks required](#10-make-the-checks-required) | A failed check stops a merge |
 
-[Suppressions](#9-suppressions-and-baselines), [upgrades](#10-upgrade-between-releases) and
-[troubleshooting](#11-troubleshooting) are for later. To remove everything again, see
-[uninstall](consumer-repo-setup-guide.md#uninstall).
+The commands install release `v3.1.7`, the current one. Always use a release tag or a commit SHA, never `@main`. <!-- x-release-please-version -->
 
-> **Pin consumers to a release tag or commit SHA, never `@main`.** The current release is `v3.1.7`. <!-- x-release-please-version -->
+## 1. Choose a tier, a runner and your languages
 
-## 1. Prerequisites
+### Tier
 
-[Prerequisites](PREREQUISITES.md) says which of these tools your repository needs, why, and
-how to install them on [Windows, macOS and Linux](PREREQUISITES.md#by-operating-system). For
-CI minutes, local hook time and fix-loop model cost, see
-[cost and run time](PREREQUISITES.md#cost-and-run-time).
+A **tier** is a starting set of settings. Choose `standard`, unless your
+team needs a smaller first set or stricter rules.
 
-Install tools outside the consumer checkout, including Python virtual environments
-(isolated Python package directories). Verified tools inside the checkout, or links
-into it, are refused even with `SCAN_ALLOW_TOOL_ERRORS=1`. Keep the platform clone
-outside the consumer too.
+| Tier | `fix_loop.enabled` | Terraform template for pre-commit |
+|---|---|---|
+| starter | false | Secrets with Trivy, private-key detection, basic file checks, Terraform formatting |
+| standard | false | Adds Gitleaks, Trivy for Terraform, Terraform validation, and TFLint at push |
+| strict | true | Adds the full Terraform scan at push, strict Checkov, the check of the exceptions file and terraform-docs |
 
-These are the supported minimum versions, not a claim that every combination has been
-tested. The **release lock** (`scripts/scanner-downloads.json`) names the exact version that
-the platform's installer downloads. The scanner versions that CI uses are in
-[version pinning](VERSION-PINNING.md#scanner-versions-in-the-terraform-scan).
+[Move to a stricter tier](TIER-UPGRADE-GUIDE.md) lists the exact differences.
+
+### Runner
+
+The runner is the program that starts the hooks. Lefthook is the default. It installs the same hooks for every
+tier: secret checks, hooks for the languages and formatters of the files that you stage, and Checkov, TFLint and a .NET build at
+push. The tier does not change that list or any limit. Each hook has its own limit: for example,
+`trivy-iac-critical` blocks only CRITICAL findings.
+
+With pre-commit, the tier decides the hooks. The templates are for Terraform. To add hooks for application code, use
+[Local checks, one by one](HOOK-REFERENCE.md).
+
+The list of hooks and `scan-config.yaml` are separate. If you change `enabled` for a language, the
+hooks that are installed stay the same.
+
+### Languages
+
+- For Terraform, choose `--languages terraform --cloud-provider aws` (or `azure`, or `gcp`). Without `--cloud-provider`,
+  set-up copies the settings for AWS.
+- For application code, choose `--languages csharp,typescript`, or one of them.
+- For both, name all three languages.
+- For SQL, you can also name `sql`, but it does not turn a check on or off. With Lefthook, SQLFluff checks every `.sql` file that
+  you stage, in every repository. If you commit SQL, install SQLFluff, or the commit is blocked.
+
+On GitHub, application code gets Semgrep for C# and TypeScript, and a separate secret scan. The formatters and SQLFluff run
+only on your computer.
+
+## 2. Install the tools
+
+[Tools to install first](PREREQUISITES.md) says which of these tools your repository needs, and how to install them on
+[Windows, macOS and Linux](PREREQUISITES.md#by-operating-system).
+
+Install every tool outside your repository, and Python environments too. The hooks refuse a tool inside the
+repository, or a link into it, even with `SCAN_ALLOW_TOOL_ERRORS=1`.
+
+### Tool versions
+
+These are the lowest supported versions. Not every combination has been
+tested. The release lock (`scripts/scanner-downloads.json`) names the exact version that
+the installer downloads. The versions that the scans on GitHub use are in
+[Choose and pin a version](VERSION-PINNING.md#scanner-versions-in-the-terraform-scan).
 
 | Tool | Supported version |
 |---|---|
@@ -63,20 +104,19 @@ the platform's installer downloads. The scanner versions that CI uses are in
 | SQLFluff | 3+ |
 | GitHub CLI (`gh`) | Current supported release |
 
-The pre-commit templates use pre-commit-hooks v6.0.0 and pre-commit-terraform
-v1.110.0; see the [upstream hook compatibility notes](HOOK-REFERENCE.md).
-
-For those pre-commit templates, install `terraform-docs` from your managed package source
-and check `terraform-docs --version` before staging Terraform. Lefthook does not
-require it merely because its configuration tier is strict.
-
-On all platforms check `bash --version`, `python --version`, `pwsh --version`,
+On every system, check `bash --version`, `python --version`, `pwsh --version`,
 `git --version` and, for Terraform, `terraform --version`. On macOS, put Homebrew's Bash
-first on `PATH` in your shell startup file: the system `/bin/bash` is too old. Use `python3`
-instead of `python` below if that is your Python 3.11+ command.
+first on `PATH` in your shell start-up file, because the system `/bin/bash` is too old. If `python3` is your
+Python 3.11+ command, use it in place of `python` below.
 
-Install PyYAML, jsonschema and Checkov into an external environment. Example for
-PowerShell (keep this environment active for subsequent steps):
+The pre-commit templates use pre-commit-hooks v6.0.0 and pre-commit-terraform
+v1.110.0. They also need `terraform-docs`: install it from your package manager, and check
+`terraform-docs --version` before you stage Terraform files. Lefthook does not need it, in any tier.
+
+### Python environments
+
+Install PyYAML, jsonschema and Checkov in an environment outside your repository, and keep it
+active for the next steps. PowerShell:
 
 ```powershell
 python -m venv "$HOME/.venvs/auto-code-scanning"
@@ -84,7 +124,7 @@ python -m venv "$HOME/.venvs/auto-code-scanning"
 python -m pip install PyYAML==6.0.3 jsonschema==4.26.0 checkov==3.4.5
 ```
 
-macOS/Linux equivalent:
+macOS or Linux:
 
 ```bash
 python3 -m venv "$HOME/.venvs/auto-code-scanning"
@@ -92,9 +132,8 @@ python3 -m venv "$HOME/.venvs/auto-code-scanning"
 python -m pip install PyYAML==6.0.3 jsonschema==4.26.0 checkov==3.4.5
 ```
 
-Install Lefthook from your managed package source. If choosing pre-commit instead,
-keep it in a separate external environment: its virtualenv dependency can require
-a newer `packaging` package than Checkov accepts. In PowerShell:
+Install Lefthook from your package manager. If you choose pre-commit, put it in a second
+environment: one of its parts can need a newer `packaging` package than Checkov accepts. PowerShell:
 
 ```powershell
 python -m venv "$HOME/.venvs/acs-pre-commit"
@@ -103,7 +142,7 @@ $env:PATH = "$HOME/.venvs/auto-code-scanning/Scripts;$HOME/.venvs/acs-pre-commit
 pre-commit --version
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 python -m venv "$HOME/.venvs/acs-pre-commit"
@@ -112,11 +151,10 @@ export PATH="$HOME/.venvs/auto-code-scanning/bin:$HOME/.venvs/acs-pre-commit/bin
 pre-commit --version
 ```
 
-These paths assume the scanner environment above. Keep its Python first on PATH
-if using different paths, while making the separate runner available.
+If you use other paths, keep the Python of the scanner environment first on `PATH`.
 
-For C#, TypeScript or JavaScript, install Semgrep, also in an environment of its own: it
-needs a different `jsonschema` version from the scanner environment. Add it to the end of
+For C#, TypeScript or JavaScript, install Semgrep, also in an environment of its own. It
+needs a different `jsonschema` version from the scanner environment. Put it at the end of
 `PATH`. PowerShell:
 
 ```powershell
@@ -126,7 +164,7 @@ $env:PATH = "$env:PATH;$HOME/.venvs/acs-semgrep/Scripts"
 semgrep --version
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 python -m venv "$HOME/.venvs/acs-semgrep"
@@ -135,65 +173,17 @@ export PATH="$PATH:$HOME/.venvs/acs-semgrep/bin"
 semgrep --version
 ```
 
-For C#, also install the .NET SDK that your project uses. The commands that install Trivy,
-TFLint and Gitleaks follow in step 4, because they come from the platform clone.
+For C#, also install the .NET SDK that your project uses.
 
-## 2. Choose a tier and runner
+## 3. Get the release and the scanners
 
-A **tier** is a starting configuration, not a timer. Choose `standard` unless your
-team needs a smaller initial set or stricter policy. The runner manifests and
-`scan-config.yaml` are separate: changing a language's `enabled` flag does not
-remove commands from the installed manifest.
+Work in a folder outside your repository. The commands download the platform, find the full commit SHA of the newest
+release, and install Trivy, TFLint and Gitleaks. The installer compares each download with a SHA-256 value in the release
+before it opens the archive. Do not use another download script in its place.
 
-| Tier | `fix_loop.enabled` | Terraform pre-commit template |
-|---|---|---|
-| starter | false | Secrets with Trivy, private-key detection, basic hygiene, Terraform formatting |
-| standard | false | Adds Gitleaks, Trivy IaC, Terraform validation and push TFLint |
-| strict | true | Adds full push IaC, strict Checkov, suppression validation and terraform-docs |
-
-Lefthook installs the **same manifest for every tier**: secret gates, file-triggered
-language/formatter hooks, and push Checkov, TFLint and .NET build. The tier does not
-rewrite that manifest or set any threshold: each wrapper has its own. In particular,
-Trivy's `trivy-iac-critical` hook is CRITICAL-only. The pre-commit tier templates are
-Terraform-focused; add application hooks deliberately using [the hook reference](HOOK-REFERENCE.md).
-See [tier upgrades](TIER-UPGRADE-GUIDE.md) for exact template differences.
-
-## 3. Choose languages and repository visibility
-
-For Terraform choose `--languages terraform --cloud-provider aws` (or `azure` / `gcp`).
-For application code choose `--languages csharp,typescript`; combine all three for
-a mixed repository. SQL linting is available locally with `sql`. Hosted application
-security scanning uses Semgrep for C#/TypeScript and a separate secret scan; it
-does not run all local formatters or SQLFluff.
-
-**Code scanning.** The CI scans can upload their results to the Security > Code scanning view,
-as SARIF (Static Analysis Results Interchange Format) reports. A public repository has that
-view. For a private repository, check that code scanning is available and enabled. If it is
-not, set `upload-sarif: false` on **both** callers; the scans and their gates still run.
-
-An upload can fail while the scan passes. In the Terraform workflow, the separate Upload SARIF
-job fails by default: if delivery must block merging, require that check and keep
-`allow-sarif-upload-errors: false`. In the application
-workflow, a failed upload does not fail the job, so read its log. In both, a missing report can
-skip one upload, so check the expected categories too.
-
-`fail-on-findings: false` relaxes only the finding thresholds. An incomplete scan still fails.
-
-**Permissions.** Every explicit caller permission ceiling, including intermediate reusable callers,
-needs `contents: read`, `actions: read` and `security-events: write`. Keep these even
-when uploads are disabled: the called jobs request them unconditionally. The Terraform
-caller also needs `pull-requests: write`, for its PR findings-comment job; no job in
-the application-code caller currently uses it, though the shipped template still
-requests it. Private SARIF uploads also read workflow-run metadata
-and therefore need `actions: read`. Scanning alone needs no repository secrets.
-
-## 4. Obtain and pin the release
-
-Run from a directory **outside** your consumer. A release tag names a release;
-a full commit SHA identifies its exact contents. Resolve the tag, then keep this
-clone at that SHA. Keep the clone itself too: step 7 runs the verifier from it, and
-later upgrades start from it. Put it somewhere durable, not in a temporary folder
-that the system cleans. The commands below use PowerShell:
+Read the [changelog](../CHANGELOG.md) before you choose a release. The commands take the newest one from `version.txt`. For
+another release, change the line that sets `$Release` or `RELEASE`, and write the version there without the `v`. A value that you
+set before the commands is overwritten. PowerShell:
 
 ```powershell
 $Platform = Join-Path $HOME 'tools/auto-code-scanning'
@@ -209,19 +199,7 @@ python "$Platform/scripts/install-scanner.py" gitleaks
 $env:PATH = "$HOME/.local-scanning-tools/bin;$env:PATH"
 ```
 
-Inspect the release notes before choosing a release; `version.txt` on the fetched
-default branch identifies the last release. If adopting a different release, set
-`$Release` to its version without the `v` prefix before resolving the tag. If the
-clone directory already exists, use a clean external clone or a different path.
-The locked installers support Windows AMD64 (x64), not native Windows ARM64:
-`scanner-downloads.json` has no `windows-arm64` entries. Do not assume these
-commands support an ARM64 Python installation. Use a supported platform for this
-path; no native Windows ARM64 installation has been verified here.
-
-The installer verifies each archive against the committed SHA-256 before extracting
-the binary. Do not substitute an unverified download script.
-
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 PLATFORM="$HOME/tools/auto-code-scanning"
@@ -237,24 +215,22 @@ python "$PLATFORM/scripts/install-scanner.py" gitleaks
 export PATH="$HOME/.local-scanning-tools/bin:$PATH"
 ```
 
-Keep the resulting SHA for the caller workflows in step 6. `$Platform`, `PLATFORM`
-and the `PATH` change above last only for this terminal. Set them again in a new
-terminal, and make the `PATH` change permanent as shown at the end of step 5.
+- Write down the SHA that the commands print. You need it in step 9.
+- Keep this folder, in a place that the system does not clean. Step 7 and later upgrades use it.
+- If the folder exists already, use a clean copy or another path.
+- `$Platform`, `PLATFORM` and the change to `PATH` last only for this terminal. Set them again in a new one.
+- On Windows, the installer supports x64 (AMD64) only: `scanner-downloads.json` has no `windows-arm64` entries. An
+  installation on Windows ARM64 has not been tested.
 
-## 5. Install local hooks
+## 4. Add the settings files outside your repository
 
-This step has four parts: [provide the external configs](#provide-the-trusted-external-configs),
-[keep the settings](#keep-the-settings-for-new-terminals-ides-and-git-clients),
-[run setup](#run-setup) and [track the policy files](#track-the-policy-files).
+TFLint, Prettier and ESLint read only settings that you keep outside the
+repository, so that a pull request cannot change what they do. Do the parts that fit your code.
 
-### Provide the trusted external configs
+### TFLint, for Terraform
 
-The TFLint, Prettier and ESLint hooks use only configs that you keep outside the
-repository, so that a pull request cannot change what they do.
-
-**TFLint, for Terraform.** Review the selected
-cloud configuration and its plugin sources and versions; it must contain no
-`plugin_dir` setting. PowerShell:
+Read the settings for your cloud first, with the sources and versions of the plug-ins. The file must have no
+`plugin_dir` setting. For Azure or Google Cloud, replace `aws` in every path. PowerShell:
 
 ```powershell
 $Trusted = Join-Path $HOME '.config/auto-code-scanning/aws'
@@ -264,7 +240,7 @@ $env:SCAN_TFLINT_CONFIG = "$Trusted/tflint.hcl"
 $env:SCAN_TFLINT_PLUGIN_DIR = "$Trusted/plugins"
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 TRUSTED="$HOME/.config/auto-code-scanning/aws"
@@ -274,13 +250,13 @@ export SCAN_TFLINT_CONFIG="$TRUSTED/tflint.hcl"
 export SCAN_TFLINT_PLUGIN_DIR="$TRUSTED/plugins"
 ```
 
-Use your selected provider consistently in these paths. Keep this configuration
-and plugin cache outside contributor control. The copied in-repository TFLint
-configuration is not used as trusted executable policy.
+Keep this file and the plug-in folder where other contributors cannot change them. Your repository also gets a copy of the
+TFLint settings, but the hook does not use that copy.
 
-**Prettier, for every repository that uses Lefthook.** The Lefthook manifest also formats Markdown and JSON, including generated setup
-files, even in Terraform-only repositories. Before the first commit, install
-Prettier outside the consumer and supply an explicit external config. PowerShell:
+### Prettier, for every repository that uses Lefthook
+
+Lefthook also formats Markdown and JSON, and set-up adds JSON files. So a Terraform-only repository needs
+Prettier too. Skip this part only if you use pre-commit and do not add the `prettier` hook to it. PowerShell:
 
 ```powershell
 $FormatTools = Join-Path $HOME '.config/auto-code-scanning/formatters'
@@ -292,7 +268,7 @@ $env:SCAN_PRETTIER_BIN = "$FormatTools/node_modules/.bin/prettier.cmd"
 $env:SCAN_PRETTIER_CONFIG = "$FormatTools/prettier.json"
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 FORMAT_TOOLS="$HOME/.config/auto-code-scanning/formatters"
@@ -304,17 +280,14 @@ export SCAN_PRETTIER_BIN="$FORMAT_TOOLS/node_modules/.bin/prettier"
 export SCAN_PRETTIER_CONFIG="$FORMAT_TOOLS/prettier.json"
 ```
 
-Skip that formatter provisioning only if choosing the Terraform pre-commit runner.
-The external ignore file keeps vendored schemas byte-identical; merge its rule if
-you already have an ignore file there. The trusted formatter runs from this external
-directory, so a consumer's own `.prettierignore` does not supply this protection.
+The ignore file keeps the copied `schemas/` exactly as they are in the release. If you already have an ignore file there, add the
+rule to it. Prettier runs from this outside folder, so a `.prettierignore` in your repository does not protect
+those files.
 
-On Windows, `SCAN_PRETTIER_BIN` and `SCAN_ESLINT_BIN` must end in `.cmd`, also in Git Bash.
-Without it, the hook stops with an error from version 3.2.0. In version 3.1.7 and earlier it
-reports `PASS` without checking the file, so an ESLint error does not block the commit.
+### ESLint, for TypeScript or JavaScript
 
-**ESLint, for TypeScript or JavaScript.** This config starts with the recommended rules; add
-your team's reviewed rules and plugins to it. PowerShell:
+This file starts with the recommended rules. Add
+your team's reviewed rules and plug-ins to it. PowerShell:
 
 ```powershell
 $LintTools = Join-Path $HOME '.config/auto-code-scanning/eslint'
@@ -332,7 +305,7 @@ $env:SCAN_ESLINT_BIN = "$LintTools/node_modules/.bin/eslint.cmd"
 $env:SCAN_ESLINT_CONFIG = "$LintTools/eslint.config.mjs"
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 LINT_TOOLS="$HOME/.config/auto-code-scanning/eslint"
@@ -350,22 +323,26 @@ export SCAN_ESLINT_BIN="$LINT_TOOLS/node_modules/.bin/eslint"
 export SCAN_ESLINT_CONFIG="$LINT_TOOLS/eslint.config.mjs"
 ```
 
-[Application-code scanning](APP-CODE-SCANNING.md#trusted-application-tooling) explains the
-external-tool boundary and the explicit trusted-repository alternative. The .NET build and
-format hooks execute project logic; enable them only for repositories you trust.
+[Scan application code](APP-CODE-SCANNING.md#3-set-up-eslint-and-prettier) says what to do when the
+rules must come from your repository. The .NET build and
+format hooks run code of the project: use them only for repositories that you trust.
+
+On Windows, `SCAN_PRETTIER_BIN` and `SCAN_ESLINT_BIN` must end in `.cmd`, also in Git Bash.
+Without it, the hook stops with an error from version 3.2.0. In version 3.1.7 and earlier it
+reports `PASS` without checking the file, so an ESLint error does not block the commit.
 
 ### Keep the settings for new terminals, IDEs and Git clients
 
-The `PATH` changes and `SCAN_*` variables above last only for the terminal you set them
-in. A hook that cannot find them exits 1, so a commit from a new terminal, an IDE or a
-GUI Git client is blocked with an error such as `Set SCAN_PRETTIER_BIN and
+The changes to `PATH` and the `SCAN_*` variables last only for the terminal where you set them.
+A hook that cannot find them ends with exit code 1. So a commit from a new terminal, an IDE or a
+Git client with windows is blocked, with an error such as `Set SCAN_PRETTIER_BIN and
 SCAN_PRETTIER_CONFIG to external trusted paths` or `SCAN_TFLINT_CONFIG must name a
-trusted external config`. Save them for your user account. Use the paths you actually
-created. Leave out the Prettier lines if you use the pre-commit runner, and add the
-ESLint lines if you set those variables for TypeScript.
+trusted external config`. Save them for your user account, with the paths that you
+created. Leave out the Prettier lines if you use pre-commit without the `prettier` hook, and add the
+ESLint lines if you set those variables.
 
-Windows, from PowerShell 7, in the same terminal where you set the variables (so
-`$env:...` still holds the values). This writes user-level variables and needs no
+On Windows, use the same PowerShell 7 terminal where you set the variables, because
+`$env:...` still holds the values. This writes user variables and needs no
 administrator rights:
 
 ```powershell
@@ -384,13 +361,13 @@ foreach ($Name in 'SCAN_TFLINT_CONFIG', 'SCAN_TFLINT_PLUGIN_DIR',
 ```
 
 `setx NAME "value"` also sets a user variable, but do not use it for `Path`: `setx`
-cuts values longer than 1,024 characters. Windows puts system `PATH` entries before
-user entries. If `Get-Command python` in a new terminal shows a system-wide Python
-instead of the scanner environment, install `PyYAML==6.0.3 jsonschema==4.26.0` into
-that interpreter too, because the hooks use the first `python` they find.
+cuts values longer than 1,024 characters. Windows puts the system `PATH` before the
+user `PATH`. If `Get-Command python` in a new terminal shows a system-wide Python
+in place of the scanner environment, install `PyYAML==6.0.3 jsonschema==4.26.0` into
+that Python too, because the hooks use the first `python` that they find.
 
-macOS, where zsh is the default shell. Append to `~/.zprofile` (replace `aws` with
-your provider; on an Intel Mac, Homebrew is `/usr/local/bin/brew`):
+On macOS, the default shell is zsh. Add this to `~/.zprofile`. Replace `aws` with
+your cloud. On an Intel Mac, Homebrew is `/usr/local/bin/brew`:
 
 ```bash
 cat >> ~/.zprofile <<'PROFILE'
@@ -405,9 +382,9 @@ export SCAN_PRETTIER_CONFIG="$HOME/.config/auto-code-scanning/formatters/prettie
 PROFILE
 ```
 
-Linux, with bash. Append the same lines, without the Homebrew line, to `~/.profile`.
-A terminal opened from an existing desktop session does not read `~/.profile` until you
-log out and back in; until then, run `. ~/.profile` in it:
+On Linux with Bash, add the same lines to `~/.profile`, without the Homebrew line.
+A terminal in a desktop session that is already open does not read `~/.profile` until you
+log out and in again. Until then, run `. ~/.profile` in it:
 
 ```bash
 cat >> ~/.profile <<'PROFILE'
@@ -421,28 +398,38 @@ export SCAN_PRETTIER_CONFIG="$HOME/.config/auto-code-scanning/formatters/prettie
 PROFILE
 ```
 
-Then:
+Then open a new terminal, and check `python --version`, `trivy --version` and
+`echo $SCAN_TFLINT_CONFIG` (in PowerShell, `$env:SCAN_TFLINT_CONFIG`).
 
-- Open a new terminal and check `python --version`, `trivy --version` and
-  `echo $SCAN_TFLINT_CONFIG` (in PowerShell, `$env:SCAN_TFLINT_CONFIG`).
-- **Restart IDEs and GUI Git clients.** They read environment variables only when they
-  start. On Windows, close every window of the program and start it again. On Linux,
-  log out and back in: most desktop sessions read `~/.profile` only at login. On
-  macOS, apps started from the Dock or Finder do not read `~/.zprofile`; start the
-  IDE or Git client from a terminal (for example `code .`), or set the variables in
-  the client's own settings.
+Restart your IDE and your Git client too. They read these variables only when they
+start:
 
-### Run setup
+- On Windows, close every window of the program and start it again.
+- On Linux, log out and in again: most desktop sessions read `~/.profile` only then.
+- On macOS, a program that you start from the Dock or Finder does not read `~/.zprofile`. Start it
+  from a terminal (for example `code .`), or set the variables in its own settings.
 
-Setup copies the hooks, schemas, shared scripts, provider policy, caller workflows and an
-optional editor integration under `.claude/` into your repository, and installs the Git hooks.
+## 5. Commit your work, then run set-up
+
+Set-up copies the hooks, schemas, shared scripts, scanner settings, workflow files and
+optional Claude Code hooks (`.claude/`) into your repository, and installs the Git hooks.
 
 1. Go to the root of your repository. It must already be a Git repository.
-2. Commit your work, or save copies of the files that setup replaces. Setup overwrites these
-   **without asking, on every run**, including edits you have not committed: `lefthook.yml`,
-   `hooks/`, `schemas/`, the shared files under `scripts/`, `.scanning/configs/`, the caller
-   workflows and the four shipped files in `.claude/hooks/`.
-3. Run **one** setup command. This example is for Terraform on AWS and the standard tier.
+2. Commit your work, or save copies of the files that set-up replaces. It replaces these
+   without asking, on every run, and your uncommitted edits too:
+   - `lefthook.yml`, `hooks/`, `schemas/` and the shared files in `scripts/`
+   - `.scanning/configs/`
+   - `.github/workflows/code-security-scan.yml` and, for Terraform, `.github/workflows/terraform-scan.yml`
+   - with `--enable-fix-loop`, also `.github/workflows/autonomous-fix.yml`, with your list of the people and apps who can start the fix loop
+   - the four files that it puts in `.claude/hooks/`
+
+   If you already have Git hooks of your own in `.git/hooks/`, copy them to another place too, because a commit does not save them. Lefthook renames
+   its `pre-commit` and `pre-push` files to `.old`, and they no longer run. If Git uses another folder for hooks (`core.hooksPath`), copy the
+   hooks in that folder too: Lefthook 2.1 and later refuses to install, and earlier versions rename the hooks there. With pre-commit, set-up reports an error if there is a `pre-push` hook of your own.
+
+   If you followed [Add one file](../README.md#start-here-add-one-file), one of those two workflow files is yours. Set-up
+   writes its own copy over it: your settings are gone, and a release tag stands in place of your pinned commit. Step 9 puts them back.
+3. Run one set-up command. This example is for Terraform on AWS and the standard tier.
 
    PowerShell:
 
@@ -450,43 +437,33 @@ optional editor integration under `.claude/` into your repository, and installs 
    python "$Platform/scripts/setup-scan-fix.py" --languages terraform --cloud-provider aws --tier standard --hooks-runner lefthook
    ```
 
-   macOS/Linux:
+   macOS or Linux:
 
    ```bash
    python "$PLATFORM/scripts/setup-scan-fix.py" --languages terraform --cloud-provider aws --tier standard --hooks-runner lefthook
    ```
 
-   For application code, replace the language and provider arguments with
+   For application code, replace the language and cloud options with
    `--languages csharp,typescript`.
-4. Expect this at the end, and exit code 0:
+4. You see this at the end, with exit code 0:
 
    ```text
    === SETUP COMPLETE ===
    Next: review scan-config.yaml; review caller workflow commit pins; test a commit.
    ```
 
-   `=== SETUP COMPLETED WITH ERRORS ===` and a nonzero exit code mean that something failed.
+   If you see `=== SETUP COMPLETED WITH ERRORS ===` and another exit code, something failed.
    Read the messages above that line, then
-   [troubleshooting](TROUBLESHOOTING.md#setup-verification-output). Do not continue before it
-   is fixed.
-5. Compare the replaced files with your copies, and put back your own reviewed settings. Leave
-   the shared code as it is: it must match the release.
+   [Fix a scanning problem](TROUBLESHOOTING.md#setup-verification-output). Do not continue before you have corrected it.
+5. Compare the replaced files with your copies, and put back your own reviewed settings. Do not change
+   the shared code: it must match the release.
 
-**To undo setup** before you commit:
+### Check the tools that set-up does not check
 
-1. Remove the Git hooks, as in step 2 of [uninstall](consumer-repo-setup-guide.md#uninstall).
-2. Put back the files that setup replaced, from your copies or with `git restore <file>`.
-3. Delete the files that setup added. `git status` also lists new files of your own, so compare
-   with the list in step 3 of the same guide.
-
-If you committed the installation, follow all of [uninstall](consumer-repo-setup-guide.md#uninstall).
-
-#### Check the tools that setup does not check
-
-Setup verifies Trivy, Python, Git, the hook runner and, for Terraform, Terraform, TFLint and
-Checkov. It does **not** check Semgrep, the .NET SDK, Prettier, ESLint or SQLFluff. A missing
-one blocks the first commit that needs it. In Bash (in PowerShell write `& $env:SCAN_ESLINT_BIN`
-instead of `"$SCAN_ESLINT_BIN"`):
+Set-up looks for Trivy, Python, Git, the runner and, for Terraform, also Terraform, TFLint and
+Checkov. It does not look for Semgrep, the .NET SDK, Prettier, ESLint or SQLFluff. If one of them is missing,
+the first commit that needs it is blocked. Check the ones that you need, in Bash (in PowerShell, write `& $env:SCAN_ESLINT_BIN`
+in place of `"$SCAN_ESLINT_BIN"`):
 
 ```bash
 semgrep --version              # C#, TypeScript, JavaScript
@@ -496,28 +473,42 @@ dotnet --version               # C#
 sqlfluff --version             # SQL
 ```
 
-#### Setup options to know about
+### Options that you may need
 
-- **An existing `scan-config.yaml` is kept.** The language and provider arguments only shape a
-  new file. If you already have one, edit `languages.<name>.enabled` and the `build` settings
-  yourself. `--force` replaces the whole file, so review what you would lose first.
-- **C# or TypeScript in a subfolder.** Set `languages.csharp.build.working_dir` to the solution
-  directory, and `solution` relative to that directory (for example `api` and `App.slnx`). For
-  TypeScript, set `languages.typescript.build.working_dir`.
-- **Strict tier, scanning only.** The strict template sets `fix_loop.enabled: true`. Set it to
-  `false` if you do not want the fix loop.
-- **pre-commit instead of Lefthook.** Use `--hooks-runner pre-commit`. Setup then also installs
-  a **push transaction adapter**: the `.git/hooks/pre-push` script that
-  `hooks/pre-push.py --install-pre-commit` writes. It scans every ref Git is about to push,
-  then passes the same input to pre-commit's own push hook, which it keeps as
-  `.git/hooks/pre-push.pre-commit`. Do not replace it with a plain
-  `pre-commit install --hook-type pre-push`.
-- **A new language later.** CI reads the language selection from the base branch. Merge the
-  change that enables a language before you add code in that language.
+An existing `scan-config.yaml` stays as it is. The language and cloud options shape only a
+new file. If you already have one, edit `languages.<name>.enabled` and the `build` settings
+yourself. `--force` replaces the whole file, so check first what you would lose.
 
-### Track the policy files
+If your C# or TypeScript code is in a subfolder, set `languages.csharp.build.working_dir` to the folder of the solution, and
+`solution` relative to that folder (for example `api` and `App.slnx`). For
+TypeScript, set `languages.typescript.build.working_dir`.
 
-Track policy before the first push. Ignore runtime reports while retaining policy:
+The strict template sets `fix_loop.enabled: true`. If you want only the scans, set it to
+`false`.
+
+For pre-commit, use `--hooks-runner pre-commit`. Set-up then also installs a script as `.git/hooks/pre-push`, which
+`hooks/pre-push.py --install-pre-commit` writes. The script scans everything that Git is about to push,
+then passes the same input to pre-commit's own push hook, which it keeps as
+`.git/hooks/pre-push.pre-commit`. Do not replace it with a plain
+`pre-commit install --hook-type pre-push`.
+
+If you add a language later, merge the change that turns it on before you add code in that language. The scan on
+GitHub reads the languages from the branch that you merge into. If your workflow file has a `languages:` line, that line
+replaces the choice in `scan-config.yaml`. For C#, add `csharp` there, and for TypeScript or JavaScript, add `typescript`. Do not add
+`sql` or `terraform`: the scan fails with any other value.
+
+### Undo set-up before you commit
+
+1. Remove the Git hooks, as in step 2 of [Remove the set-up](consumer-repo-setup-guide.md#uninstall).
+2. Put back the files that set-up replaced, from your copies or with `git restore <file>`.
+3. Delete the files that set-up added. `git status` also lists new files of your own, so compare
+   with the list in step 3 of the same guide.
+
+If you have committed the installation, follow all the steps of that guide.
+
+## 6. Track the policy files
+
+Git must ignore the reports of each run, but keep the scanner settings. Add these lines to your `.gitignore`:
 
 ```gitignore
 .scan-results/
@@ -527,14 +518,15 @@ __pycache__/
 !.scanning/configs/
 ```
 
-Merge these rules into your `.gitignore`. If an older rule ignores `.scanning/`
-entirely, remove that rule or explicitly force-add `.scanning/configs/.checkov.yaml`.
-The push scanner requires that policy in the pushed tree. Also track `scan-config.yaml`,
-`hooks/`, `schemas/`, `scripts/`, your runner file, caller workflows and any editor
-integration you keep. Never put tokens in these files.
+If an older line ignores all of `.scanning/`,
+remove that line, or add `.scanning/configs/.checkov.yaml` with `git add --force`.
+The push check needs that file in the commit that you push.
 
-Keep vendored shell files at LF line endings. Merge the following into the consumer's
-`.gitattributes` before staging files, especially on Windows:
+Also track `scan-config.yaml`, `hooks/`, `schemas/`, `scripts/`, the file of your runner, the workflow files, and
+the `.claude/` files if you keep them. Never put a token in these files.
+
+The copied shell files need LF line endings. Add these lines to your
+`.gitattributes` before you stage files, above all on Windows:
 
 ```gitattributes
 *.sh text eol=lf
@@ -544,124 +536,64 @@ Keep vendored shell files at LF line endings. Merge the following into the consu
 *.yml text eol=lf
 ```
 
-## 6. Configure CI callers
+## 7. Check the set-up
 
-A **caller** is a small workflow that invokes a reusable workflow. CI reads its settings
-from the pull request's **base** branch, so a change to the settings takes effect only after
-it is merged. The first adoption therefore needs two pull requests:
-
-1. **Settings first.** `scan-config.yaml`, `.scanning/configs/` and the hook files, without the
-   new files in `.github/workflows/`. Step 8 makes this commit. Merge it.
-2. **Callers second.** Start from the updated base, add the caller workflows, and open the
-   pull request. Its checks are your first CI scan. Without the first pull request, language
-   detection fails and the secret scan, which depends on it, cannot run.
-
-After the checks have passed once, [require them](consumer-repo-setup-guide.md#branch-protection).
-
-Setup copies callers that name the release tag. Before you commit them, replace the tag on
-each platform `uses:` line with the full SHA from step 4, and set `scanning-repo-ref` to the
-**same SHA**.
-
-Setup always copies the application caller, and adds the Terraform caller when you select
-`terraform`. They are **two separate files**, each with its own workflow name. Keep
-them separate: combining both jobs in one caller can make their reusable concurrency
-groups cancel each other. In each file, change these lines and leave the rest as shipped
-([templates](../templates/workflows/)):
-
-```yaml
-# .github/workflows/code-security-scan.yml
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@<full-sha> # v3.1.7 x-release-please-version
-```
-
-```yaml
-# .github/workflows/terraform-scan.yml
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.7 x-release-please-version
-    with:
-      terraform-directory: "."
-      cloud-provider: "aws"          # aws | azure | gcp
-      scanning-repo-ref: "<full-sha>"
-```
-
-For a private repository without code scanning, also add `upload-sarif: false` under
-`with:` in both files.
-
-Adapt the branch names in the triggers to yours. Each check appears on a pull request
-as `<caller job> / <job name>`, for example `code-scan / Detect languages` or
-`terraform-scan / Aggregate Results`. Branch protection matches those names, so if
-you rename the caller job (`code-scan`, `terraform-scan`), update the required checks
-too. The workflow `name:` groups the checks in the Checks tab and the Actions list.
-
-Call `agenticcodingops/auto-code-scanning` directly, as above. You do not need your
-own copy. If you do call a fork or mirror, set `scanning-repository` on the Terraform
-caller to that repository as well: otherwise the scan still downloads its configs and
-helper scripts from the upstream repository, at `scanning-repo-ref`. See
-[version pinning](VERSION-PINNING.md#calling-a-fork-or-mirror).
-
-A Terraform-only consumer may keep the app-code caller for its independent secret
-scan. Do not disable `run-secret-scan` to work around an upload problem. For the
-pre-commit runner, replace the platform repository's `rev:` tag with the same full
-SHA as well.
-
-The optional fix-loop is a separate adoption step:
-[FIX-LOOP.md](FIX-LOOP.md) covers its base policy, label, named secrets and caller
-boundary. When enabling it, pin its `uses:` and `scanning_repo_ref` together too.
-
-## 7. Verify setup
-
-Setup already ran the verifier once. Run it again after you change the configuration.
-From the consumer root, run the verifier **from the external platform clone**;
-setup does not vendor all of its dependencies. Choose your actual runner and tier:
+Set-up already ran the verifier once. Run it again after you change the settings. Run it from the root of your repository,
+but with the script in the platform folder of step 3, because set-up does not copy
+everything that it needs. Name your own runner and tier. PowerShell:
 
 ```powershell
 pwsh -NoProfile -File "$Platform/scripts/verify-scanning.ps1" -HooksRunner lefthook -Tier standard
 $env:STRICT = '1'; python scripts/validate-scan-config.py
 ```
 
-macOS/Linux:
+macOS or Linux:
 
 ```bash
 pwsh -NoProfile -File "$PLATFORM/scripts/verify-scanning.ps1" -HooksRunner lefthook -Tier standard
 STRICT=1 python scripts/validate-scan-config.py
 ```
 
-Expect exit 0 and zero failed verifier checks. An optional missing `.trivyignore`
-can produce a warning. PowerShell setup shows only the first 30 lines of the verifier's output, but
-it waits for the verifier to finish and reports its result. To see every line, run the verifier
-yourself; see [verification output troubleshooting](TROUBLESHOOTING.md#setup-verification-output).
+The verifier ends with exit code 0 and no failed checks. A warning about a missing `.trivyignore` is allowed.
+The PowerShell set-up shows only the first 30 lines of the verifier's output, but it waits for the end and reports the
+result. To see every line, run the verifier yourself.
 
-The verifier
-skips Terraform, TFLint and Checkov tools, their configuration checks and TFLint
-initialization only for an application-only repository. That means all three of:
-`scan-config.yaml` sets `languages.terraform.enabled` to boolean `false`, it sets at
-least one other language to `true`, and the repository has no `.tf` or `.tf.json`
-files (in the index, in `HEAD`, a local branch tip or a tag, or untracked and not
-ignored). A configuration that setup creates without `--languages` enables no
-language, so it keeps the Terraform checks; setup leaves an existing configuration
-as it is unless you pass `--force`. A missing or unparsable configuration, a missing
-or non-boolean `languages.terraform.enabled` and an unavailable parser also keep
-Terraform in scope.
-Skipped checks are labeled with the reason and counted separately from passes.
-Trivy, Python, Git, the selected runner and hook-installation checks remain required.
-Without `-HooksRunner`, the verifier selects the runner whose configuration is the
-only one present, or defaults to Lefthook if both or neither are present; an explicit
-`-HooksRunner` always wins. Local tool versions come from PATH; they are not set by
-`scan-config.yaml`.
+For a repository with only application code, the verifier skips the Terraform tools. It does so only when all three of
+these are true:
 
-This proves installation, not that every security rule was
-exercised. The verifier checks the shipped runner template exactly, including pre-commit
-revisions. With that alternative runner, verify the generated tag-based template
-before replacing its platform `rev:` with the full SHA, then review that pin change
-and exercise a real commit separately. Customized runner settings need separate review. See [consumer acceptance tests](TESTING-GUIDE-CONSUMING-REPO.md)
-for Git transaction, application and hosted checks.
+- `scan-config.yaml` sets `languages.terraform.enabled` to `false`;
+- it sets at least one other language to `true`;
+- the repository has no `.tf` or `.tf.json` file: not in the index, in `HEAD`, in the tip of a local branch or in a tag, and none
+  that is untracked and not ignored.
 
-## 8. Make the first scan and commit
+If the settings file is missing or cannot be read, or the value is not `true` or `false`, Terraform stays in the check. A
+settings file that set-up creates without `--languages` turns on no language, so the Terraform checks stay too. The
+verifier counts skipped checks separately and gives the reason. The checks for Trivy, Python, Git, the runner and the installed
+hooks always run.
 
-Use a real staged change so the commit scans more than setup files. In an
-application-only repository, stage a change to a file in one of your enabled
-languages, skip the three Terraform files below and go straight to the commit
-commands: creating those files would bring the Terraform tools back into scope. For
-Terraform, in a fresh local test repository, this minimal file needs no cloud
-credentials:
+Without `-HooksRunner`, the verifier uses the runner that has a settings file. If both or neither have one, it
+uses Lefthook. The versions of your local tools come from `PATH`, not from `scan-config.yaml`.
+
+This check proves that the parts are installed, not that every security rule works. It compares the file of your
+runner with the shipped template, and the pre-commit versions too. So with pre-commit, run the verifier with the release tag first. Then replace the platform's
+`rev:` with the full SHA, review that change, and test it with a real commit. If you change the runner's file in another way,
+review it separately.
+
+## 8. Open the first pull request, with the settings
+
+You need two pull requests, because the scan on GitHub reads its settings from the branch that you merge into.
+Without the first one, the scan cannot find out your languages, and the secret scan, which depends on that, cannot run.
+
+<p align="center">
+  <img src="images/two-pull-requests.svg" width="520" alt="Two pull requests, settings first. Pull request 1 adds the settings: scan-config.yaml, .scanning/configs, hooks, schemas and scripts. Merge it into main. Pull request 2 adds the workflow files in .github/workflows. Its scan reads the settings from main.">
+</p>
+
+Stage a real change too, so that the commit scans more than the new files.
+
+For application code only, change a file in one of your languages. Do not create the three files below, because they
+would bring the Terraform tools back into the check.
+
+For Terraform, in a new test repository, these small files need no cloud account. Save this as `main.tf`:
 
 ```hcl
 terraform {
@@ -669,7 +601,7 @@ terraform {
 }
 ```
 
-Save that as `main.tf`. Save the variable in `variables.tf`:
+Save this as `variables.tf`:
 
 ```hcl
 variable "example" {
@@ -679,7 +611,7 @@ variable "example" {
 }
 ```
 
-Reference it in `outputs.tf` so the push linter sees a complete, used declaration:
+Save this as `outputs.tf`, so that the variable is used:
 
 ```hcl
 output "example" {
@@ -688,117 +620,178 @@ output "example" {
 }
 ```
 
-Run these commands from the consumer root on any OS. The first one leaves the caller
-workflows unstaged, because they belong in the second pull request
-([step 6](#6-configure-ci-callers)):
+Then make a branch and commit. `git add` leaves out the workflow files, because they belong in the second pull request:
 
 ```bash
+git switch -c adopt-scanning
 git add -- . ':(exclude).github/workflows'
 git diff --cached --name-only
 git commit -m "chore: adopt security scanning"
 ```
 
-Expect the secret checks to run and the commit to succeed. The output looks like this:
+The secret checks run, and the commit succeeds. The output looks like this:
 
 ```text
 [trivy-secrets] Scanning... (12 staged files)
 [trivy-secrets] PASS: No findings above threshold
 ```
 
-- A line that says `(skip)` means that the hook did not run. Look for the hook of the
-  language you staged, for example `[semgrep-csharp]`.
-- Lefthook and the standard and strict pre-commit tiers also run Terraform security checks at
-  commit. The starter pre-commit tier only formats Terraform: use the scan below as well.
-- If a formatter changed files with the pre-commit runner, inspect them, `git add` them and
+- A line with `(skip)` means that the hook did not run. Look for the hook of the
+  language that you staged, for example `[semgrep-csharp]`.
+- Lefthook, and pre-commit in the standard and strict tiers, also check Terraform security at
+  commit. In the starter tier, pre-commit only formats Terraform. Use the command below as well.
+- If you use pre-commit and a formatter changed files, read the changes, `git add` them and
   commit again.
-- If the commit is blocked, see [troubleshooting](TROUBLESHOOTING.md).
-- Hooks that report results write `.scanning/last-scan.json`. They run in parallel and share
-  that file, so the last one wins.
+- If the commit is blocked, see [Fix a scanning problem](TROUBLESHOOTING.md).
+- Hooks that report results write `.scanning/last-scan.json`. They run at the same time and share
+  that file, so it holds the result of the last one.
 
-For an on-demand Terraform scan (working tree rather than staged bytes):
+To scan the Terraform files on disk at any time:
 
 ```bash
 python scripts/scan.py . --tools trivy --format json
 ```
 
-Exit 0 means clean at the selected threshold, 1 means findings and 2 means a tool
-error.
+Exit code 0 means no finding at the chosen level, 1 means findings and 2 means that a tool failed.
 
-At commit, the security scanners read what you staged, not what is on disk. SQLFluff and the
-formatters read the files on disk. At push, the scanners read the commits you push. See the
-[hook reference](HOOK-REFERENCE.md) for exclusions and failure rules.
+At commit, the security scanners read what you staged, not what is on disk. ESLint, SQLFluff and the
+formatters read the files on disk. At push, the scanners read the commits that you push.
 
-**Next:** open the first pull request with this commit, merge it, then open the second one with
-the callers ([step 6](#6-configure-ci-callers)). To test the installation more thoroughly, use
-the [acceptance tests](TESTING-GUIDE-CONSUMING-REPO.md).
+Push the branch, open the pull request, and merge it.
 
-## 9. Suppressions and baselines
+## 9. Open the second pull request, with the workflow files
 
-Check `suppressions.file` in `scan-config.yaml` and use that registry path in
-creation, validation and commits. Examples here use the default `.scan-suppressions.yaml`.
+Start from the updated `main`. Set-up always writes `code-security-scan.yml`, and also `terraform-scan.yml` when you
+choose `terraform`. Keep them as two files, each with its own workflow name. If both jobs are in one
+file, the two scans can cancel each other.
 
-Fix new findings first. A **suppression** is an approved, expiring exception for an
-exact finding. A **baseline** records reviewed existing debt so new occurrences
-remain visible. Neither is a way to approve an incomplete scan. Both apply to the Terraform
-CI gate and `scripts/scan.py`; the local Git hooks do not apply them when they scan.
+1. If you had a workflow file before, run `git diff .github/workflows` to see what set-up changed. Put back your
+   `cloud-provider`, your other settings and your pins.
 
-Generate current fingerprints without hiding existing exceptions:
+   Does your file for application code have a `languages:` line? Remove it, or name `csharp`, `typescript` or both there. Use
+   `typescript` for JavaScript too. No other value works, so do not add `sql` or `terraform`.
+   GitHub then follows this line and not `scan-config.yaml`, so it does not scan a language that is missing there.
+2. In each file, replace the release tag on the `uses:` line with the full SHA from step 3. In the Terraform file, set
+   `scanning-repo-ref` to the same SHA. Set `cloud-provider` to your cloud too: set-up always writes `aws` there, also when you gave it another
+   `--cloud-provider`. Change these lines and leave the rest as it is
+   ([templates](../templates/workflows/)):
+
+   ```yaml
+   # .github/workflows/code-security-scan.yml
+       uses: agenticcodingops/auto-code-scanning/.github/workflows/code-security-scan.yml@<full-sha> # v3.1.7 x-release-please-version
+   ```
+
+   ```yaml
+   # .github/workflows/terraform-scan.yml
+       uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.7 x-release-please-version
+       with:
+         terraform-directory: "."
+         cloud-provider: "aws"          # aws | azure | gcp
+         scanning-repo-ref: "<full-sha>"
+   ```
+
+   With pre-commit, also replace the `rev:` tag of the platform with the same SHA.
+3. Change the branch names under `on:` to yours. The shipped files scan only pull requests into `main` and `develop`, and pushes to `main`.
+   With other names, no scan runs.
+4. If your repository is private and has no code scanning, add `upload-sarif: false` under
+   `with:` in both files. The scans still run, and still pass or fail.
+5. Commit the workflow files, push and open the pull request. Its checks are your first scan with these settings.
+
+### Results in code scanning
+
+The scans can send their results to GitHub code scanning, as SARIF reports (a standard file format for scan
+results). A public repository has code scanning. For a private repository, check that it is available and turned on.
+
+An upload can fail although the scan passes. In the Terraform workflow, the separate Upload SARIF
+job fails by default. If a missing upload must stop a merge, make that check required and keep
+`allow-sarif-upload-errors: false`. In the application
+workflow, a failed upload does not fail the job, so read its log. In both, a missing report can
+skip one upload, so check that all the expected categories are there.
+
+`fail-on-findings: false` relaxes only the limit on findings. An unfinished scan still fails.
+
+### Permissions
+
+Every workflow file with a `permissions:` block, and every shared workflow between yours and ours,
+needs `contents: read`, `actions: read` and `security-events: write`. Keep them also
+when uploads are off: the jobs ask for them in every case. The Terraform
+file also needs `pull-requests: write`, for the comment. No job in
+the application workflow uses that permission today, although the shipped file asks for it. In a private repository, the
+upload reads details of the workflow run, and needs `actions: read` for that. The scans need no repository secret.
+
+### Notes on the workflow files
+
+- A repository with only Terraform can keep the application file for its separate secret
+  scan. Do not turn off `run-secret-scan` to solve an upload problem.
+- Call `agenticcodingops/auto-code-scanning` directly, as above. You do not need your
+  own copy. If you do call a fork or mirror, also set `scanning-repository` in the Terraform
+  file, or the scan still downloads its settings and scripts from this repository:
+  see [Use a fork or a mirror](VERSION-PINNING.md#calling-a-fork-or-mirror).
+- The fix loop is a separate step for later: see [Let an agent propose a fix](FIX-LOOP.md).
+
+## 10. Make the checks required
+
+After the checks have passed once, an administrator makes them required:
+see [Protect your main branch](consumer-repo-setup-guide.md#branch-protection). Until then, a failed check
+does not stop a merge.
+
+Each check has the name `<job in your file> / <job name>`, for example `code-scan / Detect languages` or
+`terraform-scan / Aggregate Results`. GitHub compares these names. If
+you rename the job (`code-scan`, `terraform-scan`), change the required checks
+too.
+
+## Exceptions and old findings
+
+You do not need this for a new set-up without findings. Correct a finding first, if you can.
+[Handle a false positive](FALSE-POSITIVES.md) shows how to accept one finding.
+
+If you already have many findings, create a **baseline**. It records the findings that you have reviewed, so
+that only new ones block. A baseline does not approve an unfinished scan. Exceptions and the baseline apply to the Terraform
+scan on GitHub and to `scripts/scan.py`. The local hooks do not use them.
+
+List the present findings, without exceptions:
 
 ```bash
 python scripts/scan.py . --skip-baseline --skip-suppressions --format json
 ```
 
-This lists CRITICAL and HIGH findings from Checkov and the Trivy IaC scan only. For TFLint and
-Trivy secret findings, see
-[which findings it covers](SUPPRESSION-GOVERNANCE.md#scan-policy-and-occurrence-approval-migration).
-For the entry format, approval and expiry rules, follow
-[suppression governance](SUPPRESSION-GOVERNANCE.md#registry-format-schema-20).
-
-Create a baseline from the consumer root after reviewing all selected tools:
+This lists only the CRITICAL and HIGH findings of Checkov and of Trivy for Terraform.
+[Move your exceptions to the new format](CONSUMER-MIGRATION.md#scan-policy-and-occurrence-approval-migration)
+says how to get the others. When you have reviewed the findings of all the tools, create the baseline from the root of your
+repository:
 
 ```bash
 pwsh -NoProfile -File scripts/create-baseline.ps1 -Tool all -TerraformDir . -CloudProvider aws -Force
 ```
 
-The creator uses explicit passive Checkov policy and verified external tools and
-Python. Missing/invalid reports fail and preserve an existing baseline. Review which
-tools actually ran, the occurrence entries and the resulting diff before committing.
-`-MonorepoScope` can restrict modules; default output remains at the repository root
-when invoked from a subdirectory. A separate `-PolicyRoot` checkout must be external.
+- If a scanner runs and its report is missing or not valid, the script fails and keeps the baseline that you had. But if a scanner is not
+  installed, or `SCAN_TFLINT_CONFIG` is not set, the script only gives a warning, and writes a new baseline without the entries of that scanner.
+- Before you commit, check which tools ran, read the entries, and read the difference.
+- `-MonorepoScope` limits the scan to some modules. The result is still written to the root of the repository, also when you
+  start the script in a subfolder.
+- A separate `-PolicyRoot` checkout must be outside the repository.
 
-Pull-request policy comes from the **trusted base**: the exact base commit of the
-pull request, which has already been reviewed and merged. CI reads configuration,
-suppressions and baselines from it, never from the pull request's own changes. So an
-exception added in the PR becomes effective only after merging into that base. Unchanged Checkov inline skips can
-be honoured on the same base-approved resource or module with the same justification
-and literal module source. New, changed, ambiguous or unsupported skips remain
-findings. See [inline skip migration](CONSUMER-MIGRATION.md#trusted-base-inline-skip-migration).
+The baseline takes effect after it is merged:
+see [When an exception takes effect](SUPPRESSION-GOVERNANCE.md#when-an-exception-takes-effect).
 
-## 10. Upgrade between releases
+## If something goes wrong
 
-Follow [Upgrade to a newer release](UPGRADING.md#workflow-files-and-local-hooks). In short: read
-the [changelog](../CHANGELOG.md), move the platform clone to the new release, run setup again, put
-your own settings back, and set every pin to the same new commit. Do not edit the copied `hooks/`,
-`schemas/` and `scripts/`: they must match the release byte for byte.
-
-Installations from version 2 or early version 3 also need the
-[migration notes](CONSUMER-MIGRATION.md#version-specific-migration-notes).
-
-## 11. Troubleshooting
-
-| Symptom | Next action |
+| What you see | What to do |
 |---|---|
-| Bash version diagnostic | Install Bash 4.4+ and put it before the system Bash/WSL launcher on PATH |
-| Python snapshot error | Use external Python 3.11+; check `python -E -P -c "import yaml, jsonschema"` |
-| Tool rejected inside checkout | Move the executable/environment outside both consumer and snapshot; do not use the tool-error override |
-| TFLint setup failure | Restore external `SCAN_TFLINT_CONFIG` and `SCAN_TFLINT_PLUGIN_DIR`; review plugin download diagnostics |
-| Checkov policy rejected | Use the passive key allowlist in [the hook reference](HOOK-REFERENCE.md); executable extensions and module downloads are rejected |
-| Push says policy missing | Track `.scanning/configs/.checkov.yaml` in the pushed commit; a worktree-only file is insufficient |
-| Formatter fails in Terraform-only Lefthook setup | Provision external Prettier: the manifest also formats JSON and Markdown |
-| SARIF permission error | Grant `actions: read` through every caller ceiling; if private code scanning is unavailable set `upload-sarif: false` |
-| Commit fails without a finding | Read snapshot/report/tool diagnostics; incomplete security scans block by default |
-| Setup rerun changed callers | Review generated files and restore your full SHA pins after setup |
-| Commit works in one terminal but fails in a new terminal, IDE or GUI client | Make `PATH` and `SCAN_*` permanent and restart the program: [keep the settings](#keep-the-settings-for-new-terminals-ides-and-git-clients) |
+| A message about the Bash version | Install Bash 4.4 or later, and put it on `PATH` before the system Bash or the WSL launcher |
+| A Python error about the snapshot | Use a Python 3.11 or later from outside the repository. Check it with `python -E -P -c "import yaml, jsonschema"` |
+| A tool inside the repository is refused | Move the program or the environment out of the repository. Do not use `SCAN_ALLOW_TOOL_ERRORS` |
+| TFLint cannot start | Set `SCAN_TFLINT_CONFIG` and `SCAN_TFLINT_PLUGIN_DIR` again, and read the messages about the plug-in download |
+| The Checkov settings are refused | Use only the [allowed settings](HOOK-REFERENCE.md). Extensions that run code and module downloads are refused |
+| A push says that the policy is missing | Commit `.scanning/configs/.checkov.yaml`. A file that is only on disk is not enough |
+| A formatter fails in a Terraform-only repository with Lefthook | Install Prettier, as in step 4 |
+| An upload fails because of a permission | Add `actions: read` to every workflow file on the way. If a private repository has no code scanning, set `upload-sarif: false` |
+| A commit fails without a finding | Read the messages about the tool or the report. An unfinished security scan blocks |
+| Set-up changed your workflow files again | Put back your settings and your full SHA |
+| A commit works in one terminal and fails in another program | [Keep the settings](#keep-the-settings-for-new-terminals-ides-and-git-clients), and start the program again |
 
-More cases: [TROUBLESHOOTING.md](TROUBLESHOOTING.md). Local errors never justify
-assuming the scan was clean; CI scanner/report health remains mandatory.
+[Fix a scanning problem](TROUBLESHOOTING.md) has more cases. A local error never means that the code is clean.
+
+## Next step
+
+[Test your set-up](TESTING-GUIDE-CONSUMING-REPO.md).

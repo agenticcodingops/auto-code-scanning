@@ -1,38 +1,28 @@
-# Performance Optimization Guide
+# Make slow checks faster
 
-Slow hooks get skipped. This guide shows how to measure hook times and keep local
-scanning fast without weakening what CI enforces.
+This page is for you if the checks on your computer take too long. You measure each hook, find the cause, change one thing and
+measure again. The scan on GitHub does not change.
 
-## Performance Targets
+You need PowerShell 7, pre-commit, Python, Git and the scanners on your `PATH`, and [your copy of the platform](SETUP-GUIDE.md#3-get-the-release-and-the-scanners).
 
-These are the platform's own targets. `scripts/profile-hook-performance.ps1` checks the
-first three. The `performance-check.yml` workflow applies the same three limits to scanner
-commands that it runs directly on this repository's test fixtures. It does not run the hooks,
-and it leaves some out, such as `gitleaks`. Nothing measures the full-scan target.
+## How long the checks should take
+<a id="performance-targets"></a>
 
-| Metric | Target | Rationale |
+These are our own targets. Nothing stops a hook that takes longer.
+
+| What | Target | Why |
 |--------|--------|-----------|
-| Individual hook, at commit or push | < 5 seconds | Keeps each commit responsive |
-| Total pre-commit | < 10 seconds | Total time for all pre-commit stage hooks |
-| Total pre-push | < 60 seconds | Acceptable for a less frequent operation |
-| Full scan (--all-files) | < 3 minutes | For periodic complete scans |
+| One hook, at commit or push | Under 5 seconds | A commit stays quick |
+| All commit hooks together | Under 10 seconds | You commit often |
+| All push hooks together | Under 60 seconds | You push less often |
+| A full scan of all files | Under 3 minutes | You do this only now and then |
 
-## Profiling Hook Performance
+`scripts/profile-hook-performance.ps1` checks the first three. The workflow `performance-check.yml` uses the same three limits in the platform's own repository, for scanner commands on test files. It does not run the hooks, and leaves some out,
+such as `gitleaks`. Nothing measures the last target.
 
-Before optimizing, measure. Run the profiler (PowerShell 7) from the root of the
-repository you want to measure. Setup does not copy the profiler into your repository:
-run it from your platform clone. `$Platform` is the clone's path from
-[Getting started](SETUP-GUIDE.md#4-obtain-and-pin-the-release). The profiler
-runs each pre-commit hook through
-`pre-commit run <hook-id> --all-files --hook-stage pre-commit`. It runs each pre-push
-hook through the platform's push runner as a push of `HEAD` to a new branch, so those
-hooks scan the Terraform files present in `HEAD` that such a push selects, and need
-at least one commit. It needs pre-commit, Python, Git and the scanners on PATH. The unused `-FixtureDir` parameter has been removed; passing it now fails
-parameter validation. To profile fixtures, prepare a separate consumer repository
-containing those fixtures and the runner configuration, then run the profiler there.
-The profiler never stages files or prepares fixtures in your repository. The secret
-hooks and `trivy-iac-critical` scan the existing staged index, so prepare that index
-yourself in the separate repository if you want meaningful timings for them.
+## 1. Measure your hooks
+
+Set-up does not copy the measuring script into your repository. Run it from your copy of the platform, in the root of the repository that you want to measure. `$Platform` is the folder of that copy:
 
 ```powershell
 # Profile the security hooks (3 iterations each)
@@ -42,53 +32,92 @@ yourself in the separate repository if you want meaningful timings for them.
 & "$Platform/scripts/profile-hook-performance.ps1" -Iterations 5 -ShowVerbose
 ```
 
-It profiles these hooks: `trivy-iac-critical`, `trivy-secrets`,
-`validate-suppressions` and `gitleaks` at pre-commit, and `trivy-iac-full`,
-`checkov`, `checkov-strict` and `tflint` at pre-push. It prints the average time per
-successful hook, marks each `[OK]` or `[SLOW]` against the 5-second target, and adds
-recommendations. A hook with any unsuccessful iteration is `[FAILED]` and appears
-in the separate failed-hook count. Its aggregate timings are null and it is excluded
-from timing totals, slowest-hook selection and optimization recommendations. Stage
-totals containing failed hooks are successful-hook subtotals marked `[INCOMPLETE]`,
-and cannot meet the stage target. A nonzero exit, including scanner findings, counts
-as a failure for profiling; review it before comparing performance.
+It measures `trivy-iac-critical`, `trivy-secrets`, `validate-suppressions` and `gitleaks` at commit, and `trivy-iac-full`, `checkov`, `checkov-strict` and `tflint` at push. You see the average time of each hook, `[OK]` or `[SLOW]` for the target of
+5 seconds, and suggestions:
 
-JSON retains every iteration's elapsed seconds in `iterations`, with parallel
-`exit_codes` and `errors` arrays. A missing or unlaunchable runner has a null exit
-code and an error message. Hook `status` and `succeeded`, summary `hooks_failed`
-and stage `pre_commit_complete` / `pre_push_complete` distinguish failure from
-slowness. `repository_directory` replaces the misleading `fixture_directory` field.
+- `MIGRATE:` a commit hook needs more than 10 seconds on average, and should run at push.
+- `OPTIMIZE:` a hook needs more than 5 seconds.
+- `TOTAL TIME:` all commit hooks, or all push hooks, need too long together.
 
-- `MIGRATE:` a pre-commit hook averaging over 10 seconds should move to pre-push.
-- `OPTIMIZE:` a hook over the 5-second target needs attention.
-- `TOTAL TIME:` a stage exceeds its total target.
+Know these limits before you trust the numbers:
 
-Results are written to `.scan-results/performance/performance-YYYY-MM-DD.json` and
-`performance-latest.json`, so you can compare runs.
+- A commit hook runs with `pre-commit run <hook-id> --all-files --hook-stage pre-commit`. The secret hooks and `trivy-iac-critical` still read only what is staged, and the script never stages a file. For useful times, first stage typical files in a separate
+  test repository.
+- The script does not run Lefthook. If your repository has no `.pre-commit-config.yaml`, each commit hook is `[FAILED]`: time a real commit instead.
+- A push hook runs as if you push `HEAD` to a new branch. It scans the Terraform files in `HEAD` that such a push selects, so you need at least one commit. If the push selects no Terraform
+  file, the hook passes without a scan, and its short time proves nothing.
+- A hook that does not succeed is `[FAILED]`. A finding counts as a failure too. Such a hook has no average, is not in the totals and gets no suggestion. The total is then `[INCOMPLETE]`, and cannot meet the target. Look at the failure first.
+- The old option `-FixtureDir` is gone, and stops the script with an error.
 
-## Optimization Strategies
+The results are in `.scan-results/performance/performance-YYYY-MM-DD.json` and `performance-latest.json`. `iterations` lists the seconds of every run, `exit_codes` and `errors` belong to the same runs, and
+`repository_directory` names the measured repository, in place of the old `fixture_directory`. A runner that is missing or does not start has no exit code, but a message. `status`, `succeeded`, `hooks_failed`, `pre_commit_complete` and
+`pre_push_complete` tell you whether a hook failed or was only slow.
 
-### 1. Stage Migration
+## 2. Find the cause
 
-Run fast checks at commit time and slow, thorough checks at push time. The hooks
-shipped by this repository already have default stages
-(see [HOOK-REFERENCE](HOOK-REFERENCE.md)):
+A slow hook usually has one of these causes:
 
-| Hook | Default stage | Notes |
+- It downloads something: a database, a set of rules or a Terraform module.
+- It has no cache, for example directly after you emptied it.
+- It reads large files, such as generated code.
+- It runs at commit, although it checks a lot. Such a hook belongs at push.
+
+Time one command to see where the seconds go. With `TRIVY_DEBUG`, Trivy also shows its cache and its downloads:
+
+```powershell
+# Time one command
+Measure-Command { trivy config . --severity CRITICAL }
+
+# See Trivy's cache and download activity
+$env:TRIVY_DEBUG = "true"
+trivy config .
+```
+
+## 3. Change one thing
+
+### Keep the caches
+
+Trivy keeps its database and its rules in a folder. Give it a fixed place, so that each run finds it. In PowerShell, add this to your profile:
+
+```powershell
+# PowerShell (add to your profile)
+$env:TRIVY_CACHE_DIR = "$HOME/.trivy-cache"
+```
+
+In Bash:
+
+```bash
+# Bash
+export TRIVY_CACHE_DIR="$HOME/.trivy-cache"
+```
+
+TFLint keeps its plug-ins in the folder that you named in `SCAN_TFLINT_PLUGIN_DIR`. Leave that folder in place, and `tflint` does not download them again.
+
+pre-commit keeps its hooks by itself. Empty that cache only if hooks behave strangely. The next run is then slow:
+
+```bash
+pre-commit clean
+pre-commit install
+```
+
+### Run a slow hook at push
+
+Quick checks belong at commit, and slow ones at push. The hooks start with these settings:
+
+| Hook | Runs at | What it does |
 |------|---------------|-------|
-| `trivy-secrets` | pre-commit | Secret scan of staged content |
-| `gitleaks` | pre-commit | Second secret scanner |
-| `trivy-iac-critical` | pre-commit | Quick CRITICAL-only IaC scan |
-| `validate-suppressions` | pre-commit | Validates the exception registry |
-| `trivy-iac-full` | pre-push | Full-severity IaC scan |
-| `checkov` / `checkov-strict` | pre-push | Policy scan |
-| `tflint` | pre-push | Terraform linting |
-| `snyk-iac` | pre-push | Optional |
+| `trivy-secrets` | Commit | Looks for secrets in staged files |
+| `gitleaks` | Commit | Looks for secrets a second time |
+| `trivy-iac-critical` | Commit | Quick Terraform scan, only CRITICAL |
+| `validate-suppressions` | Commit | Checks the exceptions file |
+| `trivy-iac-full` | Push | Terraform scan with every severity |
+| `checkov`, `checkov-strict` | Push | Scan against policies |
+| `tflint` | Push | Checks Terraform for mistakes |
+| `snyk-iac` | Push | Optional |
 
-The tier templates also use hooks from other repositories, such as `terraform_fmt` and
-`terraform_validate` from pre-commit-terraform, at pre-commit.
+The files for pre-commit also use hooks from other repositories at commit, such as `terraform_fmt` and `terraform_validate`.
 
-With **pre-commit**, override a hook's stage in your `.pre-commit-config.yaml`:
+With pre-commit, change `stages` in your `.pre-commit-config.yaml`:
 
 ```yaml
   - repo: https://github.com/agenticcodingops/auto-code-scanning
@@ -102,90 +131,25 @@ With **pre-commit**, override a hook's stage in your `.pre-commit-config.yaml`:
         stages: [pre-push]
 ```
 
-With **Lefthook** (the default runner), pre-commit commands sit under `pre-commit:`
-in `lefthook.yml`, and push-time scanners are listed in the `--hooks` argument of the
-`scan-push-objects` command under `pre-push:`. Move a check by editing those lists.
-Lefthook already runs pre-commit commands in parallel (`parallel: true`).
+With Lefthook, the commit checks are under `pre-commit:` in `lefthook.yml`. The push checks are the list in `--hooks` of the command `scan-push-objects`, under `pre-push:`. You can add only these names to that list: `trivy-iac-full`, `checkov`, `checkov-strict`, `tflint`, `snyk-iac` and `dotnet-build`.
 
-Do not move `gitleaks` or `trivy-secrets` to pre-push. Both scan the staged index; after
-a normal commit nothing is staged, so at push time they pass without scanning the
-pushed commits. Keep secret scanning at commit time; CI scans the pull request again.
+Do not move another check to push, also not `trivy-iac-critical`: it does not read the commits that you push. For all severities of Terraform at push, use `trivy-iac-full`.
 
-### 2. Caching
+The same is true for `gitleaks` and `trivy-secrets`. Both read what is staged, and after a commit nothing is staged. They would pass without reading the commits that you push.
 
-Enable caching for tools that support it.
+### Scan fewer files
 
-#### Trivy
-
-Trivy keeps its database and checks in a cache directory. Set a stable location so
-it is reused between runs:
-
-```powershell
-# PowerShell (add to your profile)
-$env:TRIVY_CACHE_DIR = "$HOME/.trivy-cache"
-```
-
-```bash
-# Bash
-export TRIVY_CACHE_DIR="$HOME/.trivy-cache"
-```
-
-The first run after clearing the cache downloads data and is slower.
-
-#### pre-commit
-
-pre-commit caches hook installations automatically. Clear the cache if hooks behave
-unexpectedly:
-
-```bash
-pre-commit clean
-pre-commit install
-```
-
-#### TFLint plugins
-
-```bash
-# Initialize plugins once; they are cached under ~/.tflint.d/plugins/
-tflint --init
-```
-
-### 3. Parallel Execution
-
-Lefthook runs pre-commit commands in parallel by default. pre-commit runs hooks one
-after another. If you want to run several scanners concurrently in an ad hoc script,
-PowerShell 7 can do it. This is an example to adapt; the repository does not ship such
-a script:
-
-```powershell
-# Example only: your own script, for example parallel-scan.ps1
-$jobs = @(
-    { trivy config . --severity CRITICAL,HIGH },
-    { tflint --config=.tflint.hcl }
-)
-
-$jobs | ForEach-Object -Parallel { & $_ } -ThrottleLimit 3
-```
-
-### 4. Scope Limiting
-
-#### Scan only what changed
-
-Commit hooks already scan staged content, and push hooks scan only the files changed by
-each pushed ref. For a manual run on specific files with pre-commit, stage them first:
+The commit hooks already read only staged files, and the push hooks only the files that the push changes. To run the hooks on one file with pre-commit, stage it first:
 
 ```bash
 git add terraform/modules/s3/main.tf
 pre-commit run --files terraform/modules/s3/main.tf
 ```
 
-`--files` only decides which hooks start. This repository's commit scanners, including
-`trivy-iac-critical`, `gitleaks` and `trivy-secrets`, scan what is staged, and pass
-without scanning when nothing relevant is staged. `sqlfluff` differs: it picks the staged SQL
-files but reads them from the working tree.
+`--files` only decides which hooks start. `trivy-iac-critical`, `gitleaks` and `trivy-secrets` read what is staged, and pass without a scan if nothing for them is staged. `sqlfluff` is different: it takes the names of the staged SQL files, but reads them
+from your disk.
 
-#### Skip directories
-
-Exclude generated or example code from pre-commit:
+You can also leave out generated code or examples in pre-commit:
 
 ```yaml
 # .pre-commit-config.yaml
@@ -197,64 +161,38 @@ exclude: |
   )$
 ```
 
-Excluded paths are still scanned in CI unless CI is configured to skip them.
+This list only decides if a hook starts. If you stage one of these files together with another Terraform file, `trivy-iac-critical` starts and can
+scan both. See [Change the hooks in pre-commit](HOOK-REFERENCE.md#change-the-hooks-in-pre-commit).
 
-`gitleaks` does not apply these exclusions: it scans the whole staged index. When any
-non-excluded file is staged, staged content under an excluded path is scanned too, and
-a secret there can block the commit.
+The scan on GitHub still reads these files, unless you change its settings too. `gitleaks` does not use this list: it reads everything that is staged. So a secret in a file that you left out can still block the commit when any other
+file is staged.
 
-### 5. Skip Slow Hooks When Needed
+### Run several scanners at once
 
-For an urgent commit (use sparingly):
+Lefthook already runs the commit checks at the same time. pre-commit runs them one after another. For a script of your own, PowerShell 7 can start several scanners together. This is an example to change, not a file that we ship:
 
-```bash
-# pre-commit: skip specific hooks
-SKIP=checkov,trivy-iac-full git commit -m "message"
+```powershell
+# Example only: your own script, for example parallel-scan.ps1
+$jobs = @(
+    { trivy config . --severity CRITICAL,HIGH },
+    { tflint --config=.tflint.hcl }
+)
 
-# Lefthook: skip all local hooks for one command
-LEFTHOOK=0 git commit -m "message"
-
-# Skip all hooks (not recommended)
-git commit --no-verify -m "urgent: message"
+$jobs | ForEach-Object -Parallel { & $_ } -ThrottleLimit 3
 ```
 
-Skipping a local hook never skips CI: the pull request is still scanned. See
-[LOCAL-HOOKS-TOGGLE](LOCAL-HOOKS-TOGGLE.md) for the supported switches.
+## 4. Measure again
 
-## Measuring Improvement
-
-After a change, profile again and compare with the earlier result in
-`.scan-results/performance/`:
+Run the script again, and compare the result with the earlier file in `.scan-results/performance/`:
 
 ```powershell
 & "$Platform/scripts/profile-hook-performance.ps1"
 ```
 
-You are done when every pre-commit hook is under 5 seconds, the pre-commit total is
-under 10 seconds and the pre-push total is under 60 seconds.
+You are done when every commit hook needs less than 5 seconds, all commit hooks less than 10 and all push hooks less than 60.
 
-## Troubleshooting Slow Hooks
+If a slow check stops urgent work before you have fixed it, see [If you must skip a check](DEVELOPER-WORKFLOW.md#if-you-must-skip-a-check). The pull request is still scanned.
 
-### Common Causes
+## Next step
 
-1. **Network calls**: database updates, external module downloads
-2. **Large file scans**: generated files, binaries
-3. **Deep analysis**: recursive scanning, cross-file analysis
-4. **Missing cache**: cold start after a cache clear
-
-### Diagnostics
-
-```powershell
-# Time one command
-Measure-Command { trivy config . --severity CRITICAL }
-
-# See Trivy's cache and download activity
-$env:TRIVY_DEBUG = "true"
-trivy config .
-```
-
-## Related Documentation
-
-- [HOOK-REFERENCE.md](./HOOK-REFERENCE.md): hook IDs, stages and configuration
-- [ADOPTION-PLAYBOOK.md](./ADOPTION-PLAYBOOK.md#collecting-metrics): adoption metrics
-- [SETUP-GUIDE.md](./SETUP-GUIDE.md): initial setup
+[Work with the checks every day](DEVELOPER-WORKFLOW.md).

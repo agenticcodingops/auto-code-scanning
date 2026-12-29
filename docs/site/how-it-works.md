@@ -1,23 +1,24 @@
 # How it works
 
-1. **Person decides:** choose the repository languages, cloud provider, tier and either Lefthook or pre-commit ([tier and runner](../SETUP-GUIDE.md#2-choose-a-tier-and-runner), [languages and cloud provider](../SETUP-GUIDE.md#3-choose-languages-and-repository-visibility)).
-2. The setup program renders `scan-config.yaml`, copies the selected runner configuration, vendors hooks, schemas and scripts, copies caller workflows, and runs verification when `pwsh` is installed ([quick start](../QUICK-START-5MIN.md#4-run-setup-once)).
-3. **Person approves:** adopt policy and local files first, then merge the caller workflows in a second pull request because CI reads policy from the base branch ([Terraform example](../../examples/terraform-repo/README.md#two-pull-requests-config-first-callers-second)).
-4. Lefthook or pre-commit calls `hooks/dispatcher.sh`; the dispatcher reads `local_hooks_enabled`, selects the operating-system implementation and runs staged-file checks at commit or exact pushed-commit checks at push ([README](../../README.md#local-hooks)).
-5. Claude Code `PostToolUse` hooks scan an edited file, while the `Stop` hook performs a final scan before the agent says it is done ([fix loop](../FIX-LOOP.md#2-in-session-loop-the-friction-free-core)).
-6. Thin caller workflows invoke the pinned `reusable-scan.yml` for Terraform and `code-security-scan.yml` for application code and secrets ([reusable workflows](../REUSABLE-WORKFLOWS.md)).
+1. **Person decides:** choose the repository languages, cloud provider, tier and either Lefthook or pre-commit ([tier and runner](../SETUP-GUIDE.md#1-choose-a-tier-a-runner-and-your-languages), [languages and cloud provider](../SETUP-GUIDE.md#languages)).
+2. The setup program renders `scan-config.yaml`, copies the selected runner configuration, vendors hooks, schemas and scripts, copies caller workflows, and runs verification when `pwsh` is installed ([Scan on your own computer](../QUICK-START-5MIN.md#4-commit-your-work-then-run-set-up)).
+3. **Person approves:** adopt policy and local files first, then merge the caller workflows in a second pull request because CI reads policy from the base branch ([Terraform example](../../examples/terraform-repo/README.md#add-the-files-in-two-pull-requests)).
+4. Lefthook or pre-commit calls `hooks/dispatcher.sh`; the dispatcher reads `local_hooks_enabled`, selects the operating-system implementation and runs staged-file checks at commit or exact pushed-commit checks at push ([How it fits together](../ARCHITECTURE.md#on-your-computer), [README](../../README.md#when-the-checks-run)).
+5. Claude Code `PostToolUse` hooks scan an edited file, while the `Stop` hook performs a final scan before the agent says it is done ([Check edits in Claude Code](../../templates/claude/README.md#how-it-works)).
+6. Thin caller workflows invoke the pinned `reusable-scan.yml` for Terraform and `code-security-scan.yml` for application code and secrets ([Workflow inputs and outputs](../REUSABLE-WORKFLOWS.md)).
 7. The Terraform workflow runs setup, Trivy, Checkov, TFLint and optional Snyk jobs, then aggregates results, uploads SARIF, comments on the pull request and records metrics ([workflow](../../.github/workflows/reusable-scan.yml)).
 8. The application workflow detects enabled languages from trusted base policy, runs Semgrep by language and runs a Trivy secret scan ([workflow](../../.github/workflows/code-security-scan.yml)).
-9. **Person decides:** review findings, approve any suppression through the registry, and make the named CI checks required in branch protection ([suppression governance](../SUPPRESSION-GOVERNANCE.md), [consumer operations](../consumer-repo-setup-guide.md#branch-protection)).
-10. **Person decides and approves:** enable the optional fix loop in base-branch policy, define allowed and gated paths and a build command, configure its credentials, add the `ai-autofix` label, and provide a trusted review ([fix-loop checklist](../FIX-LOOP.md#4-enable-it-checklist)).
+9. **Person decides:** review findings, approve any suppression through the registry, and make the named CI checks required in branch protection ([Approve an exception](../SUPPRESSION-GOVERNANCE.md), [Look after the set-up](../consumer-repo-setup-guide.md#branch-protection)).
+10. **Person decides and approves:** enable the optional fix loop in base-branch policy, define allowed and gated paths and a build command, configure its credentials, add the `ai-autofix` label, and provide a trusted review ([fix-loop steps](../FIX-LOOP.md)).
 11. The fix loop reads trusted base configuration, lets a read-only analysis job produce a patch, scans the patch, verifies it without secrets, and lets a separate job gate, scan and push the vetted tree ([fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
 12. **Person decides:** if `fix_loop.enabled` is `true` and a gate, cap, scan or build fails, the workflow applies the human-review label (`needs-human-review` by default, set by `fix_loop.human_review_label`) and a person resolves the pull request ([fix-loop operations](../FIX-LOOP.md#5-operating-the-loop)).
 
 ## Diagrams in SDLC order
 
-The diagrams below follow the lifecycle stages covered by this repository, **Build** then **Test**, for the two platform layers ([README](../../README.md#what-it-enforces), [fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
+The diagrams below follow the lifecycle stages covered by this repository, **Build** then **Test**, first for the checks and then for the fix loop ([README](../../README.md#when-the-checks-run), [fix loop](../FIX-LOOP.md#3-ci-loop--the-split-job-workflow)).
 
-### Layer A: Scanning on every edit, commit, push, and pull request
+### The checks on every edit, commit, push, and pull request
+<a id="layer-a-scanning-on-every-edit-commit-push-and-pull-request"></a>
 
 ```mermaid
 flowchart LR
@@ -41,7 +42,8 @@ flowchart LR
     cfg -.-> test
 ```
 
-### Layer B: Opt-in AI fix loop
+### The fix loop, opt-in
+<a id="layer-b-opt-in-ai-fix-loop"></a>
 
 ```mermaid
 flowchart LR

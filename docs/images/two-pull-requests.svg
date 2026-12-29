@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="424" viewBox="0 0 640 424" role="img" aria-labelledby="t d">
+  <title id="t">Two pull requests, settings first</title>
+  <desc id="d">Pull request 1 adds the settings: scan-config.yaml, .scanning/configs, hooks, schemas and scripts. Merge it into main. Pull request 2 adds the workflow files in .github/workflows. Its scan reads the settings from main, so they must be there first.</desc>
+  <style>
+    :root { --page: #ffffff; --box: #f6f6f8; --edge: #85858a; --text: #202020; --quiet: #5c5c5c; --good: #116a5e; --stop: #ad0707; }
+    @media (prefers-color-scheme: dark) {
+      :root { --page: #1f1f1f; --box: #262626; --edge: #6e6e6e; --text: #e6e6e6; --quiet: #b4b4b4; --good: #2bc2a9; --stop: #f0787c; }
+    }
+    text { font: 20px "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text); }
+    .head { font-weight: 600; font-size: 21px; }
+    .quiet { fill: var(--quiet); }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 20px; }
+    .box { fill: var(--box); stroke: var(--edge); stroke-width: 1.5; }
+    .good { stroke: var(--good); stroke-width: 2.5; }
+    .stop { stroke: var(--stop); stroke-width: 2.5; }
+    .arrow { fill: none; stroke: var(--quiet); stroke-width: 2; }
+  </style>
+  <rect width="640" height="424" fill="var(--page)"/>
+  <rect class="box" x="110" y="10" width="420" height="128" rx="4"/>
+  <text class="head" x="126" y="39">Pull request 1: the settings</text>
+  <text class="mono" x="126" y="67">scan-config.yaml</text>
+  <text class="mono" x="126" y="95">.scanning/configs/</text>
+  <text class="mono" x="126" y="123">hooks/ schemas/ scripts/</text>
+  <path class="arrow" d="M320 140V188m-7-8l7 8 7-8"/>
+  <text class="quiet" x="334" y="171">merge first</text>
+  <rect class="box good" x="110" y="190" width="420" height="72" rx="4"/>
+  <text class="head" x="126" y="219">main</text>
+  <text x="126" y="247">The branch now holds the settings</text>
+  <path class="arrow" d="M320 264V312m-7-8l7 8 7-8"/>
+  <text class="quiet" x="334" y="295">reads its settings from main</text>
+  <rect class="box" x="110" y="314" width="420" height="100" rx="4"/>
+  <text class="head" x="126" y="343">Pull request 2: the workflow files</text>
+  <text class="mono" x="126" y="371">.github/workflows/</text>
+  <text x="126" y="399">The first scan runs here</text>
+</svg>

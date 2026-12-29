@@ -1,56 +1,58 @@
 # Example: application repository
 
-The files in this folder show what a C# and TypeScript application repository adds to
-adopt the auto-code-scanning release named on the callers' `uses:` lines, with the
-**starter** tier and the
-**Lefthook** runner. They are reference copies to compare against, not a project to
-run. Follow the [Quickstart](../../docs/QUICK-START-5MIN.md) or
-[Getting started](../../docs/SETUP-GUIDE.md) to install; setup writes these files for you.
+These are the files that a repository with C# and TypeScript adds, with the starter tier and the Lefthook
+runner. Compare them with your own files. This is not a project to run.
 
-## Files
+Set-up writes these files for you. To install the checks, follow
+[Scan on your own computer](../../docs/QUICK-START-5MIN.md). If you want only the pull request check, you need one file:
+see [Add one file](../../README.md#start-here-add-one-file).
 
-| File | What it is | Where it comes from |
+## The files
+
+| File | What it does | Where it comes from |
 |---|---|---|
-| `scan-config.yaml` | Project settings. Here `languages.csharp` and `languages.typescript` are enabled, which tells the CI app-code scan to run Semgrep for both. Set `languages.csharp.build.solution` (relative to `working_dir`) if you use the .NET hooks. | Written by `scripts/render-scan-config.py --tier starter --languages csharp,typescript`, which setup runs. Generated with this repository's renderer, not edited by hand. |
-| `.github/workflows/code-security-scan.yml` | Caller of the app-code scan (`code-security-scan.yml`): Semgrep per enabled language and a Trivy secret scan, each with its own SARIF category. | Copy of `templates/workflows/code-security-scan.yml` at that release, with a header comment on pinning the SHA. |
-| `.gitignore` | Keeps run-time reports out of Git while keeping the scanner policy under `.scanning/configs/`. | The lines [Getting started step 5](../../docs/SETUP-GUIDE.md#5-install-local-hooks) asks you to merge in. Setup does not edit `.gitignore` itself. |
-| `.gitattributes` | Keeps the vendored shell, Python, JSON and YAML files at LF line endings, which the hooks need on Windows. | Same as above. |
+| `scan-config.yaml` | Your settings. `languages.csharp` and `languages.typescript` are on, so GitHub runs Semgrep for both. If you use the .NET hooks, set `languages.csharp.build.solution`, relative to `working_dir` | Set-up writes it, with `scripts/render-scan-config.py --tier starter --languages csharp,typescript` |
+| `.github/workflows/code-security-scan.yml` | Runs Semgrep for each language and a Trivy secret scan, each with its own category in code scanning | A copy of `templates/workflows/code-security-scan.yml` |
+| `.gitignore` | Leaves the reports out of Git, and keeps the scanner settings in `.scanning/configs/` | You add these lines: see [Complete set-up, step 6](../../docs/SETUP-GUIDE.md#6-track-the-policy-files) |
+| `.gitattributes` | Keeps LF line endings in the copied files. The hooks need them, above all on Windows | You add these lines, in the same step |
 
-Setup also writes files that are not copied here, because they are large and must
-match the release byte for byte: `lefthook.yml`, `hooks/`, `schemas/`, the shared
-scripts under `scripts/`, the default (AWS) policy under `.scanning/configs/`, and the
-editor bundle under `.claude/`. Commit them too.
+Set-up also writes files that are not shown here, because they are large and must be exactly those of the
+release: `lefthook.yml`, `hooks/`, `schemas/`, the shared
+files in `scripts/`, the default settings (AWS) in `.scanning/configs/`, and the Claude Code hooks in `.claude/`. Commit them too.
 
-Locally, Lefthook runs Semgrep, `dotnet format`, ESLint and Prettier on matching
-staged files, so install those tools outside the repository and set
+## What you need on your computer
+
+Lefthook runs Semgrep, `dotnet format`, ESLint and Prettier on the matching
+staged files. Install these tools outside the repository, and set
 `SCAN_ESLINT_BIN`, `SCAN_ESLINT_CONFIG`, `SCAN_PRETTIER_BIN` and
-`SCAN_PRETTIER_CONFIG`. The setup verifier skips the Terraform tools for this repository
-while it has no Terraform files; see [Prerequisites](../../docs/PREREQUISITES.md).
+`SCAN_PRETTIER_CONFIG`. The set-up check skips the Terraform tools
+while the repository has no Terraform files. [Tools to install first](../../docs/PREREQUISITES.md) has the list.
 
-Before you commit the caller:
+## What you change
 
-- Replace the release tag on the `uses:` line with the full commit SHA it points to,
-  keeping the tag as a comment. Resolve the SHA as in [version pinning](../../docs/VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to).
-- Adapt the branch names in the `on:` triggers.
+- Replace the release tag on the `uses:` line with the full
+  commit SHA that it points to, and keep the tag as a comment. See
+  [Choose and pin a version](../../docs/VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to).
+- Set the names of your branches under `on:`.
 - For a private repository without code scanning, add `upload-sarif: false` under
   `with:`.
 
-## Two pull requests: config first, callers second
+## Add the files in two pull requests
 
-The app-code scan decides which languages to scan by reading `scan-config.yaml` from
-the pull request's **base** commit, not from the pull request itself. On the first
-adoption pull request the base has no config, so language detection fails and the
-secret scan, which depends on it, cannot run. So adopt in two steps:
+The scan reads `scan-config.yaml` from the branch that you merge into, not from the pull request. So the settings must be merged
+first. Without them, the scan cannot find out the languages, and the secret scan cannot run.
 
-1. **Policy pull request.** Add `scan-config.yaml`, `.scanning/configs/`, the runner
-   file, `hooks/`, `schemas/`, `scripts/`, `.gitignore` and `.gitattributes`, **without**
-   the files under `.github/workflows/`. Validate and scan it locally (a commit through
-   the hooks is enough), get it reviewed, and merge it.
-2. **Caller pull request.** Rebase on the merged base and add the caller workflow. Its
-   checks are your first CI scan: `code-scan / Detect languages`,
-   `code-scan / Semgrep (csharp)`, `code-scan / Semgrep (typescript)` and
-   `code-scan / Secret scan`. After they pass once, require all of them in branch
-   protection: see [consumer operations](../../docs/consumer-repo-setup-guide.md#branch-protection).
+<p align="center">
+  <img src="../../docs/images/two-pull-requests.svg" width="520" alt="Two pull requests, settings first. Pull request 1 adds the settings: scan-config.yaml, .scanning/configs, hooks, schemas and scripts. Merge it into main. Pull request 2 adds the workflow files in .github/workflows. Its scan reads the settings from main.">
+</p>
 
-A language enabled in the same pull request that adds its code is not scanned until
-the config change reaches the base.
+The second pull request shows these checks: `code-scan / Detect languages`,
+`code-scan / Semgrep (csharp)`, `code-scan / Semgrep (typescript)` and
+`code-scan / Secret scan`. After they have passed once, [make all of them required](../../docs/consumer-repo-setup-guide.md#branch-protection).
+
+If one pull request turns a language on and also adds code in it, that code is not scanned until
+the settings are merged.
+
+## Next step
+
+[Scan on your own computer](../../docs/QUICK-START-5MIN.md) installs these files.

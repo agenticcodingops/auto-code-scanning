@@ -1,13 +1,13 @@
-# Use only the pull request check
+# Make the check required
 
-This guide continues after the README's first step, [add one file](../README.md#start-here-add-one-file).
+This guide continues after [Add one file](../README.md#start-here-add-one-file).
 It takes you from the first result to a check that must pass before a merge. You install
-nothing on your computer, and you do not need the setup program, `scan-config.yaml` or the local
-hooks.
+no scanner on your computer, and you do not need the set-up program, `scan-config.yaml` or the local
+checks.
 
-**Before you start:** the workflow file is in an open pull request, and GitHub Actions is allowed
+Before you start, you need the workflow file in an open pull request, and GitHub Actions must be allowed
 to run in your repository. For the commands, use Bash and the
-[GitHub CLI](https://cli.github.com/) (`gh`), signed in. The website shows the same information.
+[GitHub CLI](https://cli.github.com/) (`gh`), signed in. The GitHub website shows the same information.
 
 | Step | Result |
 |---|---|
@@ -15,6 +15,13 @@ to run in your repository. For the commands, use Bash and the
 | [2. Deal with each finding](#2-deal-with-each-finding) | The check passes |
 | [3. Pin the exact commit](#3-pin-the-exact-commit) | The scan cannot change without a pull request |
 | [4. Merge, then require the check](#4-merge-then-require-the-check) | A failed check stops a merge |
+
+<p align="center">
+  <img src="images/first-scan-to-required-check.svg" width="520" alt="From the first scan to a required check. You open a pull request that adds the workflow file. The scan runs. If it reports a critical or high finding, fix it or record an exception, and the scan runs again. If it reports none, the check is green. Then you pin the exact commit, merge the pull request, and an administrator makes the check required. From then on, a failed check stops a merge.">
+</p>
+
+The question in the picture is the rule for Terraform findings and for secrets. In C#, TypeScript
+and JavaScript, a Semgrep rule marked `ERROR` fails the check.
 
 ## 1. Read the result
 
@@ -39,30 +46,30 @@ gh run view <run-id> --log-failed
 For the full list of Terraform findings, use the commands in
 [handle a false positive](FALSE-POSITIVES.md#1-get-the-findings-fingerprint).
 
-**Failed with no finding?** The scan could not finish, and an unfinished scan never passes. The
-log names the cause. Common ones:
+If a job failed and shows no finding, the scan could not finish. An unfinished scan never passes. The
+log names the cause. Common causes are:
 
-- **Uploading results fails in a private repository.** The repository has no code scanning. Add
-  `upload-sarif: false` under `with:`.
-- **`Resource not accessible by integration`.** A permission is missing. Copy the whole
-  `permissions:` block from the README's file.
-- **The setup job fails in the Terraform scan.** `cloud-provider` must be `aws`, `azure` or `gcp`.
+| What you see | Cause | Correction |
+|---|---|---|
+| Uploading results fails in a private repository | The repository has no code scanning | Add `upload-sarif: false` under `with:` |
+| `Resource not accessible by integration` | A permission is missing | Copy the whole `permissions:` block from [Add one file](../README.md#start-here-add-one-file) |
+| The set-up job fails in the Terraform scan | `cloud-provider` is missing or wrong | Set it to `aws`, `azure` or `gcp` |
 
-[Troubleshooting](TROUBLESHOOTING.md#ci-sarif-upload-fails) has more.
+For other messages, see [Fix a scanning problem](TROUBLESHOOTING.md#ci-sarif-upload-fails).
 
 ## 2. Deal with each finding
 
 The scan reads the whole repository, so the first run also shows old problems.
 
-- **It is real.** Fix it in this pull request or in one before it. Replace a leaked secret at the
+- If the finding is real, fix it in this pull request or in one before it. Replace a leaked secret at the
   service that issued it: deleting the line is not enough.
-- **It is wrong, or you accept the risk.** Follow [handle a false positive](FALSE-POSITIVES.md).
-- **There are too many to fix now.** Add `fail-on-findings: false` under `with:`, and plan when
+- If the finding is wrong, or you accept the risk, follow [Handle a false positive](FALSE-POSITIVES.md).
+- If there are too many to fix now, add `fail-on-findings: false` under `with:`, and plan when
   you will remove it. The scan still runs, but findings no longer fail the check. In the C# and
   TypeScript scan, this also removes the findings from the job log, so use it there only if you
   can read them in GitHub code scanning.
 
-Push the change. The scan runs again. **Expected result:** every job is green. The Terraform
+Push the change. The scan runs again, and every job is green. The Terraform
 comment ends with `Scan gate passed.`
 
 ## 3. Pin the exact commit
@@ -87,7 +94,7 @@ jobs:
       scanning-repo-ref: <commit-sha>
 ```
 
-Push, and check that the scan is green again. [Version pinning](VERSION-PINNING.md) gives the
+Push, and check that the scan is green again. [Choose and pin a version](VERSION-PINNING.md) gives the
 reasons.
 
 ## 4. Merge, then require the check
@@ -96,11 +103,11 @@ Merge the pull request. From now on, the scan runs on every pull request and on 
 `main`. If your default branch has another name, change `branches:` in the file.
 
 A failed check does not stop a merge by itself. An administrator of the repository must make the
-checks required:
-[branch protection](consumer-repo-setup-guide.md#branch-protection) lists the job names. Require
+checks required.
+[Protect your main branch](consumer-repo-setup-guide.md#branch-protection) lists the job names. Require
 every job of the scan, not only the last one.
 
-**Check that it works:** on a test branch, add a finding on purpose, open a pull request and see
+To check that it works, use a test branch: add a finding on purpose, open a pull request and see
 that GitHub blocks the merge. For Terraform, this rule opens SSH to the whole internet:
 
 ```hcl
@@ -128,7 +135,7 @@ without merging it, and delete the branch.
 
 ## Move to a newer release
 
-Follow [Upgrade to a newer release: workflow files only](UPGRADING.md#workflow-files-only). It
+[Upgrade to a newer release](UPGRADING.md#workflow-files-only) has a section for workflow files only. It
 changes the two pins of step 3 in a pull request.
 
 ## Remove it
@@ -143,6 +150,4 @@ Earlier comments and code scanning results stay in GitHub.
 
 ## Next step
 
-- Find problems before you push: [quick start](QUICK-START-5MIN.md) for the local hooks.
-- Change what the scans check: [reusable workflows](REUSABLE-WORKFLOWS.md).
-- Roll it out to more repositories: [adoption playbook](ADOPTION-PLAYBOOK.md).
+[Scan on your own computer](QUICK-START-5MIN.md) is optional. It finds problems before you push.
