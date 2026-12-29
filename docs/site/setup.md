@@ -20,13 +20,13 @@ C#, TypeScript and JavaScript also need Semgrep in an environment of its own, an
 
 ## 2. Check out the release and install locked scanners
 
-The current release is `v3.1.7`. <!-- x-release-please-version -->
+The current release is `v3.2.0`. <!-- x-release-please-version -->
 Its installer lock selects Trivy 0.76.2, TFLint 0.66.0 and Gitleaks 8.30.1 ([Complete set-up](../SETUP-GUIDE.md#tool-versions), [scanner lock](../../scripts/scanner-downloads.json)).
 
 ```bash
 PLATFORM="$HOME/tools/auto-code-scanning"
 git -c core.autocrlf=false clone https://github.com/agenticcodingops/auto-code-scanning.git "$PLATFORM"
-git -C "$PLATFORM" checkout --detach "v3.1.7^{commit}"  # x-release-please-version
+git -C "$PLATFORM" checkout --detach "v3.2.0^{commit}"  # x-release-please-version
 SCAN_SHA="$(git -C "$PLATFORM" rev-parse HEAD)"; echo "$SCAN_SHA"
 python "$PLATFORM/scripts/install-scanner.py" trivy
 python "$PLATFORM/scripts/install-scanner.py" tflint

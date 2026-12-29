@@ -99,11 +99,11 @@ jobs:
       actions: read
       security-events: write
       pull-requests: write
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.2.0 # x-release-please-version
     with:
       terraform-directory: aws
       cloud-provider: aws
-      scanning-repo-ref: v3.1.7 # x-release-please-version
+      scanning-repo-ref: v3.2.0 # x-release-please-version
 ```
 
 Replace both release tags with the full commit SHA of that release, as in

@@ -3,7 +3,7 @@
 This page lists every input, output, secret and permission of the shared workflows. Use it when you write or review a workflow file
 of your own. To add your first scan, start with [Add one file](../README.md).
 
-The current release is `v3.1.7`. <!-- x-release-please-version -->
+The current release is `v3.2.0`. <!-- x-release-please-version -->
 
 Your workflow file calls a shared workflow with `uses:`. The files of the shared workflows are in `.github/workflows/` of this
 platform.
@@ -210,17 +210,17 @@ jobs:
       actions: read
       security-events: write
       pull-requests: write
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.1.7 # x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@v3.2.0 # x-release-please-version
     with:
       terraform-directory: "."
       cloud-provider: "aws"
-      scanning-repo-ref: "v3.1.7" # x-release-please-version
+      scanning-repo-ref: "v3.2.0" # x-release-please-version
       enable-snyk: true
     secrets:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 ```
 
-Replace both `v3.1.7` with [the commit SHA of the release](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to). <!-- x-release-please-version -->
+Replace both `v3.2.0` with [the commit SHA of the release](VERSION-PINNING.md#pin-the-commit-a-release-tag-points-to). <!-- x-release-please-version -->
 
 The job installs an exact version from npm, `snyk@1.1308.4`. Releases up to v2.3.2 installed the latest version at each run. `SNYK_TOKEN` is the only secret of this
 workflow, and only this job reads it.

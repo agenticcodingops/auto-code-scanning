@@ -10,7 +10,7 @@ This page is for two kinds of readers:
 If the repository has no scan yet, use [Scan on your own computer](QUICK-START-5MIN.md), or
 [Scan a Terraform module](TERRAFORM-MODULE-ADOPTION.md).
 
-The current release is `v3.1.7`. <!-- x-release-please-version -->
+The current release is `v3.2.0`. <!-- x-release-please-version -->
 
 Before you start the migration, you need:
 
@@ -153,11 +153,11 @@ jobs:
       pull-requests: write
       issues: write
       actions: read
-    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@<commit-sha> # v3.1.7 x-release-please-version
+    uses: agenticcodingops/auto-code-scanning/.github/workflows/autonomous-fix.yml@<commit-sha> # v3.2.0 x-release-please-version
     with:
       pr_number: ${{ github.event.pull_request.number || github.event.inputs.pr_number }}
       config_path: scan-config.yaml
-      scanning_repo_ref: <commit-sha> # v3.1.7 x-release-please-version
+      scanning_repo_ref: <commit-sha> # v3.2.0 x-release-please-version
     secrets:
       AUTOFIX_TOKEN: ${{ secrets.AUTOFIX_TOKEN }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

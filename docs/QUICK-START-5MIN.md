@@ -8,7 +8,7 @@ You need a Git repository on GitHub and permission to install programs. The step
 the time to download the tools. The commands use Bash: macOS, Linux, or Git Bash on Windows. For PowerShell
 commands and for every option, use [Complete set-up](SETUP-GUIDE.md) in place of this page.
 
-The commands install release `v3.1.7`. Always use a release tag or a commit SHA, never `@main`. <!-- x-release-please-version -->
+The commands install release `v3.2.0`. Always use a release tag or a commit SHA, never `@main`. <!-- x-release-please-version -->
 
 A **hook** is a program that Git runs before a commit or a push. If a hook cannot find a
 tool that it needs, it blocks. So install every tool for the languages in your repository
@@ -69,7 +69,7 @@ release. You need it in step 6.
 ```bash
 PLATFORM="$HOME/tools/auto-code-scanning"
 git -c core.autocrlf=false clone https://github.com/agenticcodingops/auto-code-scanning.git "$PLATFORM"
-git -C "$PLATFORM" checkout --detach "v3.1.7^{commit}"  # x-release-please-version
+git -C "$PLATFORM" checkout --detach "v3.2.0^{commit}"  # x-release-please-version
 SCAN_SHA="$(git -C "$PLATFORM" rev-parse HEAD)"; echo "$SCAN_SHA"
 python "$PLATFORM/scripts/install-scanner.py" trivy
 python "$PLATFORM/scripts/install-scanner.py" tflint
@@ -271,7 +271,7 @@ Set-up wrote `code-security-scan.yml` into `.github/workflows/` for every reposi
    the value of `scanning-repo-ref` too:
 
    ```yaml
-       uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.1.7 x-release-please-version
+       uses: agenticcodingops/auto-code-scanning/.github/workflows/reusable-scan.yml@<full-sha> # v3.2.0 x-release-please-version
        with:
          scanning-repo-ref: "<full-sha>"
    ```

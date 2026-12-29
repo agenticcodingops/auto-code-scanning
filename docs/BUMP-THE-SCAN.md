@@ -5,7 +5,7 @@ moves your Terraform scan to a new release and records which findings appear and
 accepted each one. For a normal upgrade, or for a repository with local hooks, use
 [Upgrade to a newer release](UPGRADING.md).
 
-The current release is `v3.1.7`. <!-- x-release-please-version -->
+The current release is `v3.2.0`. <!-- x-release-please-version -->
 
 Before you start, you need:
 
