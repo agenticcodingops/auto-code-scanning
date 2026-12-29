@@ -181,6 +181,7 @@ merge.
 1. Open a small pull request, and add the label `ai-autofix`. The label alone starts nothing.
 2. Let one of the trusted apps or people review it, with a comment about a real problem in an allowed folder. Write the problem as a comment on a line of the change, or as
    a normal comment on the pull request before the review. The agent does not read the summary text of a review.
+   Use a pull request with fewer than 30 comments of each kind, because the agent gets only the 30 oldest ones.
 3. Open the Actions tab. The jobs of the table above run one after the other.
 
 - If all of them pass, there is a new commit on the pull request, and the scans run again. In the log of `verify`, check that your build really ran.

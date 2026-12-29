@@ -177,8 +177,8 @@ For the local hooks:
 
    Install other hook types that you use in the same way, but not `pre-push`. Set-up installed a push hook of its own, and
    that one must stay.
-3. Test it: run `lefthook run pre-commit --all-files` with Lefthook, or `pre-commit run --all-files` with pre-commit. Even with `--all-files`, the scanners of this
-   platform read only what is staged. If nothing is staged, they pass without a scan. So then stage a real change and commit it, and do the
+3. Test it: stage a real change in a file that the hooks check, such as a `.tf` or `.ts` file, and commit it. In the output, check that the hooks for this
+   file ran and were not skipped. Then do the
    [push test](TESTING-GUIDE-CONSUMING-REPO.md#4-test-a-push-that-stays-on-your-computer).
 
 ## What the version numbers mean

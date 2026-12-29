@@ -289,8 +289,9 @@ The Terraform scan makes a report shorter before the upload if it is over 25 MiB
 ## See more detail
 <a id="getting-more-detail"></a>
 
-1. Stage your files, and run every commit hook without a commit: `lefthook run pre-commit --all-files`, or `pre-commit run --all-files`. Even with `--all-files`, the scanners
-   of this platform read only what is staged. If nothing is staged, they pass without a scan.
+1. Stage your files, and run every commit hook without a commit: `lefthook run pre-commit`, or `pre-commit run`. If you stage nothing that a hook checks, it does not
+   scan. ESLint, Prettier and SQLFluff take the names of the staged files, but read the files on disk, so changes that you did not stage count too. Do not add `--all-files`:
+   Lefthook then also stages your other changes.
 2. Read `.scanning/last-scan.json`. The last hook that wrote a report made it. For most hooks, it has [only the numbers](HOOK-REFERENCE.md#the-report-file).
 3. With pre-commit, read `~/.cache/pre-commit/pre-commit.log`.
 4. See what each hook does, and its exit codes, in [Local checks, one by one](HOOK-REFERENCE.md).
