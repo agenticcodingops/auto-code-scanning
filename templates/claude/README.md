@@ -65,7 +65,7 @@ It prints the findings, and the last line is `2`. If you see `0`, a tool is miss
 
 After each edit (`PostToolUse`, for `Write`, `Edit` and `MultiEdit`), the first hook scans only the edited file. It looks for CRITICAL and HIGH
 secrets with Trivy, and runs Semgrep with `p/csharp` on `.cs` files and `p/typescript` on `.ts`, `.tsx`, `.js` and `.jsx` files. For a secret, it gives the rule and the place, not
-the value. In this hook, Trivy skips Markdown files and files with a test name, such as `a.test.ts` or `test_a.py`, so a secret
+the value. The built-in rules of Trivy skip Markdown files and files with a test name, such as `a.test.ts` or `test_a.py`, so a secret
 there is not reported. The second hook also skips folders such as `tests/` and `examples/`.
 
 Before Claude Code finishes (`Stop`), the second hook runs `scripts/scan-and-fix` over your working files. By default it looks for

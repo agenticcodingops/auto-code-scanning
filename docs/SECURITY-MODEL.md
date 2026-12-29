@@ -92,6 +92,11 @@ The log of the secret scan in this job can show the lines of a finding and the c
 
 The job restores nothing from the Actions cache, because the code of the pull request can save cache entries in other workflows, for example in your normal tests.
 
+### flag-human-review: a person is asked
+
+This job runs when one of the three jobs above failed, or when `analyze` stopped at a limit or a protected path. It can write to issues and pull requests, because it sets the label
+`needs-human-review` and writes a comment. It checks out no code, and has no secret and no access to the contents of the repository.
+
 ## Where the settings come from
 
 The `config` job reads `build_verify_cmd`, `allowlist_paths`, `gated_paths` and `max_iterations` from the base commit of the pull request. For a run

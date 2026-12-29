@@ -73,7 +73,7 @@ boolean, and the others are strings.
 | Input | Default | What it does |
 |---|---|---|
 | `cloud-provider` | none, required | `aws`, `azure` or `gcp`. Selects the settings for Checkov and TFLint. Another value fails the setup job |
-| `terraform-directory` | `.` | The folder to scan. The Trivy check of settings, Snyk and Checkov scan it. The Trivy secret scan always starts at the root of the repository. It skips Markdown files, tests and examples. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
+| `terraform-directory` | `.` | The folder to scan. The Trivy check of settings, Snyk and Checkov scan it. The Trivy secret scan always starts at the root of the repository. The built-in rules of Trivy skip Markdown files, and paths that look like tests or examples. Checkov leaves out every path that contains `examples` or `tests`. TFLint runs in each folder below it that has a `.tf` file |
 | `scanning-repo-ref` | the tag of the same release | Commit, tag or branch of `scanning-repository` for the settings and scripts. Always set it if you pin `uses:` to a commit SHA. Releases before v2.3.4 have the default `v1.0.0`, which does not exist, so there you must set it |
 | `scanning-repository` | `agenticcodingops/auto-code-scanning` | The repository with the settings and scripts. Set it if you call a fork or a mirror |
 | `severity` | `CRITICAL,HIGH` | Which levels the Trivy check of settings reports. The secret scan always uses HIGH and CRITICAL. Checkov and TFLint do not read this input. Only CRITICAL and HIGH can fail the scan, so more levels here do not make it stricter. If you leave out CRITICAL or HIGH, Trivy does not report those findings, and they cannot fail the scan |
