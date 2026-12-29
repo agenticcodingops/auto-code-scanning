@@ -209,7 +209,7 @@ the workflow files in a second pull request. [Complete set-up](SETUP-GUIDE.md#8-
 | `V-003` | Add the missing field. An entry needs `rule_id`, `tool`, `reason`, `owner`, `severity`, `approved_date` and `expires_date`, with dates as `YYYY-MM-DD` |
 | `V-006` | If the message says `EXPIRED`, correct the finding and remove the entry, or get a new approval with new dates. If it says `exceeds max`, choose an earlier last day: at most 180 days after the approval, or fewer if `max_expiry_days` in the file says so |
 | `V-007` | Add `approved_by`. CRITICAL and HIGH always need it, and so does each level in `settings.require_security_approval` |
-| `V-009` | Copy the `rule_id` from the scan report: it does not have the form that the tool uses. Version 3.1.7 and earlier also refuse correct Trivy IDs such as `AWS-0107`. Upgrade to 3.2.0 when it is published, or record [that finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings) |
+| `V-009` | Copy the `rule_id` from the scan report: it does not have the form that the tool uses. Version 3.1.7 and earlier also refuse correct Trivy IDs such as `AWS-0107`. [Upgrade](UPGRADING.md) to 3.2.0 or later, or record [that finding in the baseline](FALSE-POSITIVES.md#trivy-terraform-findings) |
 | `V-010` | Copy the `fingerprint` from a new scan report. It starts with `v1:` and names exactly one finding |
 
 Take the fingerprint from [the result of the scan on GitHub](FALSE-POSITIVES.md#1-get-the-findings-fingerprint), or from the local scripts:
