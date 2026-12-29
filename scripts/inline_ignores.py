@@ -38,7 +38,8 @@ from scan_policy import hcl_tokens, scanner_path  # noqa: E402
 
 TRIVY_MARKER = re.compile(rb'(trivy|tfsec):(?=[^ \n]*ignore)')
 TFLINT_MARKER = re.compile(rb'tflint-(?=ignore)')
-JSON_ESCAPE = re.compile(rb'\\u00([2-7][0-9a-fA-F])')
+# Matches every escape, so that an escaped backslash is never the start of the next one.
+JSON_ESCAPE = re.compile(rb'\\(?:u00([2-7][0-9a-fA-F])|.)', re.DOTALL)
 # No source can contain the text that takes the place of a comment, because it is new in each run.
 RUN = secrets.token_hex(4)
 HCL_FILES = ('.tf', '.tofu')
@@ -178,7 +179,7 @@ def disable_markers(root, pattern):
             data = original = path.read_bytes()
             if name.endswith('.json') and pattern is TFLINT_MARKER:
                 # TFLint reads the decoded JSON string.
-                data = JSON_ESCAPE.sub(lambda match: match[0] if match[1] in (b'22', b'5c', b'5C')
+                data = JSON_ESCAPE.sub(lambda match: match[0] if match[1] in (None, b'22', b'5c', b'5C')
                                        else bytes([int(match[1], 16)]), data)
             data = pattern.sub(lambda match: match[0].replace(b':', b'-').replace(b'tflint-', b'tflint_') + RUN.encode(), data)
             if data != original:

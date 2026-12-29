@@ -457,7 +457,7 @@ def test_the_module_scan_uses_the_index_of_the_base_and_the_secret_scan_that_of_
         return git(tmp_path, 'rev-parse', 'HEAD')
 
     def files():
-        return {path.relative_to(tmp_path).as_posix(): path.read_text() for path in tmp_path.rglob('*')
+        return {path.relative_to(tmp_path).as_posix(): path.read_text(encoding='utf-8') for path in tmp_path.rglob('*')
                 if '.git' not in path.parts and (path.is_symlink() or path.is_file())}
     base = commit({name: 'old' for name in (same, changed, deleted, f'tf/folder/{index}', f'tf/file/{index}', 'other/' + index)}, linked)
     commit({same: 'old', changed: 'new', added: 'new', deleted: None, 'tf/modules.json': 'new', 'tf/added/.terraform/note': 'new',
@@ -489,7 +489,7 @@ def test_a_module_index_is_not_written_through_a_link(tmp_path):
     module_index(tmp_path, 'use-base-module-index', base)
     assert not (tmp_path / f'b/{index}').exists() and not (tmp_path / 'c/.terraform').is_symlink()
     module_index(tmp_path, 'restore-module-index', base)
-    assert (tmp_path / f'b/{index}').read_text() == 'new' and (tmp_path / 'a').is_symlink()
+    assert (tmp_path / f'b/{index}').read_text(encoding='utf-8') == 'new' and (tmp_path / 'a').is_symlink()
 
 
 def test_only_the_module_scans_of_the_hosted_job_use_the_index_of_the_base():
@@ -716,6 +716,13 @@ def test_disabled_markers(tmp_path, pattern, name, text, expected):
     inline_ignores.disable_markers(tmp_path, pattern)
     assert (tmp_path / name).read_bytes() == expected
     assert inline_ignores.original_text({'x': expected.decode()}) == {'x': text.decode().replace('\\u002d', '-')}
+
+
+def test_an_escaped_backslash_in_json_stays(tmp_path):
+    text = b'{"x": "\\\\u002d \\\\\\u002d"}'
+    (tmp_path / 'a.tf.json').write_bytes(text)
+    inline_ignores.disable_markers(tmp_path, inline_ignores.TFLINT_MARKER)
+    assert json.loads((tmp_path / 'a.tf.json').read_bytes()) == json.loads(text)
 
 
 def test_the_text_that_disables_a_comment_differs_in_each_run():

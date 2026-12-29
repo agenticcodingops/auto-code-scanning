@@ -234,7 +234,7 @@ def test_policy_files_come_from_the_base_in_every_folder(tmp_path, monkeypatch, 
     def commit(files):
         for name, text in files.items():
             (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-            (tmp_path / name).write_text(text)
+            (tmp_path / name).write_text(text, encoding='utf-8')
         subprocess.run(['git', 'add', '-A', '-f'], check=True)
         subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'x'], check=True)
         return subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
@@ -245,7 +245,7 @@ def test_policy_files_come_from_the_base_in_every_folder(tmp_path, monkeypatch, 
     base = commit({name: 'old' for name in changed})
     commit({name: 'new' for name in changed | other} | {'tf/a/note': 'new'})
     subprocess.run([sys.executable, '-I', str(helper)], check=True, env=dict(os.environ, TRUSTED_POLICY_SHA=base))
-    files = {path.relative_to(tmp_path).as_posix(): path.read_text() for path in tmp_path.rglob('*')
+    files = {path.relative_to(tmp_path).as_posix(): path.read_text(encoding='utf-8') for path in tmp_path.rglob('*')
              if path.is_file() and '.git' not in path.parts}
     assert files == {name: 'old' for name in changed} | {'tf/a/note': 'new'}
 
